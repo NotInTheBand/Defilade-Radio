@@ -408,14 +408,14 @@ func _glass_text() -> Dictionary:
 		return out_
 	else:
 		out_.top = say.call("list.mission") if on.get("from") == "mission" else "%s %.1f" % [on.get("name", ""), on.get("dial", view.at)]
-	if view.song.has("title"):
+	if view.song.has("title") and (view.tuned != "auto" or view.get("others", "") == ""):
 		out_.big = view.song.title
 		out_.time = "%d:%02d" % [int(view.song.at) / 60, int(view.song.at) % 60]
 		out_.share = snappedf(view.song.at / maxf(view.song.seconds, 1.0), 0.02)
 		if view.paused:
 			out_.faint = 0.5
 	else:
-		out_.big = say.call("glass.silence" if view.on == "" else "glass.empty")
+		out_.big = view.others if view.tuned == "auto" and view.get("others", "") != "" else say.call("glass.silence" if view.on == "" else "glass.empty")
 	return out_
 
 

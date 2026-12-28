@@ -51,6 +51,8 @@
   "note.gone.about": "The file is gone. The rest plays on.",
   "note.library": "Your stations can't be read",
   "note.library.about": "Ambience plays meanwhile. Open the radio's page in Defilade Mod Management to mend them.",
+  "note.others": "{mod} plays its own music",
+  "note.others.about": "Tune in a station to hear the radio.",
   "note.no_music": "Ambience is missing",
   "note.no_music.about": "Download Defilade - Radio once more and add it again. Your own songs stay.",
   "note.game_changed": "The radio is off",

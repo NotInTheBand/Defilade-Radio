@@ -44,3 +44,5 @@ Only you hear your radio. Nothing about your music is sent to others, and nobody
 ## Licence
 
 GPL 3.0, see [LICENSE](LICENSE).
+
+The letters on the radio are Caveat (by the Caveat Project Authors), Barlow Condensed (by the Barlow Project Authors) and Inter (by the Inter Project Authors), under the SIL Open Font License 1.1. Its text lies beside each of them in `defilade_radio/art/fonts`.

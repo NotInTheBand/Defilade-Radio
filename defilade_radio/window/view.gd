@@ -4,7 +4,8 @@ extends RefCounted
 var _steered := 0                    # the run of the mission that has had the radio: whoever took it back can give it again
 
 
-func of(radio: Node) -> Dictionary:
+## `others` is the mod that plays music of its own at the moment, so that Auto keeps quiet.
+func of(radio: Node, others := "") -> Dictionary:
 	var stations: RefCounted = radio.stations
 	var player: Node = radio.player
 	var places := []
@@ -22,7 +23,7 @@ func of(radio: Node) -> Dictionary:
 		song = {"title": stations.songs[player.song].title, "at": player.at(), "seconds": player.length}
 	return {"part": radio.moments.now, "at": stations.at, "tuned": stations.tuned, "strength": stations.strength, "places": places, "on": radio.tuner.station(),
 		"song": song, "paused": player.is_paused(), "volumes": {"music": player.volume * 100.0}, "mission": mission,
-		"has_manager": places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": OS.get_keycode_string(radio.hands.key)}
+		"has_manager": places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others}
 
 
 func _mission(missions: RefCounted) -> Dictionary:

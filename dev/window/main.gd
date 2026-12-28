@@ -3,9 +3,9 @@ extends Control
 ##   godot --path dev/window                                   try it by hand
 ##   godot --path dev/window -- --pictures=<folder>            a picture of each state
 ##   godot --path dev/window -- --try                          presses everything and says what went wrong
-## More for all three: --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5
+## More for all three: --radio=<folder of the mod>, --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5
 
-const RADIO := "res://../../defilade_radio/"
+var radio: String = ProjectSettings.globalize_path("res://../../defilade_radio/")
 
 var window: CanvasLayer
 var words: RefCounted
@@ -19,6 +19,8 @@ var player := {}                         # a made-up radio behind the window, as
 func _ready() -> void:
 	for one in OS.get_cmdline_user_args():
 		asked[one.trim_prefix("--").get_slice("=", 0)] = one.get_slice("=", 1) if "=" in one else true
+	if asked.has("radio"):
+		radio = asked.radio + "/"
 	back.color = Color("41462f")
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.gui_input.connect(func(e: InputEvent) -> void: battle.append(e))
@@ -49,7 +51,7 @@ func load_part(name_: String) -> GDScript:
 ## As DefiladeSE loads the parts of a mod: from text.
 func script_of(name_: String) -> GDScript:
 	var made := GDScript.new()
-	made.source_code = FileAccess.get_file_as_string(RADIO + name_ + ".gd")
+	made.source_code = FileAccess.get_file_as_string(radio + name_ + ".gd")
 	var wrong := made.reload()
 	if wrong != OK:
 		push_error("%s.gd doesn't compile" % name_)
@@ -61,10 +63,10 @@ func anew(language := "") -> void:
 	if window != null:
 		window.free()
 	words = script_of("words").new()
-	words.setup(ProjectSettings.globalize_path(RADIO + "text"), language if language != "" else asked.get("language", "en"))
+	words.setup(radio + "text", language if language != "" else asked.get("language", "en"))
 	window = script_of("window/window").new()
 	add_child(window)
-	window.build({"look": script_of("window/look"), "dial": script_of("window/dial"), "tin": script_of("window/tin")}, ProjectSettings.globalize_path(RADIO + "art"), words.say)
+	window.build({"look": script_of("window/look"), "dial": script_of("window/dial"), "tin": script_of("window/tin")}, radio + "art", words.say)
 	window.size = float(asked.get("size", "1"))
 	window.said.connect(_said)
 	for problem in window.look.problems:

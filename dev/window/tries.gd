@@ -9,7 +9,7 @@ var good := 0
 func run(main: Control) -> int:
 	m = main
 	for one in get_script().get_script_method_list():
-		if one.name.begins_with("test_") and (not m.asked.has("only") or str(m.asked.only) in one.name):
+		if one.name.begins_with("test_") and _is_asked(one.name):
 			m.anew()
 			m.window.is_calm = true
 			m.show_()
@@ -18,8 +18,14 @@ func run(main: Control) -> int:
 			m.battle.clear()
 			await call(one.name)
 			_button(MOUSE_BUTTON_LEFT, false, _at)
+	if good + bad == 0:
+		bad = 1
 	print("%d ok, %d wrong" % [good, bad])
 	return 1 if bad > 0 else 0
+
+
+func _is_asked(name_: String) -> bool:
+	return not m.asked.has("only") or (name_ == m.asked.only if m.asked.has("exactly") else str(m.asked.only) in name_)
 
 
 func same(is_: Variant, should: Variant, what: String) -> void:

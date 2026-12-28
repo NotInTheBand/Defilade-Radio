@@ -5,6 +5,7 @@ extends Node
 
 func _ready() -> void:
 	Engine.max_fps = 60
+	get_tree().root.size = Vector2i(1280, 720)     # without a screen it would be 64 x 64, and the radio would fill it
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 3:
 		print("FAILED  it needs a test, its function and the folder with the mods")

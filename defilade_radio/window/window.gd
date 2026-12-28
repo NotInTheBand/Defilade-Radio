@@ -7,6 +7,7 @@ extends CanvasLayer
 ##   strength: 0 to 1      places: [{id, name, dial, from: "", "mission" or the name of a mod}]      on: the station that plays, also on Auto
 ##   song: {} or {title, at, seconds}      paused      volumes: {music, voices, sounds}, 0 to 100. Only those that are there are shown
 ##   mission: {} or {state: "asks", "steers", "given" (taken back) or "no", title, locked, hides}      has_manager      key: "J"
+##   others: "" or the mod whose own music plays instead of Auto
 ##
 ## said: turn_to (a place, 29.0 is Auto), station (id), back, forward, next, pause, volume ({which, to}), let it and keep my music (true:
 ## for every mission), take back, opened (true or false).
@@ -34,7 +35,7 @@ var is_open := true
 var is_calm := false                 # nothing slides
 var size := 1.0                      # the player's own wish, 0.8 to 1.5
 var has_slips := true                # put away, a new song shows its name for a moment
-var place_of := Callable()           # (size, screen) -> where its upper left corner goes. Without one: the lower right corner
+var place_of := Callable()           # (size, screen, margin) -> where its upper left corner goes. Without one: the lower right corner
 
 var tin: Control
 var look: RefCounted
@@ -57,7 +58,6 @@ var _brought_back := false           # the player wants to see it although a mis
 var _given_seen := false
 var _hover_for := 0.0
 var _hissed := 0.0
-var _since_placed := 0.0
 var _is_ready := false
 
 
@@ -173,8 +173,9 @@ func close_paper() -> bool:
 	return true
 
 
+## Asked again and again, because the game's panel beside it grows and goes.
 func place() -> void:
-	if not _is_ready:
+	if not _is_ready or _held != "" or _view.is_empty():
 		return
 	var screen := get_viewport().get_visible_rect().size
 	# On a small screen everything of the game shrinks. The radio shrinks less, or nobody could read it.
@@ -185,7 +186,7 @@ func place() -> void:
 	var edge := Vector2(24, 62) if _view.get("part") == "menu" else Vector2(6, 2)
 	var at := screen - whole - edge
 	if place_of.is_valid():
-		var wish: Variant = place_of.call(whole, screen)
+		var wish: Variant = place_of.call(whole, screen, edge)
 		if wish is Vector2:
 			at = wish
 	tin.position = at.clamp(Vector2.ZERO, (screen - whole).max(Vector2.ZERO)).round()
@@ -447,11 +448,6 @@ func _wanted_needle() -> float:
 func _process(seconds: float) -> void:
 	_rest_from += seconds
 	var paint := false
-	# The panel that it stood beside may have grown or gone.
-	_since_placed += seconds
-	if _since_placed > 0.5 and _held == "" and place_of.is_valid():
-		_since_placed = 0.0
-		place()
 	# Slide in and out.
 	var out := 1.0 if is_open else 0.0
 	if tin.out != out:

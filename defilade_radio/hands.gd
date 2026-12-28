@@ -12,11 +12,12 @@ signal answered(yes: bool)           # what a mission asks
 
 const TAP := 0.25
 
-var key := KEY_J
+var is_ours := func(e: InputEventKey) -> bool: return e.keycode == KEY_J     # beside.gd knows better: another key, or somebody else's
 var is_typing := Callable()
 var window: CanvasLayer              # window/window.gd
 
 var _down := false
+var _held_key := KEY_NONE            # which one it was: letting go counts, whoever the key belongs to by then
 var _since := 0
 var _used := false                   # something was done meanwhile, so letting go isn't a tap
 var _is_held := false
@@ -41,22 +42,19 @@ func _notification(what: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and (e.physical_keycode == key or e.physical_keycode == 0 and e.keycode == key):
+	if _down and e is InputEventKey and e.keycode == _held_key:
 		if not e.pressed:
-			if _down:
-				_let_go(false)
-				_take()
-			return
-		if _down:
-			_take()                          # it repeats itself while it is held
-			return
-		if e.echo or e.ctrl_pressed or e.alt_pressed or e.meta_pressed or is_typing.is_valid() and is_typing.call():
-			return
+			_let_go(false)
+		_take()                              # it also repeats itself while it is held
+		return
+	if e is InputEventKey and e.pressed and not (e.echo or e.ctrl_pressed or e.alt_pressed or e.meta_pressed) \
+			and not (is_typing.is_valid() and is_typing.call()) and is_ours.call(e):
 		_take()
 		if e.shift_pressed:
 			next_song.emit()
 			return
 		_down = true
+		_held_key = e.keycode
 		_used = false
 		_since = Time.get_ticks_msec()
 	elif _down and e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
