@@ -37,6 +37,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `text/`, `words.gd` | every word that players read in the game |
 | `beside.gd` | the radio beside others: whose key J is, where on the screen there is room, whether another mod already plays music in the main menu. Only looks, changes nothing of others |
 | `jobs.gd` | work beside the picture, one job after another |
+| `manager_page.json` | tells our mod manager to show its page for songs and stations. Without it the manager shows nothing for Radio |
 | `media.gd` | looks through a sound before the engine gets it. The same file as in The Scenario Box, byte for byte |
 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
