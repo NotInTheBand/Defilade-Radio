@@ -206,7 +206,7 @@ def main():
             print("\n".join(c[0] for c in checks))
             return
         failed = 0
-        with ThreadPoolExecutor(min(6, (os.cpu_count() or 1) + 1)) as pool:
+        with ThreadPoolExecutor(min(12, 2 * (os.cpu_count() or 1))) as pool:
             for name, good, said in pool.map(run, checks):
                 print(f"{'ok    ' if good else 'FAILED'}  {name}", flush=True)
                 if not good or "--say" in sys.argv:
