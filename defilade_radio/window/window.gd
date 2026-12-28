@@ -7,6 +7,7 @@ extends CanvasLayer
 ##   strength: 0 to 1      places: [{id, name, dial, from: "", "mission" or the name of a mod}]      on: the station that plays, also on Auto
 ##   song: {} or {title, at, seconds}      paused      volumes: {music, voices, sounds}, 0 to 100. Only those that are there are shown
 ##   mission: {} or {state: "asks", "steers", "given" (taken back) or "no", title, locked, hides, at (its place on the dial while it steers)}      has_manager      key: "J"
+##   has_auto: false once the player has switched Auto off
 ##   others: "" or the mod whose own music plays instead of Auto
 ##
 ## said: turn_to (a place, 29.0 is Auto), station (id), back, forward, next, pause, volume ({which, to}), let it and keep my music (true:
@@ -101,10 +102,10 @@ func show_(view: Dictionary) -> void:
 	tin.view.song = view.song.duplicate()
 	if not view.volumes.has(tin.which):
 		tin.which = "music"
-	var band := [dial.low, dial.high]
+	var band := [dial.low, dial.high, dial.has_auto]
 	var held_at: float = dial.at(_turned_to)
-	dial.use(view.places)
-	if _held == "dial" and band != [dial.low, dial.high]:
+	dial.use(view.places, view.has_auto)
+	if _held == "dial" and band != [dial.low, dial.high, dial.has_auto]:
 		_turned_to = dial.angle(held_at)     # the dial grew under the hand: it keeps its number
 	if first:
 		tin.needle = _wanted_needle()
@@ -393,12 +394,12 @@ func _turn(at: Vector2) -> void:
 		return                               # a press on a name isn't a turn
 	_moved = true
 	_last = now
-	_turned_to = clampf(_turned_to + by, dial.STOP - 30.0, dial.FIRST + dial.BAND + 30.0)
+	_turned_to = clampf(_turned_to + by, dial.stop() - 30.0, dial.FIRST + dial.BAND + 30.0)
 	if _view.mission.get("state") == "steers" and _view.mission.get("locked") == true:
 		return
 	# Past the ends the hand goes on and the cap doesn't. Turned back, it takes hold where it stopped.
-	_turned_to = clampf(_turned_to, dial.STOP - 1.0, dial.FIRST + dial.BAND + 1.0)
-	tin.needle = clampf(_turned_to, dial.STOP, dial.FIRST + dial.BAND)
+	_turned_to = clampf(_turned_to, dial.stop() - 1.0, dial.FIRST + dial.BAND + 1.0)
+	tin.needle = clampf(_turned_to, dial.stop(), dial.FIRST + dial.BAND)
 	said.emit("turn_to", dial.at(tin.needle))
 
 
@@ -431,9 +432,9 @@ func _wheel(part: String, way: int, fast: bool) -> void:
 		tin.first_row -= way
 	elif part == "dial" or part.begins_with("name "):
 		if not (_view.mission.get("state") == "steers" and _view.mission.get("locked") == true):
-			var to := clampf(snappedf(_at() + way * WHEEL * (5.0 if fast else 1.0), 0.1), dial.AUTO_AT, dial.high)
+			var to := clampf(snappedf(_at() + way * WHEEL * (5.0 if fast else 1.0), 0.1), dial.left_end(), dial.high)
 			if to < dial.low:                # nothing lies between Auto and the band, so one step takes the needle across
-				to = dial.low if way > 0 else dial.AUTO_AT
+				to = dial.low if way > 0 else dial.left_end()
 			said.emit("turn_to", to)
 	elif part.begins_with("volume"):
 		_show_volumes(part.trim_prefix("volume").strip_edges())

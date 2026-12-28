@@ -27,7 +27,7 @@ func of(radio: Node, others := "") -> Dictionary:
 		song = {"title": stations.songs[player.song].title, "at": player.at(), "seconds": player.length}
 	return {"part": radio.moments.now, "at": stations.at, "tuned": stations.tuned, "strength": stations.strength, "places": places, "on": radio.tuner.station(),
 		"song": song, "paused": player.is_paused(), "volumes": radio.volumes(), "mission": mission,
-		"has_manager": radio.has_manager or places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others}
+		"has_manager": radio.has_manager or places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others, "has_auto": stations.has_auto}
 
 
 # "mission", the mod as the player knows it, or "" for a station of their own.
