@@ -53,6 +53,8 @@
   "note.auto_off.about": "Defilade hat sich geändert. Alle anderen Sender gehen. Sieh nach, ob es eine neuere Version des Radios gibt.",
   "note.others": "{mod} spielt eigene Musik",
   "note.others.about": "Stell einen Sender ein, um das Radio zu hören.",
+  "note.no_station": "{station} ist nicht da",
+  "note.no_station.about": "Auto spielt dafür {other}.",
   "note.no_music": "Ambience fehlt",
   "note.no_music.about": "Lade Defilade - Radio noch einmal herunter und füge es neu hinzu. Deine eigenen Lieder bleiben.",
 
