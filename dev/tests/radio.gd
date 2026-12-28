@@ -60,7 +60,7 @@ func test_begins() -> void:
 	begin()
 	check(await until(func() -> bool: return radio.player.song != ""), "plays by itself, without any file of the player")
 	check(title() == "Low Sun", "main menu: the song made for it (%s)" % title())
-	check(bus("ModRadio") == _buses, "our channel stands behind all others")
+	check(bus("DefiladeRadioPlayer") == _buses, "our channel stands behind all others")
 	check(radio.stations.dial() == ["auto", "ambience"], "the dial: Auto, Ambience")
 
 func test_match() -> void:
@@ -341,12 +341,107 @@ func test_voices() -> void:
 	AudioServer.set_bus_mute(bus("HqVoice"), false)
 	p.free()
 
+## Another mod, as DefiladeSE knows it, that has asked for the radio.
+func another_mod(id := "scenario_box") -> RefCounted:
+	if not se.mods.has(id):
+		var its := Se.Api.new()
+		its._se = se
+		its.mod_id = id
+		se.mods[id] = {"dir": "", "manifest": {"id": id}, "instance": null, "api": its, "status": "loaded"}
+	var ask := {"api": se.mods[id].api, "mod": id, "version": 1}
+	se.mods[id].api.emit("defilade_radio_connect", ask)
+	return ask.get("radio")
+
+
+func test_mission() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	var there: RefCounted = another_mod()
+	check(there != null and there.is_open(), "another mod finds the radio")
+	if there == null: return
+	var bytes := FileAccess.get_file_as_bytes(tones.path_join("mine.mp3"))
+	var one: RefCounted = there.load_bytes(bytes, {"title": "Night on the Ridge"})
+	radio.tuner.tune("ambience"); await wait(1.0)
+	var state := func() -> String: return radio.window._view.mission.get("state", "")
+	var how := {"title": "Cold Engine", "key": "p/cold", "hide_widget": true, "lists": {"night": [one]}}
+	var take: RefCounted = there.take_over(how)
+	take.play("night")
+	check(take.answer() == "asking" and radio.desk.asks(), "a mission begins and asks")
+	check(radio.window.is_seen() and state.call() == "asks" and radio.window.tin.paper == "ask", "the question stands on the screen")
+	await wait(1.2)
+	check(radio.player.loudness() > 0.1, "until the answer the player's music goes on")
+	radio._do("let it", null)
+	check(take.answer() == "yes" and state.call() == "steers" and not radio.window.is_seen(), "yes: the mission hears it, and the window is away as it wished")
+	await wait(1.3)
+	var at: float = radio.player.at()
+	await wait(0.4)
+	check(radio.player.loudness() < 0.001 and radio.player.at() == at, "ours is silent and waits")
+	await tap(KEY_J)
+	await wait(0.4)
+	var song: Dictionary = radio.window.tin.view.song
+	check(radio.window.is_seen() and radio.window.tin.paper == "steers" and song.get("title") == "Night on the Ridge", "the key brings it back, with the mission's song (%s)" % [song])
+	take.lend(true); await wait(1.2)
+	check(radio.player.loudness() > 0.1 and radio.player.at() > at, "the mission gives the music back for a while: ours goes on where it was")
+	take.lend(false); await wait(1.2)
+	radio._do("take back", null)
+	check(take.answer() == "no", "taken back: the mission hears it")
+	await wait(1.2)
+	check(radio.player.loudness() > 0.1 and state.call() == "given", "ours is there again, and the player could still let it")
+	take.end(); check(not radio.desk.can_give(), "over: nothing of the mission stays")
+	take = there.take_over(how); radio._do("let it", true)
+	check(radio.desk.rule == "always" and se.settings["defilade_radio/missions"] == "Always let them", "for every mission: the setting under F9 says so"); take.end()
+	radio._setting_changed({"mod_id": "defilade_radio", "key": "missions", "value": "Keep mine"})
+	take = there.take_over(how); check(take.answer() == "no" and not radio.desk.asks(), "Keep mine: no question"); take.end()
+	radio._setting_changed({"mod_id": "defilade_radio", "key": "missions", "value": "Ask me"})
+	there.rest(true); await wait(1.2)
+	check(radio.player.loudness() < 0.001, "silent while another mod asks for silence")
+	there.rest(false); await wait(0.2)
+	# Room on the screen
+	there.make_room(true)
+	await wait(0.3)
+	check(not radio.window.is_seen(), "a mod fills the screen: the radio is away")
+	await tap(KEY_J)
+	await wait(0.4)
+	check(radio.window.is_seen() and radio.window.is_open, "the key brings it back, and it stays")
+	there.make_room(false)
+	await wait(0.3)
+	var was := Rect2(radio.window.tin.position, radio.window.tin.size)
+	there.make_room([was])
+	await wait(0.4)
+	check(radio.window.is_seen() and not Rect2(radio.window.tin.position, radio.window.tin.size).intersects(was), "a mod needs its place: it stands somewhere else")
+	there.make_room(false)
+	# A station of its own
+	var list: RefCounted = there.add_station({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
+	var id := "scenario_box/Cold Engine soundtrack"
+	await until(func() -> bool: return radio.stations.stations.has(id))
+	check(radio.stations.dial().back() == id and radio.stations.stations[id].dial == 54.5, "its station stands at 54.5: %s" % [radio.stations.dial()])
+	radio._do("turn_to", 54.5)
+	check(await until(func() -> bool: return title() == "Night on the Ridge"), "tuned in, it plays")
+	list.remove()
+	await until(func() -> bool: return not radio.stations.stations.has(id))
+	check(not radio.stations.stations.has(id) and radio.stations.tuned == "ambience", "taken away: the station is gone, and the dial is where it was before")
+	check(await until(func() -> bool: return title() != "Night on the Ridge" and title() != ""), "and the radio plays its own again")
+	radio._write_state(); await wait(0.5)
+	check(not id in str(read("kept.json")), "and nothing of it is remembered")
+	# Volumes
+	radio._setting_changed({"mod_id": "defilade_radio", "key": "sounds", "value": 40.0})
+	check(is_equal_approx(there.volume("sounds"), 0.4) and there.volume("voices") == 1.0, "Mission sounds: set on their own")
+	for x in [null, 7, {}, {"mod": 3}, {"mod": "x", "version": "y"}, {"mod": "x", "version": 99}]: se.mods.scenario_box.api.emit("defilade_radio_connect", x)
+	how.key = "p/other"
+	take = there.take_over(how)
+	there = null; list = null; take = null
+	await wait(0.7)
+	check(not radio.desk.asks() and state.call() == "", "the mod is gone without a word: so is its question")
+
 func test_rough() -> void:
 	await _with_stations()
 	game.music = null
 	seed(4)
+	var guest: RefCounted = null
+	var taken: RefCounted = null
+	var bytes := FileAccess.get_file_as_bytes(tones.path_join("short.mp3"))
 	for i in 400:
-		match randi() % 9:
+		match randi() % 11:
 			0: radio._do("next", null)
 			1: radio._do("tune", randf_range(-9.0, 9.0)); radio._do(["forward", "back"].pick_random(), null)
 			2: radio._do("pause", null)
@@ -356,10 +451,25 @@ func test_rough() -> void:
 			6: radio._write_state()
 			7: radio.tuner.play(radio.stations.songs.keys().pick_random() if not radio.stations.songs.is_empty() else "")
 			8: se.game = null if randf() < 0.3 else game
+			9: radio._do(["let it", "take back"].pick_random(), null)
+			10:
+				if guest == null:
+					guest = another_mod("rough")
+				else:
+					match randi() % 5:
+						0: taken = guest.take_over({"title": "Rough", "hide_widget": randf() < 0.5, "lists": {"a": [guest.load_bytes(bytes)]}})
+						1:
+							if taken != null:
+								taken.end()
+						2: guest.add_station({"name": "Rough %d" % (randi() % 3), "songs": [guest.load_bytes(bytes)]})
+						3: guest = null
+						4: guest.rest(randf() < 0.3)
 		if randf() < 0.3: await get_tree().process_frame
+	guest = null
+	taken = null
 	radio.player.pause(false)
-	await wait(1.5)
-	var n: int = radio.player.get_child_count()
+	await until(func() -> bool: return songs_there() <= 3)
+	var n := songs_there()
 	check(n <= 3, "after 400 random turns at most three songs are in memory (%d)" % n)
 	se.game = game
 	for x in 6:
@@ -373,3 +483,18 @@ func test_rough() -> void:
 	check(se.log.size() == 1 and "cfg" in se.log[0], "an update took names away: said once (%s)" % [se.log])
 	se.log.clear()
 	se.game = game
+
+
+func songs_there() -> int:
+	return radio.player.get_children().filter(func(p: Node) -> bool: return p != radio.player._static).size()
+
+
+## Songs that wait in memory: the third that rests pushes out the first, although nobody hears that one any more.
+func test_rests() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	radio.player.fade = 0.1
+	for i in 6:
+		radio.player.play("tone %d" % i, AudioStreamOggVorbis.load_from_file(tones.path_join("ambience/low-sun.ogg")), 0.0, 0.0, false, 0.0, true)
+		await wait(0.4)
+	same(songs_there(), 3, "six songs one after the other: one plays, two wait")

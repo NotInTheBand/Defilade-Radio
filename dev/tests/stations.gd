@@ -314,8 +314,8 @@ func memory() -> void:
 	var k: RefCounted = K.new()
 	check(k.open == {"menu": true, "battle": false}, "at first: open in the menu, put away in a battle")
 	k.read({"tuned": "a", "dial": 49.7, "heard": 5.0, "lines": {"a": {"song": "1", "at": 12.5}, "b": 3, "c": {"song": 1}, "d": {"song": "x", "at": -1.0}, "e": {"song": "x", "at": INF}},
-		"left": {"a": ["1", "1", 2, "3"], "b": "x"}, "missions": {"p": true, "q": "yes"}, "open": {"battle": true, "menu": 1, "x": true}})
-	check(k.tuned == "a" and k.dial == 49.7 and k.heard == 5 and k.lines == {"a": {"song": "1", "at": 12.5}} and k.left == {"a": ["1", "3"]} and k.missions == {"p": true}, "only what makes sense is taken over")
+		"left": {"a": ["1", "1", 2, "3"], "b": "x"}, "missions": {"p": true}, "open": {"battle": true, "menu": 1, "x": true}})
+	check(k.tuned == "a" and k.dial == 49.7 and k.heard == 5 and k.lines == {"a": {"song": "1", "at": 12.5}} and k.left == {"a": ["1", "3"]} and not k.to_write().has("missions"), "only what makes sense is taken over")
 	check(k.open == {"menu": true, "battle": true}, "open and put away, too")
 	var again: RefCounted = K.new()
 	again.read(JSON.parse_string(JSON.stringify(k.to_write())))
