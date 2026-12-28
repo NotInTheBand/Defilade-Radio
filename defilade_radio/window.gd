@@ -10,10 +10,11 @@ var station := Label.new()
 var question := Label.new()
 var rows := VBoxContainer.new()
 var buttons := {}
+var room := Callable()                   # beside.gd: where there is room for a window of this size
 
 
 func build(knob_script: GDScript) -> void:
-	layer = 90
+	layer = 50                           # above the game's own menus (up to 48), below the pages of our other mods (from 51) and questions about mods
 	box = Panel.new()
 	box.size = Vector2(300, 230)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -46,7 +47,10 @@ func build(knob_script: GDScript) -> void:
 
 func place() -> void:
 	# The camera moves when the mouse is at the very edge of the screen, so nothing to press lies there.
-	box.position = box.get_viewport_rect().size - box.size - Vector2(24, 24)
+	var screen := box.get_viewport_rect().size
+	var to: Vector2 = room.call(box.size, screen) if room.is_valid() else screen - box.size - Vector2(24, 24)
+	if box.position != to:
+		box.position = to
 
 
 func show_(view: Dictionary) -> void:

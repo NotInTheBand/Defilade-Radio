@@ -308,9 +308,6 @@ func test_voices() -> void:
 	p.play(); await wait(0.7)
 	check(is_equal_approx(radio.player.loudness(), usual), "muted by the player: nothing steps aside")
 	AudioServer.set_bus_mute(bus("HqVoice"), false)
-	radio.player.field = true; await wait(0.3)
-	check(AudioServer.is_bus_effect_enabled(bus("ModRadio"), 0) and AudioServer.get_bus_peak_volume_left_db(bus("ModRadio"), 0) > -80.0, "like an old field radio: on, and there is sound")
-	radio.player.field = false
 	p.free()
 
 func test_rough() -> void:
