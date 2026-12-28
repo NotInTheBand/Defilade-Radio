@@ -5,5 +5,6 @@
 	"author": "you",
 	"description": "A station for Defilade - Radio, without a line of code.",
 	"requires": ["defilade_radio"],
+	"lobby_mods": "visual",
 	"battle_process": "works"
 }
