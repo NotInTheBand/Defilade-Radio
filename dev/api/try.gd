@@ -671,6 +671,21 @@ func test_lending() -> void:
 	check(await until(func(): return t.playing(true).get("list", "") == "two", 6.0) and t.is_heard(), "whoever comes back in between stays")
 
 
+func test_same_piece_in_between() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var t: RefCounted = r.take_over({"title": "L", "lists": {"one": ["music/fight.wav"], "same": ["music/fight.wav"]}})
+	for name: String in ["one", "same"]:
+		t.play("one", {"fade": 0.0})
+		await until(func(): return t.playing(true).get("at", 0.0) > 0.5, 6.0)
+		t.lend()
+		t.play(name, {"back": true, "fade": 0.0})
+		await wait(0.1)
+		check(t.is_heard() and t.playing(true).at < 0.4, "a piece in between begins at its beginning, also if it lies below (%s)" % name)
+	t.end()
+
+
 func test_coming_late_while_it_is_lent() -> void:
 	start_radio()
 	var r := plain("m")

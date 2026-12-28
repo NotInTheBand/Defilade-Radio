@@ -19,6 +19,8 @@ var length := Callable()
 var now := {}
 ## How the last change goes over, in seconds.
 var fade := FADE
+## True while something is asked for that has to begin at its beginning, also if the same file plays already.
+var anew := false
 var _waits := []                     # [{name, seed, fade, back}]: what begins at the end of a track, one after the other
 var _back := {}                      # what goes on after `now`, as it was
 var _went_back := false              # the last change led there
@@ -40,7 +42,7 @@ func play(music: String, seed_ := 0, how_long := FADE, after := false, back := f
 		# While it gets softer it is still heard, so it goes on from where it was heard last.
 		before.at = fposmod(before.at + fade, before.long) if before.order.size() == 1 and not before.once and before.fade <= 0.0 and before.pause <= 0.0 else minf(before.at + fade, before.long)
 	# Two entries may name the same file. Then it isn't torn off to begin anew.
-	if changed and not now.is_empty() and not before.is_empty() and before.rests <= 0.0 and now.file == before.file and now.at == 0.0:
+	if changed and not anew and not now.is_empty() and not before.is_empty() and before.rests <= 0.0 and now.file == before.file and now.at == 0.0:
 		now.at = before.at
 	return changed
 
