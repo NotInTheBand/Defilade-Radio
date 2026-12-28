@@ -18,9 +18,11 @@ const ASIDE := [0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0, 8.0, -8.0, 10.0, -10.0, 12
 
 var low := LOW
 var high := HIGH
+var has_auto := true                  # the player can switch Auto off. Then the band is all there is
 
 
-func use(places: Array) -> void:
+func use(places: Array, with_auto := true) -> void:
+	has_auto = with_auto
 	low = LOW
 	high = HIGH
 	for one in places:
@@ -30,7 +32,18 @@ func use(places: Array) -> void:
 	high = minf(high, RIGHT_END)
 
 
+## The stop at the left, in degrees and as a number.
+func stop() -> float:
+	return STOP if has_auto else FIRST
+
+
+func left_end() -> float:
+	return AUTO_AT if has_auto else low
+
+
 func angle(at: float) -> float:
+	if at < low and not has_auto:
+		return FIRST
 	if at <= AUTO_AT:
 		return STOP
 	if at < low:
@@ -40,6 +53,8 @@ func angle(at: float) -> float:
 
 ## The number under an angle.
 func at(degrees: float) -> float:
+	if degrees < FIRST and not has_auto:
+		return low
 	if degrees < STOP + CATCH:
 		return AUTO_AT
 	if degrees < FIRST:
@@ -50,7 +65,7 @@ func at(degrees: float) -> float:
 ## Which names there is room for: [{id, name, dial, angle: where the name stands}]. The station that is on comes first, then Auto, then
 ## whatever is near it. `wide` says how many degrees a name takes. `places` are the stations, `tuned` the id of the one that is on.
 func names(places: Array, tuned: String, auto_name: String, wide: Callable) -> Array:
-	var all := [{"id": AUTO, "name": auto_name, "dial": AUTO_AT}]
+	var all := [{"id": AUTO, "name": auto_name, "dial": AUTO_AT}] if has_auto else []
 	all.append_array(places)
 	var middle := LOW
 	for one in all:
