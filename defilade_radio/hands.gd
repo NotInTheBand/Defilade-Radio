@@ -1,0 +1,90 @@
+extends Node
+## The radio's key. Tapped it opens the window. Held: the wheel is the volume, left and right turn the dial. With Shift: the next song.
+## It hears before the game's camera and commands do, and keeps from them only what was meant for the radio.
+
+signal tapped
+signal next_song
+signal louder(steps: int)
+signal tuned(steps: int)
+signal held(yes: bool)
+
+const TAP := 0.25
+
+var key := KEY_J
+var is_typing := Callable()
+var window: CanvasLayer              # window.gd
+
+var _down := false
+var _since := 0
+var _used := false                   # something was done meanwhile, so letting go isn't a tap
+var _is_held := false
+var _drag := false                   # a button went down beside our window
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _process(_seconds: float) -> void:
+	if _down and not _is_held and Time.get_ticks_msec() - _since > TAP * 1000.0:
+		_is_held = true
+		held.emit(true)
+
+
+func _notification(what: int) -> void:
+	# Whoever goes to another window lets go of the key there, and we never hear of it.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_let_go(true)
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and (e.physical_keycode == key or e.physical_keycode == 0 and e.keycode == key):
+		if not e.pressed:
+			if _down:
+				_let_go(false)
+				_take()
+			return
+		if _down:
+			_take()                          # it repeats itself while it is held
+			return
+		if e.echo or e.ctrl_pressed or e.alt_pressed or e.meta_pressed or is_typing.is_valid() and is_typing.call():
+			return
+		_take()
+		if e.shift_pressed:
+			next_song.emit()
+			return
+		_down = true
+		_used = false
+		_since = Time.get_ticks_msec()
+	elif _down and e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_used = true
+		_take()
+		if e.pressed:
+			louder.emit(1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+	elif _down and e is InputEventKey and e.keycode in [KEY_LEFT, KEY_RIGHT]:
+		_used = true
+		_take()
+		if e.pressed and not e.echo:
+			tuned.emit(1 if e.keycode == KEY_RIGHT else -1)
+	elif e is InputEventMouseButton and window.visible and e.button_index <= MOUSE_BUTTON_MIDDLE:
+		# A frame drawn around soldiers mustn't get stuck on our window: while a button is down that went down beside it, it isn't there.
+		if e.pressed and not window.rect().has_point(e.position):
+			_drag = true
+		elif not e.pressed:
+			_drag = false
+		window.set_through(_drag)
+
+
+func _take() -> void:
+	get_viewport().set_input_as_handled()
+
+
+func _let_go(quietly: bool) -> void:
+	if not _down:
+		return
+	_down = false
+	if _is_held:
+		held.emit(false)
+	elif not _used and not quietly:
+		tapped.emit()
+	_is_held = false
