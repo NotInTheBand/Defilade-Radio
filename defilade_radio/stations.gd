@@ -12,6 +12,7 @@ const LOWEST := 60                   # 30.0, in steps of 0.5
 const HIGHEST := 175                 # 87.5
 const AUTO_AT := 29.0                # the left end
 const RIGHT_END := 88.0
+const NO_AUTO_AT := 29.5             # the left end while Auto is switched off
 const REACH := 0.5                   # how far from its place a station is still heard. Less, if the next one is near: half the way to it
 const CLEAN := 0.25                  # the part of that in which there is no static
 const BUFFER := 0.3                  # for the buttons: a station so near is the one that is tuned already. Less, if the next one is near: half the way to it
@@ -26,6 +27,7 @@ var tuned := AUTO                    # the station in reach, "" for only static
 var at := AUTO_AT                    # where the needle stands
 var strength := 1.0                  # 0 to 1: how clearly the station is heard
 var moment := "menu"
+var has_auto := true                 # the player can switch it off. Its lines are kept meanwhile
 var kept := {}                       # line -> {"song", "at"}: where it stopped
 var left := {}                       # line -> songs that haven't had their turn. Kept too, or a restart would begin with the same ones
 var wish := ""                       # the station that was on and is gone. If it comes back before anybody turns the knob, it is on again
@@ -35,6 +37,7 @@ var _own_songs := {}
 var _guests := {}                    # id -> {"station", "songs", "is_mission"}
 var _skip := {}
 var _home := {"tuned": AUTO, "at": AUTO_AT}      # where to go when a mission's station goes away
+var _waits := false                  # Auto is off, and there was no station to go to
 var _past := []                      # [line, song], the last ones
 var _dice := RandomNumberGenerator.new()     # our own: the game's shared one mustn't move
 
@@ -103,16 +106,54 @@ func go_home() -> void:
 	return_to(_home.tuned, _home.at)
 
 
+## Auto on or off. Whoever stands on it when it goes stands on the station that plays there, and hears the same song. When it comes back,
+## the needle stays where it is.
+func switch_auto(yes: bool) -> void:
+	if yes == has_auto:
+		return
+	var played_there := _of_auto()
+	has_auto = yes
+	if yes:
+		if tuned == "":
+			turn_to(at)
+		return
+	if _home.tuned == AUTO:
+		var to := played_there if played_there != "" else _refuge()
+		_home = {"tuned": to, "at": place_of(to) if to != "" else NO_AUTO_AT}
+	if tuned == AUTO:
+		_onto_or_wait(_home.tuned)
+	at = maxf(at, NO_AUTO_AT)
+
+
+# Where to go if the station that was on isn't there any more: Auto. Without it Ambience, or the first one there is.
+func _refuge() -> String:
+	if has_auto:
+		return AUTO
+	var all := dial().filter(func(id: String) -> bool: return not is_mission(id))
+	return AMBIENCE if stations.has(AMBIENCE) else all[0] if not all.is_empty() else ""
+
+
+# Without Auto there may be nothing at all to go to. Then the first station that comes is on.
+func _onto_or_wait(id: String) -> void:
+	if id != "":
+		_onto(id)
+		return
+	tuned = ""
+	strength = 0.0
+	at = maxf(at, NO_AUTO_AT)
+	_waits = true
+
+
 ## Exactly to where the needle was. If its station has moved, there, and if it is gone, to Auto.
 func return_to(id: String, place: float) -> void:
 	wish = ""
 	turn_to(place)
 	if id != tuned:
-		if id == AUTO or stations.has(id):
+		if id == AUTO and has_auto or stations.has(id):
 			_onto(id)
 		elif id != "":
-			_onto(AUTO)
-			wish = id
+			_onto_or_wait(_refuge())
+			wish = id if id != AUTO else ""
 	_note_home()
 
 
@@ -141,10 +182,10 @@ func _put_together() -> void:
 			_mix_in(id, before[id])
 	if tuned == "":
 		turn_to(at)
-	elif tuned != AUTO and not stations.has(tuned):
+	elif not (tuned == AUTO and has_auto) and not stations.has(tuned):
 		var gone := tuned
-		_onto(AUTO)
-		wish = gone
+		_onto_or_wait(_refuge())
+		wish = gone if gone != AUTO else ""
 	elif place_of(tuned) != place:
 		_onto(tuned)
 	else:
@@ -154,8 +195,11 @@ func _put_together() -> void:
 			_onto(was)
 	if wish != "" and stations.has(wish):
 		_onto(wish)
-	if _home.tuned not in [AUTO, ""] and not stations.has(_home.tuned):
-		_home = {"tuned": AUTO, "at": AUTO_AT}
+	if _waits and _refuge() != "":
+		_onto(_refuge())
+	if _home.tuned != "" and not (_home.tuned == AUTO and has_auto) and not stations.has(_home.tuned):
+		var to := _refuge()
+		_home = {"tuned": to, "at": place_of(to) if to != "" else NO_AUTO_AT}
 
 
 # Two with one frequency: whoever comes first by place and id keeps it, the other gets the next free one. The manager does the same.
@@ -185,13 +229,26 @@ func _give_places() -> void:
 		s.dial = to / 2.0
 
 
+## Where the needle belongs while a mission has the music: at the mission's own station, or where one would stand.
+func mission_place() -> float:
+	var taken := {}
+	for id in stations:
+		if is_mission(id):
+			return stations[id].dial
+		taken[roundi(stations[id].dial * 2.0)] = true
+	var to := roundi(MISSION * 2.0)
+	while to < HIGHEST and (taken.has(to) or to in TAKEN):
+		to += 1
+	return to / 2.0
+
+
 # --- The dial -----------------------------------------------------------------------------------------------
 
 ## The places on the dial, from left to right.
 func dial() -> Array:
 	var all := stations.values()
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dial < b.dial)
-	return [AUTO] + all.map(func(s: Dictionary) -> String: return s.id)
+	return ([AUTO] if has_auto else []) + all.map(func(s: Dictionary) -> String: return s.id)
 
 
 func place_of(id: String) -> float:
@@ -200,14 +257,16 @@ func place_of(id: String) -> float:
 
 ## Right onto a station, chosen from the list.
 func tune(id: String) -> void:
-	wish = ""
-	_onto(id if stations.has(id) else AUTO)
+	if stations.has(id) or has_auto:
+		wish = ""
+		_onto(id if stations.has(id) else AUTO)
 
 
 func _onto(id: String) -> void:
 	tuned = id
 	at = place_of(id)
 	strength = 1.0
+	_waits = false
 	if wish == id:
 		wish = ""
 	_note_home()
@@ -220,7 +279,7 @@ func _note_home() -> void:
 
 ## The knob: anywhere.
 func turn_to(place: float) -> void:
-	at = clampf(place, AUTO_AT, RIGHT_END)
+	at = clampf(place, AUTO_AT if has_auto else NO_AUTO_AT, RIGHT_END)
 	tuned = ""
 	strength = 0.0
 	var all := dial()
@@ -237,6 +296,7 @@ func turn_to(place: float) -> void:
 
 func turn(by: float) -> void:
 	wish = ""
+	_waits = false
 	turn_to(at + by)
 
 
@@ -270,8 +330,11 @@ func to_seek(way: int) -> String:
 
 ## The station that plays, "" for silence.
 func station() -> String:
-	if tuned != AUTO:
-		return tuned                     # "" between two stations
+	return _of_auto() if tuned == AUTO else tuned      # "" between two stations
+
+
+# The station of the line that is on.
+func _of_auto() -> String:
 	var id: Variant = moments.get(moment)
 	if id == "":
 		return ""
