@@ -246,20 +246,22 @@ func rest(on: bool) -> void:
 ## The radio is in the way of something of yours. `true`: a window of your own fills the screen, so the radio stays away until `false`, and the
 ## player's key brings it back all the same. A list of up to 8 Rect2: these places on the screen have to stay free, so the radio stands beside
 ## them, until `false` or []. The music goes on.
-func make_room(what: Variant) -> void:
+func make_room(what: Variant) -> bool:
 	if not _may("make_room"):
-		return
+		return false
 	var one := _one()
 	var places: Array[Rect2] = []
 	if what is Array:
 		for r in what.slice(0, MOST_PLACES):
 			if r is Rect2 and r.is_finite() and r.has_area():
 				places.append(r)
-	if not what is bool and (not what is Array or places.size() != what.size()):
+	var good := what is bool or what is Array and places.size() == what.size()
+	if not good:
 		_wrong("make_room: say true, false, or a list of up to %d Rect2 that aren't empty." % MOST_PLACES, null)
 	one.room = is_same(what, true)
 	one.places = places
 	_door.desk.look()
+	return good
 
 
 # --- For Radio itself ---------------------------------------------------------------------------------

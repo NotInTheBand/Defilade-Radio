@@ -13,7 +13,7 @@ const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has
 
 var api: Object
 var key: int = KEY_J
-var kept_free := Callable()           # gives the places that other mods want to keep free, a list of Rect2 (`kept_free` in api/desk.gd)
+var kept_free := Callable()           # gives the places that other mods want to keep free, a list of Rect2 (`room` in api/desk.gd, unless it is true)
 
 var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1

@@ -241,15 +241,17 @@ func _send(message: Dictionary, gone: float) -> bool:
 	return true
 
 
+func _is_read(message: Dictionary) -> bool:
+	return not _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading() and s.seconds() <= 0.0)
+
+
 # In every picture. In the order in which they were asked, so whatever comes behind a list that is still being read waits, too.
 func _tick() -> void:
 	var one := _one()
 	while not _later.is_empty() and not one.is_empty() and _state != "over":
 		var message: Dictionary = _later[0][0]
-		var together := 1
-		while message.has("gone") and together < _later.size() and _later[together][0].has("gone"):
-			together += 1
-		if _later.slice(0, together).any(func(l: Array) -> bool: return _is_unknown(l[0].get("music", ""))):
+		# What somebody hears who comes later belongs together: gone through one by one, each would begin from nothing.
+		if not _is_read(message) or message.has("gone") and not _later.all(func(l: Array) -> bool: return not l[0].has("gone") or _is_read(l[0])):
 			break
 		if message.has("gone"):
 			message.gone += (Time.get_ticks_msec() - _later[0][1]) / 1000.0
@@ -289,11 +291,6 @@ func _tick() -> void:
 			_since = Time.get_ticks_msec()     # another list began by itself
 		_last = is_
 		song_changed.emit()
-
-
-# Whether a list can't begin yet, because nobody knows how long its songs are.
-func _is_unknown(list: String) -> bool:
-	return _songs.get(list, []).any(func(s: RefCounted) -> bool: return s.is_loading() and s.seconds() <= 0.0)
 
 
 # What plays now, to notice when it is over.
