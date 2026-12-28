@@ -156,6 +156,38 @@ func test_dial_grows() -> void:
 	await agrees("let go, everything agrees")
 
 
+## Our eight and six of the player's: each can be caught by hand, and what the needle shows is heard.
+func test_full_dial() -> void:
+	add_song("short.mp3")
+	write("library.json", {"songs": [{"id": "b2", "file": "short.mp3", "title": "Short"}]})
+	var at := [33.5, 39.0, 60.0, 66.5, 73.0, 80.0, 85.5, 36.0, 42.0, 48.0, 57.0, 63.0, 70.0]
+	for i in at.size():
+		write("playlists/%08d.json" % (i + 1), {"place": i, "dial": at[i], "name": "Station %d" % i, "songs": ["b2"]})
+	begin()
+	check(await until(func() -> bool: return radio.stations.dial().size() == 15), "Auto and fourteen stations")
+	await wait(0.3)
+	var dial: RefCounted = radio.window.dial
+	check(Vector2(dial.low, dial.high).is_equal_approx(radio.stations.band), "the window draws the same band: %.1f to %.1f" % [dial.low, dial.high])
+	var narrowest := 999.0
+	var all: Array = radio.stations.dial()
+	for i in range(1, all.size()):
+		var here: float = radio.stations.place_of(all[i])
+		var reach: float = radio.stations.reach_of(all, i)
+		narrowest = minf(narrowest, dial.angle(here + reach) - dial.angle(here - reach))
+	check(narrowest > 6.0, "the narrowest station is %.1f degrees wide" % narrowest)
+	# With the mouse from Auto to the right end, half a degree at a time
+	radio._do("station", "auto")
+	await wait(0.4)
+	var met := {}
+	mouse(MOUSE_BUTTON_LEFT, true, on_cap(0.0))
+	for i in 560:
+		move(on_cap(i * 0.5))
+		met[radio.stations.tuned] = true
+	mouse(MOUSE_BUTTON_LEFT, false, on_cap(280.0))
+	check(met.size() == 16, "a slow turn from end to end meets all of them (%d)" % met.size())
+	await agrees("at the end everything agrees")
+
+
 ## Everything at random, and looked at whenever it comes to rest.
 func test_everything_at_once() -> void:
 	await _with_stations()

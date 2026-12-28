@@ -13,7 +13,10 @@ const HIGHEST := 175                 # 87.5
 const AUTO_AT := 29.0                # the left end
 const RIGHT_END := 88.0
 const NO_AUTO_AT := 29.5             # the left end while Auto is switched off
-const REACH := 0.5                   # how far from its place a station is still heard. Less, if the next one is near: half the way to it
+const ROOMY := Vector2(42.5, 64.0)   # the part of the dial that is always there. It grows with the outermost stations
+const BESIDE := 1.5                  # so far beyond them
+const HAND := 5.0 / 240.0            # of the whole band: how far beside a station the hand still catches it. 5 degrees on the round dial
+const REACH := 0.5                   # at least so far from its place a station is still heard. Less, if the next one is near: half the way to it
 const CLEAN := 0.25                  # the part of that in which there is no static
 const BUFFER := 0.3                  # for the buttons: a station so near is the one that is tuned already. Less, if the next one is near: half the way to it
 const TAKEN := [103, 104, 105]       # around the game's own 52.1
@@ -26,6 +29,7 @@ var stations := {}                   # all that are on the dial, guests too
 var moments := {}                    # line -> station, "" for silence
 var tuned := AUTO                    # the station in reach, "" for only static
 var at := AUTO_AT                    # where the needle stands
+var band := ROOMY                    # from where to where the dial shows numbers. The window draws exactly this
 var strength := 1.0                  # 0 to 1: how clearly the station is heard
 var moment := "menu"
 var has_auto := true                 # the player can switch it off. Its lines are kept meanwhile
@@ -194,6 +198,10 @@ func _put_together() -> void:
 	stations.merge(_own, true)
 	songs.merge(_own_songs, true)
 	_give_places()
+	band = ROOMY
+	for id in stations:
+		band = Vector2(minf(band.x, stations[id].dial - BESIDE), maxf(band.y, stations[id].dial + BESIDE))
+	band = band.clamp(Vector2.ONE * NO_AUTO_AT, Vector2.ONE * RIGHT_END)
 	for id in stations:
 		if before.has(id) and before[id] != stations[id].songs:
 			_mix_in(id, before[id])
@@ -321,7 +329,7 @@ func turn_to(place: float) -> void:
 	var all := dial()
 	for i in all.size():
 		var here := place_of(all[i])
-		var reach := _half_way(all, i, REACH)
+		var reach := reach_of(all, i)
 		var away := absf(at - here) / reach
 		if away < 1.0:
 			tuned = all[i]
@@ -335,6 +343,12 @@ func turn(by: float) -> void:
 	_waits = false
 	by_itself = false
 	turn_to(at + by)
+
+
+## How far beside its place the station at `i` of the dial is heard. The more numbers stand on the dial, the more of them the hand passes
+## with the same turn, so it reaches further.
+func reach_of(all: Array, i: int) -> float:
+	return _half_way(all, i, REACH if all[i] == AUTO else maxf(REACH, (band.y - band.x) * HAND))
 
 
 # `most`, or half the way to the nearer neighbour.
