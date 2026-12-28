@@ -57,6 +57,7 @@ var _places := []                    # what stands on the dial
 var _on := ""                        # which of them is on
 var _paper_parts := []               # [{id, rect}], from the last time the paper was laid out
 var _paper_rect := Rect2()
+var _laid_out := ""                  # the paper that they belong to
 var _fitted := {}                    # the last sentence with a mission's name that was made to fit
 var _through := false
 
@@ -598,6 +599,7 @@ func _lay_paper() -> void:
 		x = _beside(look.spots.handle[0], wide)
 		bottom = look.spots.looks_out - 7.0
 	_paper_parts = []
+	_laid_out = paper
 	var text: Font = look.fonts.text
 	var bold: Font = look.fonts.bold
 	var inner := wide - 18.0
@@ -647,8 +649,8 @@ func _lay_paper() -> void:
 
 
 func _draw_paper(c: Control) -> void:
-	if paper == "":
-		return
+	if paper == "" or paper != _laid_out:
+		return                               # another one came while nobody saw the radio. It is laid out and drawn once it is seen
 	var r := _paper_rect
 	var under := StyleBoxFlat.new()
 	under.bg_color = PAPER
