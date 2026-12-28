@@ -1,6 +1,6 @@
 extends SceneTree
 ## Tries the API and all examples without the game and without loudspeakers.
-##   dev/api/run.sh [name of a test]
+##   python3 dev/check.py --only api
 
 var se: Node
 var radio_mod: Node
@@ -15,7 +15,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var only: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else ""
-	for m in get_method_list().map(func(x): return x.name).filter(func(n): return n.begins_with("test_") and (only == "" or n.contains(only))):
+	for m in get_method_list().map(func(x): return x.name).filter(func(n): return n.begins_with("test_") and (only == "" or n == only)):
 		var before := failed
 		DirAccess.remove_absolute("user://mod_music/defilade_radio/missions.json")
 		se = load("res://se.gd").new()
