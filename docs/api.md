@@ -295,7 +295,7 @@ Only after `own_question`: what the player pressed in your window. Counts once, 
 
 ### `play(list, options = {})` → bool
 
-Plays one of your `lists` in place of what played before.
+Plays one of your `lists` in place of what played before. A list that plays already goes on, also with another `seed`: call `stop` first to begin it anew.
 
 | Option | Kind | Usual | |
 | --- | --- | --- | --- |

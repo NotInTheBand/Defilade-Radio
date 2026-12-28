@@ -60,6 +60,7 @@ func reply(yes: bool) -> bool:
 
 
 ## Plays one of your `lists` in place of what played before.
+## A list that plays already goes on, also with another "seed": call `stop` first to begin it anew.
 func play(list: String, options: Variant = null) -> bool:
 	var radio := _open("play")
 	if radio == null:

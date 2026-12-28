@@ -188,8 +188,9 @@ func test_online_all_hear_the_same() -> void:
 	for i in 4:
 		await wait(1.3)
 		await together([host, guest, late, later], "all four, %d" % i)
-	# All of them, or one that is a hundredth of a second behind skips from the track before
-	await until(func() -> bool: return [host, guest, late, later].all(func(one: RefCounted) -> bool: return one.get_meta("take").playing().get("title", "") == "b0" and one.get_meta("take").playing().at < 1.0), 9.0)
+	# All four, not only the host: whoever is still in the last hundredths of the song before would skip to another one.
+	var has_begun := func(r: RefCounted) -> bool: return r.get_meta("take").playing().get("title", "") == "b0" and r.get_meta("take").playing().at < 1.0
+	check(await until(func() -> bool: return [host, guest, late, later].all(has_begun), 9.0), "all four have begun with b0")
 	tell([host, guest, late, later], "next", "", {"fade": 0.1})
 	await wait(0.6)
 	await together([host, guest, late, later], "after a skip")
@@ -197,6 +198,24 @@ func test_online_all_hear_the_same() -> void:
 	comes_late(last)                         # a slow disk: a quarter of a second for each file
 	await wait(3.0)
 	await together([host, last], "a slow disk")
+
+
+# What the guide says: one is a song ahead, and `stop` and `play` with a new number bring both together again.
+func test_online_together_again() -> void:
+	start_radio()
+	told.clear()
+	var host := player("host")
+	var ahead := player("ahead")
+	await wait(0.6)
+	tell([host, ahead], "play", "a", {"seed": 11, "fade": 0.2})
+	await wait(0.6)
+	ahead.get_meta("take").next({"fade": 0.0})
+	await wait(0.4)
+	check(where(host)[0] != where(ahead)[0], "one is a song ahead: %s %s" % [where(host), where(ahead)])
+	tell([host, ahead], "stop")
+	tell([host, ahead], "play", "a", {"seed": 12, "fade": 0.2})
+	await wait(0.6)
+	await together([host, ahead], "a new number")
 
 
 func test_online_yes_and_no() -> void:
