@@ -8,6 +8,7 @@ const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
 const MARGIN := 24.0                 # to the edge of the screen: at the very edge the mouse moves the camera
 const GAP := 12.0                    # to what others have there
+const MOST_SEEN := 24
 const MOST := 3000                   # nodes of other mods in one look for their music
 const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has it as it is
 
@@ -21,6 +22,7 @@ var _of_game := {}                   # the keys with an order of the game on the
 var _told := {}
 var _at := Vector2.INF               # where the radio stands, for this size and screen
 var _for := []
+var _seen: Array[Rect2] = []         # what was in the way in this battle, see `place`
 
 
 func setup(the_api: Object) -> void:
@@ -136,6 +138,9 @@ func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vecto
 	var taken := _panels(game)
 	if kept_free.is_valid():
 		taken.append_array(kept_free.call())
+	if _for != [size, screen, margin]:
+		_seen.clear()
+	_see(taken)
 	if _for == [size, screen, margin] and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
 		return _at
 	_for = [size, screen, margin]
@@ -143,20 +148,35 @@ func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vecto
 	var least := INF
 	_at = corner
 	var xs := [corner.x]
-	for r in taken:
+	for r in _seen:
 		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
 	for x: float in xs:
 		if x != corner.x and (x < GAP or x > corner.x):
 			continue
-		var worth := _covered(Rect2(Vector2(x, corner.y), size), taken) * 1000.0 + corner.x - x
+		var spot := Rect2(Vector2(x, corner.y), size)
+		# What is there now counts first, then what was there before in this battle. Without that it would go to and fro
+		# each time a panel comes and goes.
+		var worth := (_covered(spot, taken) + _covered(spot, _seen)) * 1000.0 + corner.x - x
 		if worth < least:
 			least = worth
 			_at = Vector2(x, corner.y)
 	return _at
 
 
+# Notes what has been on the screen. One place inside another counts once, and there is an end to how many are kept.
+func _see(taken: Array[Rect2]) -> void:
+	for r in taken:
+		if _seen.any(func(old: Rect2) -> bool: return old.encloses(r)):
+			continue
+		_seen = _seen.filter(func(old: Rect2) -> bool: return not r.encloses(old))
+		if _seen.size() >= MOST_SEEN:
+			_seen.pop_front()
+		_seen.append(r)
+
+
 ## A new battle: the corner may be free again.
 func new_battle() -> void:
+	_seen.clear()
 	_at = Vector2.INF
 
 
