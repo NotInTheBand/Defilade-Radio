@@ -11,7 +11,7 @@ func test_nothing_lies_over_it() -> void:
 	radio.beside.kept_free = func() -> Array[Rect2]: return panel
 	var w: Node = radio.window
 	w.open()
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS       # as the game draws: 1600 x 900 places, whatever the screen
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS       # 1600 x 900 places, whatever the screen
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().content_scale_size = Vector2i(1600, 900)
 	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
