@@ -325,7 +325,7 @@ func _process(seconds: float) -> void:
 	# Paused by the player counts as playing: whoever turns the radio down doesn't want the other music.
 	# Static between two stations counts, too. Only without a single song is the game's own music there.
 	if stations.has_the_music():
-		game.hold_music(g)
+		game.hold_music(api.get_game())     # also when an update took away what Auto needs, or both would play
 	else:
 		game.give_music_back(g)
 	player.is_open = window.is_open
