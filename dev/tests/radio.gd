@@ -1,0 +1,347 @@
+extends "res://help.gd"
+## The radio itself: it plays by itself, follows the match only on Auto, reads the player's files, and hears its keys and buttons.
+## First written with the trial of the radio's inside.
+
+
+func begin() -> void:
+	start_radio()
+	radio.player.fade = 0.4
+
+
+func end() -> void:
+	stop_radio()
+
+
+func bus(name_: String) -> int:
+	return AudioServer.get_bus_index(name_)
+
+
+func title() -> String:
+	return radio.stations.songs.get(radio.player.song, {}).get("title", "")
+
+
+## A library of two songs and two stations, and Radio running.
+func _with_stations() -> void:
+	add_song("mine.mp3")
+	add_song("short.mp3")
+	write("library.json", {"songs": [{"id": "a1", "file": "mine.mp3", "title": "Mine"}, {"id": "b2", "file": "short.mp3", "title": "Short"}]})
+	write("playlists/11111111.json", {"place": 1, "dial": 49.5, "name": "Winter road", "songs": ["a1", "b2"]})
+	write("playlists/22222222.json", {"place": 2, "dial": 50.0, "name": "Loud ones", "songs": ["b2"]})
+	begin()
+	await until(func() -> bool: return radio.stations.dial().size() == 4 and radio.player.song != "")
+
+
+func test_put_away() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	var tap := func() -> void:
+		key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
+	check(radio.window.visible, "the first time the radio is open in the menu")
+	game.cfg = Game.Settings.new()
+	await wait(0.4)
+	check(not radio.window.visible, "and put away in a battle")
+	await tap.call()
+	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
+	await wait(0.4)
+	await tap.call()
+	check(not radio.window.visible, "put away in the menu by hand")
+	await wait(0.6)
+	end(); begin()
+	await wait(0.6)
+	check(not radio.window.visible, "after a restart, too")
+	game.cfg = Game.Settings.new()
+	await wait(0.4)
+	check(radio.window.visible, "and in a battle it is open, as it was left there")
+	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
+	await wait(0.4)
+	await tap.call()
+
+func test_begins() -> void:
+	begin()
+	check(await until(func() -> bool: return radio.player.song != ""), "plays by itself, without any file of the player")
+	check(title() == "Low Sun", "main menu: the song made for it (%s)" % title())
+	check(bus("ModRadio") == _buses, "our channel stands behind all others")
+	check(radio.stations.dial() == ["auto", "ambience"], "the dial: Auto, Ambience")
+
+func test_match() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	await wait(1.6)
+	game.cfg = Game.Settings.new()
+	for i in 250:
+		var m := Game.Man.new(); m.team = i % 2; game.soldiers.append(m)
+	check(await until(func() -> bool: return title() == "First Frost"), "a match begins: before the first shots")
+	game.soldiers[1].fired_ms = 5
+	game.soldiers[3].dead = true
+	await wait(1.5)
+	check(title() == "First Frost", "shots of others change nothing")
+	get_tree().paused = true
+	await wait(0.5)
+	check(not radio.player._now.stream_paused and radio.player.at() > 1.0, "it plays on in a pause")
+	get_tree().paused = false
+	game.soldiers[200]._pose._shots[0] = 77
+	check(await until(func() -> bool: return title() == "Sallow Bridge"), "one of ours fires, as a joined window sees it: in the battle")
+	await wait(1.0)
+	game.soldiers[200]._pose._shots[0] = -10000
+	await wait(0.6)
+	check(title() == "Sallow Bridge", "never back")
+	game.match_over = true
+	check(await until(func() -> bool: return title() == "The Chapel"), "after the battle")
+	game.match_over = false
+	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
+	check(await until(func() -> bool: return title() == "Low Sun"), "back in the menu")
+	await wait(0.3)
+	check(radio.player.at() > 1.0, "and the song goes on where it was (%.1f s)" % radio.player.at())
+
+func test_files() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	DirAccess.make_dir_recursive_absolute(folder + "/songs")
+	add_song("mine.mp3")
+	add_song("short.mp3")
+	write("songs/broken.mp3", "this is no sound at all, only words that go on for a while and then stop")
+	await wait(2.2)
+	check(radio.stations.dial() == ["auto", "ambience"], "songs put there by hand, without the manager's list: they don't play")
+	write("library.json", {"format": 1, "number": 1, "songs": [
+		{"id": "a1", "file": "mine.mp3", "title": "Mine", "gain": -3.5}, {"id": "b2", "file": "short.mp3", "title": "Short"},
+		{"id": "c3", "file": "broken.mp3", "title": "Broken"}, {"id": "d4", "file": "../../../secret.mp3", "title": "Outside"}, {"id": "e5", "file": "gone.mp3", "title": "Gone"}, 7, {"id": 3}]})
+	write("playlists/11111111.json", {"format": 1, "number": 1, "place": 1, "dial": 49.5, "name": "Winter road", "songs": ["a1", "b2", "zz"], "shuffle": false, "repeat": "all", "color": "red"})
+	write("playlists/22222222.json", {"format": 1, "number": 1, "place": 2, "dial": 49.5, "name": "Loud ones", "songs": ["c3", "e5", "b2"], "shuffle": false})
+	write("playlists/33333333.json", "{ broken")
+	check(await until(func() -> bool: return radio.stations.dial().size() == 4), "two stations beside Auto and Ambience: %s" % [radio.stations.dial()])
+	check(not radio.stations.songs.has("d4"), "a song outside of the folder isn't taken")
+	check(radio.stations.stations["11111111"].dial == 49.5 and radio.stations.stations["22222222"].dial == 50.0, "two with one frequency: the second gets the next free one")
+	check(title() == "Low Sun", "none of that disturbed the song that plays")
+	write("ask.json", {"number": 5, "at": Time.get_unix_time_from_system(), "do": "tune", "playlist": "11111111"})
+	check(await until(func() -> bool: return title() == "Mine"), "the manager tunes to a station")
+	await wait(1.5)
+	write("ask.json", {"number": 6, "at": Time.get_unix_time_from_system() - 60.0, "do": "next"})
+	await wait(1.5)
+	check(title() == "Mine", "an old wish counts for nothing")
+	write("moments.json", {"format": 1, "number": 1, "moments": {"menu": {"playlist": "22222222"}}})
+	write("ask.json", {"number": 7, "at": Time.get_unix_time_from_system(), "do": "tune", "playlist": "auto"})
+	check(await until(func() -> bool: return title() == "Short"), "a broken and a missing song are passed over")
+	check(radio.tuner.bad.size() == 2, "and named: %s" % [radio.tuner.bad.values().map(func(b: Dictionary) -> String: return b.file + " " + b.why)])
+	var at_mine: float = radio.stations.kept["11111111"].at
+	check(at_mine > 1.0, "where the other station stopped is kept (%.1f s)" % at_mine)
+	radio.stations.kept["11111111"].at = 30.0
+	radio.player.forget_resting()
+	longest = 0.0
+	radio.tuner.tune("11111111")
+	check(await until(func() -> bool: return title() == "Mine"), "back to it, from the middle of an .mp3")
+	check(absf(radio.player.at() - 30.0) < 1.0 and absf(radio.player.length - 60.0) < 0.3 and longest < 40.0, "it plays at %.1f of %.1f s, longest picture %.0f ms" % [radio.player.at(), radio.player.length, longest])
+	# Both change a list
+	var got: bool = radio.s.songs.change(folder + "/playlists/11111111.json", func(x: Dictionary) -> void: x.name = "Night")
+	check(got and read("playlists/11111111.json").color == "red" and read("playlists/11111111.json").number == 2.0, "a small step on a station keeps what others wrote")
+	check(not radio.s.songs.change(folder + "/playlists/99999999.json", func(x: Dictionary) -> void: x.name = "x"), "a station that is gone doesn't come back")
+	check(await until(func() -> bool: return radio.stations.stations["11111111"].name == "Night"), "and the radio sees it, within two seconds")
+	check(title() == "Mine", "the song goes on meanwhile")
+	radio._write_state()
+	await wait(0.4)
+	var state: Dictionary = read("state.json")
+	check(state.playing == "a1" and state.playlist == "11111111" and state.tuned == "11111111" and state.problems.size() >= 1 and state.at > 20.0, "state.json says so: %s" % [state])
+	end()
+	begin()
+	check(await until(func() -> bool: return title() == "Mine") and radio.player.at() > 28.0, "after a restart: the same station, the same song, at %.0f s" % radio.player.at())
+	end()
+	write("ask.json", {"number": 8, "at": Time.get_unix_time_from_system() - 9000.0, "do": "tune", "playlist": "ambience"})
+	begin()
+	check(await until(func() -> bool: return radio.stations.tuned == "ambience" and title() != ""), "a station chosen in the manager while the game was closed: on at the next start")
+	radio.tuner.tune("11111111")
+	await wait(0.8)
+	end(); begin()
+	await until(func() -> bool: return title() != "")
+	await wait(1.3)
+	check(title() == "Mine", "and only once")
+	# Its file is taken away while it plays, and then its entry
+	DirAccess.remove_absolute(folder + "/songs/mine.mp3")
+	await wait(1.2)
+	check(title() == "Mine" and radio.player._now.playing, "its file deleted: it plays on")
+	# The end of a song brings the next one
+	radio.tuner.play("b2")
+	await until(func() -> bool: return title() == "Short")
+	var t := Time.get_ticks_msec()
+	add_song("mine.mp3")
+	check(await until(func() -> bool: return title() == "Mine", 11.0), "a song ends, the next one comes after %.1f of 9 s" % ((Time.get_ticks_msec() - t) / 1000.0))
+
+func test_keys() -> void:
+	await _with_stations()
+	radio.tuner.tune("11111111")
+	await until(func() -> bool: return title() == "Mine")
+	radio.window.visible = false
+	game.heard.clear()
+	var wheel := func(up: bool) -> void:
+		for down in [true, false]: mouse(MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN, down, Vector2(300, 300))
+	key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
+	check(radio.window.visible, "J tapped: the window opens")
+	key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
+	check(not radio.window.visible, "and closes")
+	var loud: float = radio.player.volume
+	key(KEY_J, true)
+	wheel.call(false); wheel.call(false)
+	await wait(0.4)
+	key(KEY_J, false)
+	check(absf(loud - 0.1 - radio.player.volume) < 0.001 and not radio.window.visible, "J held and the wheel: softer, and the window stays closed")
+	await wait(0.7)
+	check(se.settings["defilade_radio/volume"] == 60 and se.wrote == 1, "and the setting under F9 says so")
+	check(game.heard.is_empty(), "the camera and the orders heard nothing of it")
+	wheel.call(true)
+	check(game.heard.size() == 2, "without J the wheel is the camera's")
+	game.heard.clear()
+	var song: String = radio.player.song
+	key(KEY_J, true, true); key(KEY_J, false, true)
+	check(await until(func() -> bool: return radio.player.song != song), "Shift and J: the next song")
+	var on: String = radio.stations.tuned
+	key(KEY_J, true); key(KEY_LEFT, true); key(KEY_LEFT, false); key(KEY_J, false)
+	check(radio.stations.tuned == "ambience" and on == "11111111", "J and left: one station further left")
+	key(KEY_J, true); key(KEY_LEFT, true); key(KEY_LEFT, false); key(KEY_LEFT, true); key(KEY_LEFT, false); key(KEY_J, false)
+	check(radio.stations.tuned == "auto", "to the left end, and no further")
+	game.heard.clear()
+	var field := LineEdit.new(); add_child(field); field.grab_focus()
+	key(KEY_J, true); key(KEY_J, false)
+	check(not radio.window.visible, "while somebody types, J is a letter")
+	field.free()
+	key(KEY_J, true)
+	radio.hands.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.heard.clear()
+	wheel.call(true)
+	check(game.heard.size() == 2, "Alt+Tab with J held: the wheel isn't stuck")
+	key(KEY_J, false)
+
+func test_clicks() -> void:
+	await _with_stations()
+	radio.window.visible = true; radio._show()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	game.heard.clear()
+	var r: Rect2 = radio.window.rect()
+	var middle := r.position + Vector2(8, r.size.y - 8)
+	mouse(MOUSE_BUTTON_RIGHT, true, middle); mouse(MOUSE_BUTTON_RIGHT, false, middle)
+	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
+	mouse(MOUSE_BUTTON_WHEEL_UP, true, middle); mouse(MOUSE_BUTTON_WHEEL_UP, false, middle)
+	check(game.heard.is_empty(), "clicks and the wheel on the window give no orders and don't zoom %s" % [game.heard])
+	var knob: Rect2 = radio.window.knob.get_global_rect()
+	var c := knob.get_center()
+	radio.tuner.tune("ambience")
+	mouse(MOUSE_BUTTON_LEFT, true, c + Vector2(30, 0))
+	for i in 19: move(c + Vector2.from_angle(i * PI / 36.0) * (30.0 + i * 12.0))      # leaves the knob and the window meanwhile
+	mouse(MOUSE_BUTTON_LEFT, false, c + Vector2.from_angle(PI / 2.0) * 246.0)
+	check(absf(radio.stations.at - 48.0) < 0.01, "a quarter turn of the knob: from 45.0 to %.1f" % radio.stations.at)
+	check(game.heard.filter(func(e: InputEvent) -> bool: return e is InputEventMouseButton).is_empty(), "even when the hand slips off the window, no order is given")
+	mouse(MOUSE_BUTTON_WHEEL_DOWN, true, c); mouse(MOUSE_BUTTON_WHEEL_DOWN, false, c)
+	check(absf(radio.stations.at - 47.75) < 0.01, "the wheel on the knob: a small step back")
+	# A frame drawn around men, over our window
+	game.heard.clear()
+	mouse(MOUSE_BUTTON_LEFT, true, Vector2(200, 200)); move(Vector2(400, 300)); move(middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
+	check(game.heard.size() == 4, "a frame that ends over the window reaches the game (%d of 4)" % game.heard.size())
+	game.heard.clear()
+	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
+	check(game.heard.is_empty(), "and afterwards the window is there again")
+	radio.window.visible = false
+	game.heard.clear()
+	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
+	check(game.heard.size() == 2, "closed, it catches nothing")
+
+func test_dial() -> void:
+	await _with_stations()
+	var s: RefCounted = radio.stations
+	radio.tuner.tune("ambience")
+	await until(func() -> bool: return radio.tuner.station() == "ambience" and radio.player.song.begins_with("ambience"))
+	await wait(0.7)
+	radio._do("tune", 0.25)
+	check(s.tuned == "ambience" and s.strength > 0.3 and s.strength < 0.9, "0.25 beside a station: heard through static (%.2f)" % s.strength)
+	await wait(0.5)
+	check(radio.player._static != null and radio.player._static.volume_linear > 0.05 and radio.player._now.volume_linear < 0.95, "both are there: song %.2f, static %.2f" % [radio.player._now.volume_linear, radio.player._static.volume_linear])
+	radio._do("tune", 1.6)
+	await wait(1.0)
+	check(s.tuned == "" and radio.player.song == "" and radio.player._static.volume_linear > 0.2, "between two stations: only static")
+	radio._do("tune", 0.1); check(s.tuned == "", "a little further: still nothing")
+	radio._do("forward", null)
+	check(s.at == 49.5 and s.strength == 1.0, "forward: the nearest station to the right, %.1f" % s.at)
+	check(await until(func() -> bool: return radio.player.song in ["a1", "b2"]), "it plays")
+	await wait(0.6)
+	check(radio.player._static == null, "and the static is gone")
+	radio._do("tune", -0.2); radio._do("forward", null)
+	check(s.tuned == "22222222", "forward again, although the needle stands a hair off: not the same station")
+	radio._do("tune", -0.4); radio._do("back", null)
+	check(s.tuned == "ambience", "0.4 left of 50.0, so nearer to 49.5: back passes both (%s)" % s.tuned)
+	radio._do("forward", null)
+	check(s.tuned == "11111111", "forward doesn't jump over a close neighbour"); radio._do("back", null)
+	radio._do("back", null); radio._do("back", null)
+	check(s.tuned == "auto", "Auto is the left end")
+	# A quick turn over everything fetches nothing on the way
+	var asked: int = radio.tuner._asked
+	longest = 0.0
+	for i in 50:
+		radio._do("tune", 1.2)
+		await get_tree().process_frame
+	check(radio.tuner._asked == asked and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+	check(s.at == 88.0 and s.tuned == "", "the right end")
+	radio.window.visible = true
+	await wait(5.5)
+	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
+	radio.window.visible = false
+	await wait(1.5)
+	check(radio.player._static == null or radio.player._static.volume_linear < 0.1, "left alone between stations, the static goes away by itself")
+	radio._write_state(); await wait(0.3)
+	end(); begin()
+	await until(func() -> bool: return radio.tuner._is_ready)
+	check(radio.stations.at == 88.0, "after a restart the needle stands where it was")
+	radio._do("back", null)
+	check(radio.stations.tuned == "22222222", "and back finds the last station")
+
+func test_voices() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	var p := AudioStreamPlayer.new()
+	var g := AudioStreamWAV.new(); g.format = AudioStreamWAV.FORMAT_8_BITS; g.mix_rate = 8000
+	var b := PackedByteArray()
+	for i in 12000: b.append(60 if i % 20 < 10 else 196)
+	g.data = b; p.stream = g; p.bus = "HqVoice"; add_child(p)
+	await wait(1.0)
+	var usual: float = radio.player.loudness()
+	p.play()
+	await wait(0.7)
+	check(radio.player.loudness() < usual * 0.35, "High Command speaks: the music steps aside (%.2f to %.2f)" % [usual, radio.player.loudness()])
+	check(await until(func() -> bool: return is_equal_approx(radio.player.loudness(), usual), 5.0), "and comes back")
+	AudioServer.set_bus_mute(bus("HqVoice"), true)
+	p.play(); await wait(0.7)
+	check(is_equal_approx(radio.player.loudness(), usual), "muted by the player: nothing steps aside")
+	AudioServer.set_bus_mute(bus("HqVoice"), false)
+	radio.player.field = true; await wait(0.3)
+	check(AudioServer.is_bus_effect_enabled(bus("ModRadio"), 0) and AudioServer.get_bus_peak_volume_left_db(bus("ModRadio"), 0) > -80.0, "like an old field radio: on, and there is sound")
+	radio.player.field = false
+	p.free()
+
+func test_rough() -> void:
+	await _with_stations()
+	game.music = null
+	seed(4)
+	for i in 400:
+		match randi() % 9:
+			0: radio._do("next", null)
+			1: radio._do("tune", randf_range(-9.0, 9.0)); radio._do(["forward", "back"].pick_random(), null)
+			2: radio._do("pause", null)
+			3: game.cfg = Game.Settings.new(); game.cfg.backdrop = randf() < 0.5
+			4: game.match_over = randf() < 0.3
+			5: radio.set_volume(randf())
+			6: radio._write_state()
+			7: radio.tuner.play(radio.stations.songs.keys().pick_random() if not radio.stations.songs.is_empty() else "")
+			8: se.game = null if randf() < 0.3 else game
+		if randf() < 0.3: await get_tree().process_frame
+	radio.player.pause(false)
+	await wait(1.5)
+	var n: int = radio.player.get_child_count()
+	check(n <= 3, "after 400 random turns at most three songs are in memory (%d)" % n)
+	se.game = game
+	for x in 6:
+		end(); begin()
+	check(await until(func() -> bool: return radio.player.song != "" or radio.stations.station() == ""), "switched off and on six times in a row")
+	var gone := Game.new(); se.game = gone; gone.free()
+	await wait(0.5)
+	check(true, "the game's main object deleted: still running")
+	var other := Node.new(); add_child(other); se.game = other; se.log.clear()
+	await wait(0.5)
+	check(se.log.size() == 1 and "cfg" in se.log[0], "an update took names away: said once (%s)" % [se.log])
+	se.log.clear()
+	se.game = game
