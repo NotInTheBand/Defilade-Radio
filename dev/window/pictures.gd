@@ -21,6 +21,7 @@ func run(main: Control, to: String) -> void:
 	await _one("static", {"tuned": "", "strength": 0.0, "at": 52.6, "on": "", "song": {}})
 	await _one("nearly", {"strength": 0.4, "at": 49.1})
 	await _one("paused", {"paused": true})
+	await _one("volume-off", {"volumes": {"music": 0.0}})
 	await _one("no-songs", {"song": {}})
 	await _one("volumes", {}, func() -> void: m.window._show_volumes("voices"))
 	await _one("stations", {}, func() -> void: m.window._do("stations"))

@@ -73,6 +73,7 @@ func anew(language := "") -> void:
 	window.build({"look": script_of("window/look"), "dial": script_of("window/dial"), "tin": script_of("window/tin")}, radio + "art", words.say)
 	window.size = float(asked.get("size", "1"))
 	window.said.connect(_said)
+	window.look.use_plain(asked.has("plain"))
 	for problem in window.look.problems:
 		push_error(problem)
 	heard.clear()

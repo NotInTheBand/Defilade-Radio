@@ -11,6 +11,8 @@ var where := {}                      # the part of the frame each picture covers
 var fonts := {}
 var noise: ImageTexture
 var solid: BitMap                    # where the body is, one bit for each unit of the frame
+var is_plain := false
+var _hand: Font
 var problems := []
 
 
@@ -54,6 +56,21 @@ func load_from(folder: String) -> void:
 			font.fallbacks = more
 		fonts[name_] = font if font != null else ThemeDB.fallback_font
 	noise = _noise()
+
+
+## For whoever can't read handwriting.
+func use_plain(yes: bool) -> void:
+	if not fonts.has("hand"):
+		return
+	if _hand == null:
+		_hand = fonts.hand
+	is_plain = yes
+	fonts.hand = fonts.bold if yes else _hand
+
+
+## Printed letters are wider than written ones of the same size.
+func size_of(font: String) -> float:
+	return 0.76 if is_plain and font == "hand" else 1.0
 
 
 func _solid(image: Image) -> BitMap:
