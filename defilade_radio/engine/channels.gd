@@ -8,6 +8,9 @@ const UNDER_VOICES := {"music": 0.4, "sounds": 0.5}     # how loud these stay wh
 const FOR_NOISES := 0.8              # noises need no more than this part of it: nobody has to make out words in them
 const STAYS_DOWN := 1.2              # seconds until the others come back, or they would swell up between two lines
 const SILENT := 0.0001
+const HEARD := -45.0                 # these three as in player.gd: dB on a channel of the game that count as speaking,
+const DOWN := 48.0                   # dB a second,
+const UP := 5.0
 
 signal volumes_changed
 
@@ -15,6 +18,11 @@ var volumes := USUAL.duplicate()     # 0 to 100, the player's
 var _speak := {}                     # who speaks -> how much
 var _quiet := 0.0                    # 0 to 1: how far the others have gone down
 var _since := INF
+var game_voices := {}                # channel of the game -> dB that music steps back while its soldiers talk there
+var _back := 0.0                     # dB, now
+var _back_to := 0.0
+var _since_game := INF
+var _loud := {}                      # channel -> the effect that carries its loudness
 
 
 func _ready() -> void:
@@ -92,7 +100,7 @@ func own(name_: String) -> String:
 func set_own(name_: String, loud: float) -> void:
 	var i := AudioServer.get_bus_index(own(name_))
 	AudioServer.set_bus_mute(i, loud <= 0.0)
-	_set_loud(i, loud)
+	_set_loud(name_, loud)
 
 
 func drop_own(name_: String) -> void:
@@ -100,6 +108,7 @@ func drop_own(name_: String) -> void:
 	if i > 0:
 		AudioServer.lock()
 		AudioServer.remove_bus(i)
+		_loud.erase(name_)
 		AudioServer.unlock()
 
 
@@ -123,25 +132,45 @@ func _can_glide(i: int) -> void:
 	var loud := AudioEffectAmplify.new()
 	loud.volume_linear = SILENT
 	AudioServer.add_bus_effect(i, loud)
+	_loud[AudioServer.get_bus_name(i)] = loud
 
 
-func _set_loud(i: int, to: float) -> void:
-	var loud: AudioEffectAmplify = AudioServer.get_bus_effect(i, AudioServer.get_bus_effect_count(i) - 1)
-	loud.volume_linear = maxf(to, SILENT)
+func _set_loud(name_: String, to: float) -> void:
+	_loud[name_].volume_linear = maxf(to, SILENT)
 
 
 func _process(seconds: float) -> void:
 	_since = 0.0 if not _speak.is_empty() else _since + seconds
 	var wanted: float = _speak.values().max() if not _speak.is_empty() else _quiet if _since < STAYS_DOWN else 0.0
-	if _quiet != wanted:
-		_quiet = move_toward(_quiet, wanted, seconds * (3.3 if wanted > _quiet else 1.2))
+	var before := [_quiet, _back]
+	_quiet = move_toward(_quiet, wanted, seconds * (3.3 if wanted > _quiet else 1.2))
+	_step_back(seconds)
+	if before != [_quiet, _back]:
 		_set_volumes()
+
+
+# Music of a mission makes room for the game's own voices, as the player's does.
+func _step_back(seconds: float) -> void:
+	var speaking := 0.0
+	for name_: String in game_voices:
+		var i := AudioServer.get_bus_index(name_)
+		if i > 0 and not AudioServer.is_bus_mute(i) and maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)) > HEARD:
+			speaking = minf(speaking, game_voices[name_])
+	_since_game = 0.0 if speaking < 0.0 else _since_game + seconds
+	if speaking < 0.0:
+		_back_to = minf(speaking, _back_to)
+	elif _since_game > STAYS_DOWN:
+		_back_to = 0.0
+	_back = move_toward(_back, _back_to, seconds * (DOWN if _back_to < _back else UP))
 
 
 func _set_volumes() -> void:
 	for what in volumes:
 		var i := AudioServer.get_bus_index(NAMES[what])
 		if i > 0:
-			var now: float = volumes[what] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
+			var room := lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
+			if what == "music":
+				room = minf(room, db_to_linear(_back))
+			var now: float = volumes[what] / 100.0 * room
 			AudioServer.set_bus_mute(i, now <= 0.0)
-			_set_loud(i, now)
+			_set_loud(NAMES[what], now)
