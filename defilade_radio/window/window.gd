@@ -26,6 +26,7 @@ const ASKS_FOR := 45.0               # beside a radio that is put away a questio
 const SLIP_STAYS := 4.0
 const READABLE := 1.045              # smaller than this, in pixels for each unit of the frame, nobody could read it
 const TIP_AFTER := 0.6
+const MIDDLE := 6.0                  # around the middle of cap and volume knob, where nothing can be turned
 const WHEEL := 0.1                   # on the dial, with Shift five times as much
 const LOUDER := 5.0
 const HISS := 0.12                   # seconds between two pictures of static
@@ -46,6 +47,7 @@ var _song_at := -1.0
 var _rest_from := 0.0                # seconds since the last view, for the time of the song
 var _held := ""                      # the part the mouse went down on
 var _last := 0.0
+var _last_at := Vector2.ZERO         # the same as a place in the tin
 var _turned_to := 0.0                # degrees, while the cap is held
 var _louder_to := 0.0
 var _moved := false
@@ -299,12 +301,14 @@ func _press(part: String, at: Vector2) -> void:
 	tin.tip = ""
 	if part == "dial" or part.begins_with("name "):
 		_last = tin.degrees(at)
+		_last_at = at
 		_turned_to = _wanted_needle()         # it may still be on its way there
 		if part.begins_with("name "):
 			_held = "dial"                   # a press on a name tunes it in, and dragging from there turns the cap
 	elif part.begins_with("volume"):
 		_show_volumes(part.trim_prefix("volume").strip_edges())
 		_last = tin.knob_degrees(at)
+		_last_at = at
 		_louder_to = _view.volumes[tin.which]
 	_paint()
 
@@ -368,6 +372,9 @@ func _to_tuned() -> void:
 func _turn(at: Vector2) -> void:
 	var now: float = tin.degrees(at)
 	var by := wrapf(now - _last, -180.0, 180.0)
+	if _is_across("dial", at):
+		by = 0.0
+		_last = now
 	if not _moved and absf(by) < 1.5:
 		return                               # a press on a name isn't a turn
 	_moved = true
@@ -381,11 +388,22 @@ func _turn(at: Vector2) -> void:
 	said.emit("turn_to", dial.at(tin.needle))
 
 
+# Close to the middle a hair's breadth is half a turn. So a hand that goes across it turns nothing, and takes hold again on the other side.
+func _is_across(what: String, at: Vector2) -> bool:
+	var middle: Vector2 = look.point(what) * tin.k
+	var near := Geometry2D.get_closest_point_to_segment(middle, _last_at, at)
+	_last_at = at
+	return near.distance_to(middle) < MIDDLE * tin.k
+
+
 func _louder(at: Vector2) -> void:
 	var now: float = tin.knob_degrees(at)
 	if tin.pressed != "volume":
 		return
 	var by := wrapf(now - _last, -180.0, 180.0)
+	if _is_across("knob", at):
+		by = 0.0
+		_last = now
 	if not _moved and absf(by) < 2.0:
 		return
 	_moved = true
