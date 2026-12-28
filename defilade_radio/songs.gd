@@ -109,7 +109,7 @@ static func _take_station(from: Dictionary, id: String, to: Dictionary) -> void:
 		for song in from.songs.slice(0, MOST_SONGS):
 			if song is String and _is_id(song):
 				songs.append(song)
-	to[id] = {"id": id, "name": _text(from.get("name"), id), "songs": songs, "shuffle": from.get("shuffle", true) == true,
+	to[id] = {"id": id, "name": _text(from.get("name"), id), "songs": songs, "shuffle": not is_same(from.get("shuffle", true), false),
 		"repeat": from.repeat if from.get("repeat") is String and from.repeat in ["all", "one", "off"] else "all",
 		"dial": clampf(_number(from.get("dial"), 0.0), 0.0, 999.0), "place": _number(from.get("place"), 0.0)}
 
