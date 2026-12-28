@@ -466,7 +466,8 @@ func _draw_glass(c: Control) -> void:
 				c.draw_rect(Rect2(Vector2(g.position.x, y) * k, Vector2(g.size.x, 13.9) * k), ink)
 			var color := Color("c4dfa8") if on else ink
 			var number := str(t.rows[i][1])
-			_text(c, "glass", _cut("glass", t.rows[i][0], 11.0, wide - 20.0), Vector2(x, y + 10.9), 11.0, color)
+			var size_ := _fit("glass", t.rows[i][0], 11.0, wide - 16.0)
+			_text(c, "glass", _cut("glass", t.rows[i][0], size_, wide - 16.0), Vector2(x, y + 10.9), size_, color)
 			_text(c, "glass", number, Vector2(x, y + 10.9), 11.0, color, wide, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif t.left != "" or t.right != "" or view.tuned == "" and not t.gold:
 		_text(c, "glass", t.top, Vector2(x, g.position.y + 14.5), 15.0, ink)
@@ -646,7 +647,8 @@ func _button(c: Control, id: String, text: String, main: bool) -> void:
 			c.draw_rect(r, back)
 			if not main:
 				c.draw_rect(r, Color("8d8469"), false, 1.2 * k)
-			_text(c, "bold", _cut("bold", text, 11.0, part.rect.size.x - 6.0), Vector2(part.rect.position.x, part.rect.get_center().y + 4.0), 11.0, Color.WHITE if main else DARK, part.rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			var size_ := _fit("bold", text, 11.0, part.rect.size.x - 6.0)
+			_text(c, "bold", _cut("bold", text, size_, part.rect.size.x - 6.0), Vector2(part.rect.position.x, part.rect.get_center().y + 4.0), size_, Color.WHITE if main else DARK, part.rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # --- The tag on the handle ----------------------------------------------------------------------------------------------
@@ -687,7 +689,7 @@ func _draw_tag(c: Control) -> void:
 	c.draw_circle(Vector2(-h.x + 8.0, 0.5) * k, 2.5 * k, Color("3a3427"), true, -1.0, true)
 	var x := -h.x + 17.0
 	var word_wide := size_.x - 17.0 - 5.0 - 11.0 - 5.0 - _key_wide() - 6.0
-	_text(c, "hand", _cut("hand", _tag_word(), 16.0, word_wide + 0.5), Vector2(x, 5.0), 16.0, INK)
+	_text(c, "hand", _tag_word(), Vector2(x, 5.0), 16.0, INK)
 	x += word_wide + 5.0
 	var way := 1.0 if is_open else -1.0
 	c.draw_polyline(PackedVector2Array([Vector2(x + 1.0, -2.4 * way) * k, Vector2(x + 5.5, 2.6 * way) * k, Vector2(x + 10.0, -2.4 * way) * k]), RED, 2.4 * k, true)
@@ -739,6 +741,11 @@ func _draw_tip(c: Control) -> void:
 
 func _px(size_: float) -> int:
 	return maxi(1, roundi(size_ * k))
+
+
+# A word that is a little too long for its place is written a little smaller, before it is cut.
+func _fit(font: String, text: String, size_: float, width: float) -> float:
+	return size_ * clampf(width / maxf(_wide(font, text, size_) + 0.5, 1.0), 0.86, 1.0)
 
 
 func _cut(font: String, text: String, size_: float, width: float) -> String:
