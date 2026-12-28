@@ -145,7 +145,7 @@ radio.add_station({"name": "Night patrol", "mission": "The Long Night", "dial": 
 ## When something goes wrong
 
 - **No call stops your mod.** What can't be done gives `null`, `false` or 0. `radio.last_problem()` gives a code, and DefiladeSE's log has a sentence with your mod's name, also when Radio refuses to connect. Only calls after `close` and noises for a text without a letter say nothing there.
-- Connect with `"debug": true` to get every mistake into the log, not only the first 20.
+- Connect with `"debug": true` to get every mistake into the log, not only the first 20 in a minute.
 - `sound.why()` says why a file can't be played.
 - **Radio is switched off while you play:** what you hold goes on answering and does nothing. When Radio is back, `defilade_radio_here` comes and you connect again. Load your sounds anew then.
 - **`why` is `no_screen`:** battles can be worked out in a second process without a window. Your mod runs there, too. Say nothing and play nothing there.

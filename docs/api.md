@@ -20,7 +20,7 @@ Through DefiladeSE's events, in the window's process.
 
 | Event | | With it | |
 | --- | --- | --- | --- |
-| `defilade_radio_connect` | you send it | `{"api": api, "version": 1}` | Asks for the radio. The answer is written into the Dictionary you sent, and is there when `emit` returns. May also hold `"needs": ["music"]`, the parts you can't do without, and `"debug": true`, so that every mistake is written into the log and not only the first 20. |
+| `defilade_radio_connect` | you send it | `{"api": api, "version": 1}` | Asks for the radio. The answer is written into the Dictionary you sent, and is there when `emit` returns. May also hold `"needs": ["music"]`, the parts you can't do without, and `"debug": true`, so that every mistake is written into the log and not only the first 20 in a minute. |
 | `defilade_radio_here` | you hear it | `{"version", "minor"}` | Radio has started, perhaps after your mod, or again. Connect now. |
 | `defilade_radio_gone` | you hear it | `{"version", "minor"}` | Radio was switched off or is being reloaded. What you hold stays harmless and does nothing. |
 
