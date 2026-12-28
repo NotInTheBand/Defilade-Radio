@@ -306,7 +306,7 @@ func _hear(ask: Dictionary) -> void:
 		return
 	_heard_ask = number
 	# What was pressed while the game was closed is over, only not the choice of a station: it counts for the next start.
-	if not is_same(ask.get("do"), "tune") and (at < _began or at < Time.get_unix_time_from_system() - 15.0):
+	if ask.get("do") != "tune" and (at < _began or at < Time.get_unix_time_from_system() - 15.0):
 		return
 	match ask.get("do"):
 		"play":
