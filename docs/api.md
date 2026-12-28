@@ -291,7 +291,7 @@ Whether the radio is hidden for you now.
 
 ### `reply(yes)` → bool
 
-Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself.
+Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself. Where the player has just taken the radio back for the third time or more, a yes counts for nothing for a minute. The same goes for `rest` and for hiding the radio, each by itself.
 
 ### `play(list, options = {})` → bool
 

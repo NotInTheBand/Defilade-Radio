@@ -5,6 +5,7 @@ extends Node
 signal changed                       # ask again what holds now
 
 const MOST_NOES := 3                 # from then on this mod isn't asked about until the game closes. The player can still give it the radio
+const REST_MS := 60000               # and what it does without asking counts for nothing for so long after each further no
 const RULES := ["ask", "always", "never"]
 
 var door: Node
@@ -32,6 +33,7 @@ var lists := []:                     # [{"id", "mod", "name", "mission", "dial",
 
 var _said := {}                      # "mod title" -> the player's last answer, until the game closes
 var _noes := {}                      # mod -> how often the player has said no
+var _undone := {}                    # "mod what" -> [how often the player undid that, when last], for "music", "rest" and "hide"
 var _line := []                      # takeover.gd, the first one has its turn
 var _was := []
 
@@ -79,7 +81,10 @@ func show_again() -> void:
 	for one in door._all.values():
 		if is_same(one.room, true):
 			one.room = false
+			one.room_refused = true
+			_undo(one.mod, "hide")
 	if hides():
+		_undo(door.entry(_line[0]._n).get("mod", ""), "hide")
 		_line[0]._is(_line[0]._state, false)
 	look()
 
@@ -104,6 +109,7 @@ func decide(yes: bool, for_all := false) -> void:
 	if not yes:
 		var mod: String = door.entry(take._n).get("mod", "")
 		_noes[mod] = _noes.get(mod, 0) + 1
+		_undo(mod, "music")
 	if for_all:
 		rule = "always" if yes else "never"
 	look()
@@ -111,7 +117,7 @@ func decide(yes: bool, for_all := false) -> void:
 
 ## The same from the mod's own window, for its own question only, and only while that is open.
 func reply(take: RefCounted, yes: bool) -> bool:
-	if _line.is_empty() or _line[0] != take or not take._asks_itself or take._state != "asking":
+	if _line.is_empty() or _line[0] != take or not take._asks_itself or take._state != "asking" or yes and is_enough(take._n, "music"):
 		return false
 	_answer(take, yes)                 # for this one time, so nothing of it is remembered
 	look()
@@ -121,10 +127,18 @@ func reply(take: RefCounted, yes: bool) -> bool:
 ## The player has their radio again, now. The mod's music goes on without being heard.
 func take_back() -> void:
 	for one in door._all.values():
-		one.rests_refused = one.rests_refused or one.rests
+		if one.rests:
+			one.rests_refused = true
+			_undo(one.mod, "rest")
 		one.rests = false
 	decide(false)
 	look()
+
+
+## Whether the player has undone this of the mod again and again, the last time just now. Then it can't be the player who wants it back.
+func is_enough(n: int, what: String) -> bool:
+	var undone: Array = _undone.get("%s %s" % [door.entry(n).get("mod", ""), what], [0, 0])
+	return undone[0] >= MOST_NOES and Time.get_ticks_msec() - undone[1] < REST_MS
 
 
 func give_again() -> void:
@@ -236,7 +250,12 @@ func look() -> void:
 # One answer for everything that it wants.
 func _answer(take: RefCounted, yes: bool, by_setting := false) -> void:
 	take._by_setting = by_setting
-	take._is("yes" if yes else "no", yes and take._wants_hidden)
+	take._is("yes" if yes else "no", yes and take._wants_hidden and not is_enough(take._n, "hide"))
+
+
+func _undo(mod: String, what: String) -> void:
+	var key := "%s %s" % [mod, what]
+	_undone[key] = [_undone.get(key, [0, 0])[0] + 1, Time.get_ticks_msec()]
 
 
 func _key_of(take: RefCounted) -> String:
