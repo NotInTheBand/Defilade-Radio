@@ -27,7 +27,7 @@ MOMENTS = ("menu", "before", "battle", "end")
 WANTED, HIGHEST_PEAK, LEAST, MOST = -18.0, -1.0, -24.0, 9.0       # the same four numbers as in the manager
 SHORT, LONG = 120, 720                                            # seconds outside of which a song is mentioned
 # Silence at the start, then at the end by turning the song round. A little is left, or a soft ending sounds cut.
-TRIM = ",".join(["silenceremove=start_periods=1:start_threshold=-60dB:start_silence=0.1", "areverse",
+TRIM = ",".join(["aformat=channel_layouts=stereo", "silenceremove=start_periods=1:start_threshold=-60dB:start_silence=0.1", "areverse",
                  "silenceremove=start_periods=1:start_threshold=-60dB:start_silence=0.6", "areverse"])
 
 
