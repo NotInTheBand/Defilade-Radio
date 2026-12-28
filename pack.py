@@ -11,8 +11,8 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 MOD = HOME / "defilade_radio"
-KINDS = {".gd", ".json", ".png", ".ogg", ".svg", ".txt"}
-STORED = {".png", ".ogg", ".mp3"}          # already small
+KINDS = {".gd", ".json", ".png", ".ogg", ".svg", ".txt", ".woff2"}
+STORED = {".png", ".ogg", ".mp3", ".woff2"}          # already small
 
 
 def the_mod(songs):

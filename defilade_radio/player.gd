@@ -287,7 +287,8 @@ func _channel() -> void:
 	_dulled = 1.0
 	# First nothing is louder than a sound can be, whatever a file says about itself. Only then comes how loud the player wants it.
 	var i := AudioServer.get_bus_index(CHANNEL)
-	AudioServer.add_bus_effect(i, AudioEffectHardLimiter.new())
+	for k in 3:                          # one alone doesn't hold back everything
+		AudioServer.add_bus_effect(i, AudioEffectHardLimiter.new())
 	var loud := AudioEffectAmplify.new()
 	loud.volume_linear = maxf(loudness(), SILENT)
 	AudioServer.add_bus_effect(i, loud)

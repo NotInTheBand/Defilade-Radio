@@ -154,6 +154,9 @@ def every_check(mods, game, player, api):
     out = [("files", files)]
     if (HOME / "README-players.txt").exists():
         out.append(("download", [sys.executable, str(HOME / "pack.py"), "--look"]))
+    window = HOME / "dev/window"
+    for test in re.findall(r"^func test_(\w+)", (window / "tries.gd").read_text("utf-8"), re.M):
+        out.append((f"window {test}", [GODOT, "--headless", "--no-header", "--path", str(window), "--", "--try", f"--only=test_{test}", "--exactly"]))
     kinds = [("", [GODOT, "--headless", "--no-header", "--path", str(game)])]
     if player:
         kinds.append(("released ", [str(player), "--headless", "--no-header"]))

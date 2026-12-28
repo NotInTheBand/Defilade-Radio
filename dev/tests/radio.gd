@@ -36,22 +36,22 @@ func test_put_away() -> void:
 	await until(func() -> bool: return radio.player.song != "")
 	var tap := func() -> void:
 		key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
-	check(radio.window.visible, "the first time the radio is open in the menu")
+	check(radio.window.is_open, "the first time the radio is open in the menu")
 	game.cfg = Game.Settings.new()
 	await wait(0.4)
-	check(not radio.window.visible, "and put away in a battle")
+	check(not radio.window.is_open, "and put away in a battle")
 	await tap.call()
 	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
 	await wait(0.4)
 	await tap.call()
-	check(not radio.window.visible, "put away in the menu by hand")
+	check(not radio.window.is_open, "put away in the menu by hand")
 	await wait(0.6)
 	end(); begin()
 	await wait(0.6)
-	check(not radio.window.visible, "after a restart, too")
+	check(not radio.window.is_open, "after a restart, too")
 	game.cfg = Game.Settings.new()
 	await wait(0.4)
-	check(radio.window.visible, "and in a battle it is open, as it was left there")
+	check(radio.window.is_open, "and in a battle it is open, as it was left there")
 	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
 	await wait(0.4)
 	await tap.call()
@@ -168,20 +168,20 @@ func test_keys() -> void:
 	await _with_stations()
 	radio.tuner.tune("11111111")
 	await until(func() -> bool: return title() == "Mine")
-	radio.window.visible = false
+	radio.window.set_open(false)
 	game.heard.clear()
 	var wheel := func(up: bool) -> void:
 		for down in [true, false]: mouse(MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN, down, Vector2(300, 300))
 	key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
-	check(radio.window.visible, "J tapped: the window opens")
+	check(radio.window.is_open, "J tapped: the window opens")
 	key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
-	check(not radio.window.visible, "and closes")
+	check(not radio.window.is_open, "and closes")
 	var loud: float = radio.player.volume
 	key(KEY_J, true)
 	wheel.call(false); wheel.call(false)
 	await wait(0.4)
 	key(KEY_J, false)
-	check(absf(loud - 0.1 - radio.player.volume) < 0.001 and not radio.window.visible, "J held and the wheel: softer, and the window stays closed")
+	check(absf(loud - 0.1 - radio.player.volume) < 0.001 and not radio.window.is_open, "J held and the wheel: softer, and the window stays closed")
 	await wait(0.7)
 	check(se.settings["defilade_radio/volume"] == 60 and se.wrote == 1, "and the setting under F9 says so")
 	check(game.heard.is_empty(), "the camera and the orders heard nothing of it")
@@ -199,7 +199,7 @@ func test_keys() -> void:
 	game.heard.clear()
 	var field := LineEdit.new(); add_child(field); field.grab_focus()
 	key(KEY_J, true); key(KEY_J, false)
-	check(not radio.window.visible, "while somebody types, J is a letter")
+	check(not radio.window.is_open, "while somebody types, J is a letter")
 	field.free()
 	key(KEY_J, true)
 	radio.hands.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -212,10 +212,10 @@ func test_keys() -> void:
 	for i in 2:
 		key(KEY_UP, true); key(KEY_UP, false)
 	key(KEY_J, false)
-	check(absf(radio.player.volume - loud - 0.1) < 0.001 and not radio.window.visible, "J held and up: louder")
+	check(absf(radio.player.volume - loud - 0.1) < 0.001 and not radio.window.is_open, "J held and up: louder")
 	game.heard.clear()
 	key(KEY_J, true); key(KEY_1, true); key(KEY_1, false); key(KEY_J, false)
-	check(game.heard.size() == 2 and not radio.window.visible, "J held and 1 while nobody asks: the 1 is the game's")
+	check(game.heard.size() == 2 and not radio.window.is_open, "J held and 1 while nobody asks: the 1 is the game's")
 	game.heard.clear()
 	var said := []
 	radio.hands.answered.connect(func(yes: bool) -> void: said.append(yes))
@@ -224,32 +224,32 @@ func test_keys() -> void:
 	key(KEY_J, true); key(KEY_2, true)
 	asks[0] = false
 	key(KEY_2, false); key(KEY_J, false)
-	check(said == [false] and game.heard.is_empty() and not radio.window.visible, "J held and 2 while a mission asks: no, and the game hears nothing of it")
+	check(said == [false] and game.heard.is_empty() and not radio.window.is_open, "J held and 2 while a mission asks: no, and the game hears nothing of it")
 	key(KEY_2, true); key(KEY_2, false)
 	check(game.heard.size() == 2, "afterwards the 2 is the game's again")
 
 func test_clicks() -> void:
+	get_window().size = Vector2i(1600, 900)          # without a screen it would be 64 x 64
 	await _with_stations()
-	radio.window.visible = true; radio._show()
+	radio.window.set_open(true); radio._show()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	game.heard.clear()
-	var r: Rect2 = radio.window.rect()
-	var middle := r.position + Vector2(8, r.size.y - 8)
+	var tin: Control = radio.window.tin
+	var middle: Vector2 = tin.position + Vector2(150, 262) * tin.k          # on the tin, where there is nothing to press
 	mouse(MOUSE_BUTTON_RIGHT, true, middle); mouse(MOUSE_BUTTON_RIGHT, false, middle)
 	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
 	mouse(MOUSE_BUTTON_WHEEL_UP, true, middle); mouse(MOUSE_BUTTON_WHEEL_UP, false, middle)
 	check(game.heard.is_empty(), "clicks and the wheel on the window give no orders and don't zoom %s" % [game.heard])
-	var knob: Rect2 = radio.window.knob.get_global_rect()
-	var c := knob.get_center()
+	var c: Vector2 = tin.position + tin.rect_of("dial").get_center()
 	radio.tuner.tune("ambience")
 	mouse(MOUSE_BUTTON_LEFT, true, c + Vector2(30, 0))
 	for i in 19: move(c + Vector2.from_angle(i * PI / 36.0) * (30.0 + i * 12.0))      # leaves the knob and the window meanwhile
 	mouse(MOUSE_BUTTON_LEFT, false, c + Vector2.from_angle(PI / 2.0) * 246.0)
-	check(absf(radio.stations.at - 48.0) < 0.01, "a quarter turn of the knob: from 45.0 to %.1f" % radio.stations.at)
+	check(absf(radio.stations.at - 45.0 - 90.0 / radio.window.dial.BAND * 21.5) < 0.01, "a quarter turn of the knob: from 45.0 to %.1f" % radio.stations.at)
 	check(game.heard.filter(func(e: InputEvent) -> bool: return e is InputEventMouseButton).is_empty(), "even when the hand slips off the window, no order is given")
 	mouse(MOUSE_BUTTON_WHEEL_DOWN, true, c); mouse(MOUSE_BUTTON_WHEEL_DOWN, false, c)
-	check(absf(radio.stations.at - 47.75) < 0.01, "the wheel on the knob: a small step back")
+	check(absf(radio.stations.at - 53.0) < 0.01, "the wheel on the knob: a small step back")
 	# A frame drawn around men, over our window
 	game.heard.clear()
 	mouse(MOUSE_BUTTON_LEFT, true, Vector2(200, 200)); move(Vector2(400, 300)); move(middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
@@ -257,7 +257,7 @@ func test_clicks() -> void:
 	game.heard.clear()
 	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
 	check(game.heard.is_empty(), "and afterwards the window is there again")
-	radio.window.visible = false
+	radio.window.set_open(false)
 	game.heard.clear()
 	mouse(MOUSE_BUTTON_LEFT, true, middle); mouse(MOUSE_BUTTON_LEFT, false, middle)
 	check(game.heard.size() == 2, "closed, it catches nothing")
@@ -268,22 +268,22 @@ func test_dial() -> void:
 	radio.tuner.tune("ambience")
 	await until(func() -> bool: return radio.tuner.station() == "ambience" and radio.player.song.begins_with("ambience"))
 	await wait(0.7)
-	radio._do("tune", 0.25)
+	radio._do("turn_to", radio.stations.at + 0.25)
 	check(s.tuned == "ambience" and s.strength > 0.3 and s.strength < 0.9, "0.25 beside a station: heard through static (%.2f)" % s.strength)
 	await wait(0.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.05 and radio.player._now.volume_linear < 0.95, "both are there: song %.2f, static %.2f" % [radio.player._now.volume_linear, radio.player._static.volume_linear])
-	radio._do("tune", 1.6)
+	radio._do("turn_to", radio.stations.at + 1.6)
 	await wait(1.0)
 	check(s.tuned == "" and radio.player.song == "" and radio.player._static.volume_linear > 0.2, "between two stations: only static")
-	radio._do("tune", 0.1); check(s.tuned == "", "a little further: still nothing")
+	radio._do("turn_to", radio.stations.at + 0.1); check(s.tuned == "", "a little further: still nothing")
 	radio._do("forward", null)
 	check(s.at == 49.5 and s.strength == 1.0, "forward: the nearest station to the right, %.1f" % s.at)
 	check(await until(func() -> bool: return radio.player.song in ["a1", "b2"]), "it plays")
 	await wait(0.6)
 	check(radio.player._static == null, "and the static is gone")
-	radio._do("tune", -0.2); radio._do("forward", null)
+	radio._do("turn_to", radio.stations.at + -0.2); radio._do("forward", null)
 	check(s.tuned == "22222222", "forward again, although the needle stands a hair off: not the same station")
-	radio._do("tune", -0.4); radio._do("back", null)
+	radio._do("turn_to", radio.stations.at + -0.4); radio._do("back", null)
 	check(s.tuned == "ambience", "0.4 left of 50.0, so nearer to 49.5: back passes both (%s)" % s.tuned)
 	radio._do("forward", null)
 	check(s.tuned == "11111111", "forward doesn't jump over a close neighbour"); radio._do("back", null)
@@ -295,26 +295,26 @@ func test_dial() -> void:
 	var fetched := []
 	longest = 0.0
 	for i in 50:
-		radio._do("tune", 1.2)
+		radio._do("turn_to", radio.stations.at + 1.2)
 		await get_tree().process_frame
 		if radio.tuner._fetching != "" or radio.player.song not in ["", old]:
 			fetched.append(radio.stations.at)
 	check(fetched.is_empty() and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
 	# A slow one is heard while the hand still turns
-	s.turn_to(48.9); radio._do("tune", 0.0)
+	s.turn_to(48.9); radio._do("turn_to", radio.stations.at + 0.0)
 	await wait(0.3)
 	var heard := false
 	for i in 80:
-		radio._do("tune", 0.015)
+		radio._do("turn_to", radio.stations.at + 0.015)
 		await get_tree().process_frame
 		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
 	check(heard, "turning slowly over a station, one hears it without letting go")
-	s.turn_to(88.0); radio._do("tune", 0.0); await wait(0.3)
-	radio.window.visible = true
+	s.turn_to(88.0); radio._do("turn_to", radio.stations.at + 0.0); await wait(0.3)
+	radio.window.set_open(true)
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
-	radio.window.visible = false
+	radio.window.set_open(false)
 	await wait(1.5)
 	check(radio.player._static == null or radio.player._static.volume_linear < 0.1, "left alone between stations, the static goes away by itself")
 	radio._write_state(); await wait(0.3)
@@ -365,28 +365,31 @@ func test_mission() -> void:
 	var bytes := FileAccess.get_file_as_bytes(tones.path_join("mine.mp3"))
 	var one: RefCounted = there.load_bytes(bytes, {"title": "Night on the Ridge"})
 	radio.tuner.tune("ambience"); await wait(1.0)
+	var state := func() -> String: return radio.window._view.mission.get("state", "")
 	var how := {"title": "Cold Engine", "key": "p/cold", "hide_widget": true, "lists": {"night": [one]}}
 	var take: RefCounted = there.take_over(how)
 	take.play("night")
 	check(take.answer() == "asking" and radio.desk.asks(), "a mission begins and asks")
-	check(radio.window.visible and radio.window.question.text == "Cold Engine has its own music.", "the question stands on the screen")
+	check(radio.window.is_seen() and state.call() == "asks" and radio.window.tin.paper == "ask", "the question stands on the screen")
 	await wait(1.2)
 	check(radio.player.loudness() > 0.1, "until the answer the player's music goes on")
 	radio._do("let it", null)
-	check(take.answer() == "yes" and not radio.window.visible, "yes: the mission hears it, and the window is away as it wished")
+	check(take.answer() == "yes" and state.call() == "steers" and not radio.window.is_seen(), "yes: the mission hears it, and the window is away as it wished")
 	await wait(1.3)
 	var at: float = radio.player.at()
 	await wait(0.4)
 	check(radio.player.loudness() < 0.001 and radio.player.at() == at, "ours is silent and waits")
-	radio.window.visible = true; radio._show()
-	check(radio.window.title.text == "Night on the Ridge" and radio.window.question.text == "Steered by Cold Engine", "the window shows the mission's song (%s)" % radio.window.title.text)
+	await tap(KEY_J)
+	await wait(0.4)
+	var song: Dictionary = radio.window.tin.view.song
+	check(radio.window.is_seen() and radio.window.tin.paper == "steers" and song.get("title") == "Night on the Ridge", "the key brings it back, with the mission's song (%s)" % [song])
 	take.lend(true); await wait(1.2)
 	check(radio.player.loudness() > 0.1 and radio.player.at() > at, "the mission gives the music back for a while: ours goes on where it was")
 	take.lend(false); await wait(1.2)
 	radio._do("take back", null)
 	check(take.answer() == "no", "taken back: the mission hears it")
 	await wait(1.2)
-	check(radio.player.loudness() > 0.1 and radio.window.buttons["let it"].visible, "ours is there again, and the player could still let it")
+	check(radio.player.loudness() > 0.1 and state.call() == "given", "ours is there again, and the player could still let it")
 	take.end(); check(not radio.desk.can_give(), "over: nothing of the mission stays")
 	take = there.take_over(how); radio._do("let it", true)
 	check(radio.desk.rule == "always" and se.settings["defilade_radio/missions"] == "Always let them", "for every mission: the setting under F9 says so"); take.end()
@@ -397,26 +400,25 @@ func test_mission() -> void:
 	check(radio.player.loudness() < 0.001, "silent while another mod asks for silence")
 	there.rest(false); await wait(0.2)
 	# Room on the screen
-	radio.window.visible = true
 	there.make_room(true)
 	await wait(0.3)
-	check(not radio.window.visible, "a mod fills the screen: the radio is away")
+	check(not radio.window.is_seen(), "a mod fills the screen: the radio is away")
 	await tap(KEY_J)
 	await wait(0.4)
-	check(radio.window.visible, "the key brings it back, and it stays")
+	check(radio.window.is_seen() and radio.window.is_open, "the key brings it back, and it stays")
 	there.make_room(false)
 	await wait(0.3)
-	var was: Rect2 = radio.window.rect()
+	var was := Rect2(radio.window.tin.position, radio.window.tin.size)
 	there.make_room([was])
 	await wait(0.4)
-	check(radio.window.visible and not radio.window.rect().intersects(was), "a mod needs its place: it stands somewhere else")
+	check(radio.window.is_seen() and not Rect2(radio.window.tin.position, radio.window.tin.size).intersects(was), "a mod needs its place: it stands somewhere else")
 	there.make_room(false)
 	# A station of its own
 	var list: RefCounted = there.add_station({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
 	var id := "scenario_box/Cold Engine soundtrack"
 	await get_tree().process_frame
 	check(radio.stations.dial().back() == id and radio.stations.stations[id].dial == 54.5, "its station stands at 54.5: %s" % [radio.stations.dial()])
-	radio._do("tune", 9.5)
+	radio._do("turn_to", 54.5)
 	check(await until(func() -> bool: return title() == "Night on the Ridge"), "tuned in, it plays")
 	list.remove(); await get_tree().process_frame
 	check(not radio.stations.stations.has(id) and radio.stations.tuned == "ambience", "taken away: the station is gone, and the dial is where it was before")
@@ -431,8 +433,7 @@ func test_mission() -> void:
 	take = there.take_over(how)
 	there = null; list = null; take = null
 	await wait(0.7)
-	check(not radio.desk.asks() and radio.window.question.text == "", "the mod is gone without a word: so is its question")
-	radio.window.visible = false
+	check(not radio.desk.asks() and state.call() == "", "the mod is gone without a word: so is its question")
 
 func test_rough() -> void:
 	await _with_stations()
