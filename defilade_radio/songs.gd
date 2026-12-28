@@ -70,6 +70,8 @@ func _put_together(stations: Array) -> Dictionary:
 			_take_station(ours.playlist, "ambience", out.stations)
 	if _kept.get(own) is Dictionary:
 		_take_songs(_kept[own].get("songs"), folder + "/songs", out.songs)
+		if _kept[own].get("songs") is Array and _kept[own].songs.size() > MOST_SONGS:
+			out.problems.append({"file": "library.json", "why": "too_many"})
 	elif FileAccess.file_exists(own):
 		out.problems.append({"file": "library.json", "why": "damaged"})
 	for path in stations:
