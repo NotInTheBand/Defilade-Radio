@@ -1,8 +1,6 @@
 extends RefCounted
 ## What the window has to show, put together from the parts of the radio. It only reads. What each field means stands at the top of window.gd.
 
-const MISSION := 54.5                # as in stations.gd
-
 var _steered := ""                   # the mission that has had the radio: whoever took it back can give it again
 
 
@@ -17,7 +15,7 @@ func of(radio: Node, others := "") -> Dictionary:
 			places.append({"id": id, "name": one.name, "dial": stations.place_of(id), "from": _from(radio, id)})
 	var mission := _mission(radio.desk)
 	if mission.get("state") == "steers":
-		mission["at"] = _place_of_mission(places)
+		mission["at"] = stations.mission_place()
 	var song := {}
 	if mission.get("state") == "steers":
 		var track: Dictionary = radio.desk.track
@@ -34,18 +32,6 @@ func of(radio: Node, others := "") -> Dictionary:
 func _from(radio: Node, id: String) -> String:
 	var mod: String = radio.guests.from(id)
 	return mod if mod in ["", "mission"] else radio.name_of(mod)
-
-
-# Its own station, or else a free place near where that would be.
-func _place_of_mission(places: Array) -> float:
-	for one in places:
-		if one.from == "mission":
-			return one.dial
-	for step in 40:
-		for at: float in [MISSION + step * 0.5, MISSION - step * 0.5]:
-			if at > 43.0 and at < 63.5 and places.all(func(one: Dictionary) -> bool: return absf(one.dial - at) >= 1.0):
-				return at
-	return MISSION
 
 
 func _mission(desk: Node) -> Dictionary:
