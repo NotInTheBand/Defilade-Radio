@@ -40,7 +40,7 @@ var song := ""
 var length := 0.0
 var _now: AudioStreamPlayer
 var _offset := 0.0                   # seconds that were cut off in front
-var _rests := {}                     # song -> [player, offset, length]
+var _rests := {}                     # song -> [player, offset, length, where it stopped]
 var _ways := {}                      # player -> [how far it is in, 0 to 1, where that goes, seconds for the whole way, what comes then]
 var _said_over := false
 var _said_soon := false
@@ -102,8 +102,9 @@ func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := f
 	_now.stream_paused = _held
 
 
-func go_on(id: String, keep := false, takes := 0.0) -> bool:
-	if not _rests.has(id):
+## `from`: where it stopped. Two stations can have the same song, and what rests may belong to the other one. Then it is false.
+func go_on(id: String, keep := false, takes := 0.0, from := -1.0) -> bool:
+	if not _rests.has(id) or from >= 0.0 and absf(_rests[id][3] - from) > 1.0:
 		return false
 	var one: Array = _rests[id]
 	_rests.erase(id)
@@ -125,7 +126,7 @@ func _go(keep: bool, takes := 0.0) -> void:
 	var old := _now
 	_now = null
 	if keep and not _said_over:
-		_rests[song] = [old, _offset, length]
+		_rests[song] = [old, _offset, length, old.get_playback_position() + _offset]
 		_turn(old, 0.0, takes, func() -> void: old.stream_paused = true)
 		while _rests.size() > RESTS:
 			_let_rest_go(_rests.keys()[0])

@@ -15,6 +15,7 @@ var jobs: Node
 ## (song, seconds) -> {"stream", "from", "cut", "length"} or {"why"}. Runs on another core.
 var prepare := Callable()
 var bad := {}                        # songs that can't be played, until the files change
+var _passed := {}                    # those songs themselves, for another try
 
 var _is_ready := false               # the files were read once
 var _is_known := false               # what was kept has been read
@@ -85,6 +86,7 @@ func tune(id: String) -> void:
 
 func next_song() -> void:
 	player.pause(false)
+	_try_again()
 	_takes = player.BY_BUTTON
 	_settle()
 	_play_next(stations.next(player.song, true))
@@ -118,8 +120,21 @@ func _landed(has_jumped: bool) -> void:
 	if has_jumped:
 		player.crackle()
 	_takes = player.BY_BUTTON
+	_try_again()
 	_settle()
 	changed.emit()
+
+
+# Nothing on this station could be read, and the player asks for it: perhaps the drive only slept, or another program held the files.
+# Only by hand, or it would try for ever.
+func _try_again() -> void:
+	if _fetching != "" or not _is_ready or not stations.fitting().is_empty():
+		return
+	for id in stations.stations.get(stations.station(), {}).get("songs", []):
+		if _passed.has(id):
+			stations.songs[id] = _passed[id]
+			_passed.erase(id)
+			bad.erase(id)
 
 
 # --- The match, the files, a mission -----------------------------------------------------------------------
@@ -140,6 +155,7 @@ func use(what: Dictionary) -> void:
 	if not _is_known:
 		remember(null)
 	bad.clear()
+	_passed.clear()
 	_next = {}                           # the file may be another one now
 	_keep()
 	stations.use(what)
@@ -325,7 +341,7 @@ func _play(id: String, from := 0.0, keep := false, goes_on := false) -> void:
 		return
 	_asked += 1
 	_fetching = ""
-	if goes_on and player.go_on(id, keep, _takes):
+	if goes_on and player.go_on(id, keep, _takes, from):
 		_song_line = _line
 		changed.emit()
 		return
@@ -368,6 +384,7 @@ func _got(got: Variant, asked: int, song: Dictionary, keep: bool) -> void:
 	_fetching = ""
 	if not got is Dictionary or got.has("why"):
 		bad[song.id] = {"file": song.file, "why": got.why if got is Dictionary else "damaged"}
+		_passed[song.id] = song
 		stations.songs.erase(song.id)
 		passed_over.emit(song, bad[song.id].why)
 		_play(stations.next(song.id, true), 0.0, keep)

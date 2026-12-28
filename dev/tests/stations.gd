@@ -30,7 +30,7 @@ class Player extends Node:
 		song = id
 		place = from
 		began.append(id)
-	func go_on(_id: String, _keep := false, _takes := 0.0) -> bool: return false
+	func go_on(_id: String, _keep := false, _takes := 0.0, _from := -1.0) -> bool: return false
 	func crackle() -> void: crackles += 1
 	func stop(_takes := 0.0) -> void:
 		song = ""
