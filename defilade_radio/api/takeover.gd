@@ -259,6 +259,8 @@ func _tick() -> void:
 		_later.pop_front()
 		var was: String = one.music.queue.now.get("name", "")
 		var before: Dictionary = one.music.queue.now
+		if _lent and message.get("back", false):
+			message["anew"] = true          # nobody hears what plays below, so it isn't gone on with
 		one.music.hear(message)
 		if not is_same(before, one.music.queue.now) and message.get("m") == "music":
 			_begins = -1.0 if message.has("gone") else 0.0
