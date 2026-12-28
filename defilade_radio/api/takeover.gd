@@ -309,10 +309,10 @@ func _lend_by_itself(queue: RefCounted) -> void:
 		_lent = true
 	if not _piece.is_empty():
 		if _piece.now.is_empty():
-			if queue.now.get("name", "") == _piece.list and not is_same(queue.now, _piece.before):
+			if queue.now.get("name", "") == _piece.list and queue.now.once and not is_same(queue.now, _piece.before):
 				_piece.now = queue.now
 				_lent = false
-			elif not _piece.list in queue.waiting():
+			elif not _piece.list in queue.waiting() and not _one().music.is_behind():      # over already, for somebody who came late
 				_piece = {}
 		elif not is_same(queue.now, _piece.now):
 			_piece = {}
