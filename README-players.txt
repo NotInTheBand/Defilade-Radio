@@ -38,7 +38,9 @@ The radio stands on AUTO, all the way left on the dial, and plays
 Ambience. AUTO is the one station that changes its music by itself.
 It has one part for the main menu, one before your first shot, one
 for the battle and one for after it. Every other station just plays
-on until you change it.
+on until you change it. You can switch AUTO off, under F9
+or on the radio's page in the manager. Then the radio stays on the
+station you choose.
 
   J                     put the radio away, or bring it back
   hold J, left/right    station before, next station
@@ -53,6 +55,17 @@ Is it in the way? Press the paper tag on its handle, or J. Only the
 handle and the tag stay at the lower edge, and the same press brings
 the radio back. In a battle it starts hidden like that. Under F9 you
 can choose another key, and make the radio smaller or larger.
+
+
+MORE STATIONS OF OURS
+
+The radio with Ambience is all you need. If the page of the mod has
+files for single stations, each of them is more music in one style.
+Install it like the radio, beside it. The file with everything has
+the radio and all stations in it, so take no other file with it.
+
+Each station is a mod of its own. You can add one later, switch it
+off or remove it, and the rest plays on.
 
 
 YOUR OWN SONGS
