@@ -692,7 +692,7 @@ func test_near_end_while_reading() -> void:
 	var bytes := FileAccess.get_file_as_bytes(se.mods.m.dir + "/music/fight.wav")
 	var long: float = r.check_bytes(bytes).seconds
 	var slow := func() -> PackedByteArray:
-		OS.delay_msec(300)
+		OS.delay_msec(900)     # longer than what is left to play
 		return bytes
 	var t: RefCounted = r.take_over({"title": "T", "lists": {"a": [r.load_bytes(slow, {"seconds": long}), r.load_bytes(slow, {"seconds": long})]}})
 	t.play("a")

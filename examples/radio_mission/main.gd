@@ -1,6 +1,7 @@
 extends Node
 # A mission with music of its own. It asks for the radio once a battle begins, and steers the music without waiting for the answer.
 # Somebody who says no hears their own radio, and still every voice.
+# This example takes every battle for its own. A real mission calls `begin` when it starts, or it would push in front of others.
 
 var api
 var radio
