@@ -190,6 +190,14 @@
        "text": "Second at which it ends. 0 is the end of the file."
       },
       {
+       "name": "seconds",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "How long it is heard, if you know. A list of long songs then begins as soon as its first song is read, not all of them."
+      },
+      {
        "name": "now",
        "kind": "true or false",
        "usual": false,
@@ -238,6 +246,14 @@
        "from": 0.0,
        "to": 36000.0,
        "text": "Second at which it ends. 0 is the end of the file."
+      },
+      {
+       "name": "seconds",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "How long it is heard, if you know. A list of long songs then begins as soon as its first song is read, not all of them."
       },
       {
        "name": "now",
@@ -693,7 +709,7 @@
      "call": "seconds()",
      "gives": "float",
      "since": "1.0",
-     "text": "How long it is heard. 0 until it is ready."
+     "text": "How long it is heard. Until it is ready, what you said with `seconds`, or 0."
     },
     {
      "call": "kind()",
@@ -774,6 +790,12 @@
      "gives": "String",
      "since": "1.0",
      "text": "`\"waiting\"` (another mod has its turn), `\"asking\"`, `\"yes\"`, `\"no\"` or `\"over\"`. No answer counts as no. The player can change their mind at any time."
+    },
+    {
+     "call": "by_setting()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether the answer is the player's setting for every mission, so nobody was asked this time. An editor can then say why its maker hears nothing."
     },
     {
      "call": "is_heard()",
@@ -918,10 +940,18 @@
      ]
     },
     {
-     "call": "lend(on = true)",
+     "call": "lend(on = true, options = {})",
      "gives": "bool",
      "since": "1.0",
-     "text": "The player's own radio plays for a while, your music goes on unheard. `false`: you are back."
+     "text": "The player's own radio plays for a while, your music goes on unheard. `false`: you are back. Meanwhile a `play` with `back` is heard once, and then the player's radio goes on.",
+     "options": [
+      {
+       "name": "after",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Only at the end of the song that plays."
+      }
+     ]
     },
     {
      "call": "widget(how)",
@@ -939,13 +969,13 @@
      "call": "near_end(song, seconds = 4.0)",
      "gives": "bool",
      "since": "1.0",
-     "text": "To the last seconds of a song of the list that plays, to hear how it goes on. For editors."
+     "text": "To the last seconds of a song of the list that plays, to hear how it goes on. `song` is its `place` in `playing()`. For editors."
     },
     {
-     "call": "playing()",
+     "call": "playing(pauses = false)",
      "gives": "Dictionary",
      "since": "1.0",
-     "text": "`{\"list\", \"song\", \"title\", \"at\", \"seconds\", \"since\"}`, also while it isn't heard. `song` counts from 0 in your list, `since` is how long the list has played. `{}` is silence."
+     "text": "`{\"list\", \"song\", \"place\", \"title\", \"at\", \"seconds\", \"since\", \"rests\"}`, also while it isn't heard. `song` counts from 0 in your list, `place` in the order they play now, and `since` is how long the list has played. `{}` is silence. With `true` you also get it in a pause between two songs: then it is about the song that comes, and `rests` says in how many seconds."
     },
     {
      "call": "end()",

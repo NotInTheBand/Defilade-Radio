@@ -32,6 +32,14 @@ func want(sound: RefCounted) -> void:
 		_wait.get_or_add(sound._n, []).append(sound)
 
 
+## Before whatever else this mod has to have read.
+func first(sound: RefCounted) -> void:
+	var line: Array = _wait.get(sound._n, [])
+	if sound in line and line[0] != sound:
+		line.erase(sound)
+		line.push_front(sound)
+
+
 ## The prepared sound, or null if it isn't in memory. Then it is read again, unless it can't be.
 func stream_of(sound: RefCounted) -> AudioStream:
 	var key := sound.get_instance_id()
@@ -147,6 +155,7 @@ func _take(sound: RefCounted, out: Dictionary) -> void:
 	if out.get("stream") == null:
 		sound._why = out.get("why", "damaged")
 		sound._state = sound.BAD
+		sound._seconds = 0.0
 		_kept.erase(sound.get_instance_id())
 		door.tell(sound._n, "%s can't be played: %s." % [sound._title if sound._title != "" else "A sound", sound._why])
 		sound.ready.emit()

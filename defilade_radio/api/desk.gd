@@ -196,7 +196,7 @@ func look() -> void:
 	if not _line.is_empty() and _line[0]._state == "waiting":
 		var take: RefCounted = _line[0]
 		if rule != "ask":
-			_answer(take, rule == "always")
+			_answer(take, rule == "always", true)
 		elif _said.has(_key_of(take)):
 			_answer(take, _said[_key_of(take)])
 		elif _noes.get(door.entry(take._n).get("mod", ""), 0) >= MOST_NOES and not take._asks_itself:
@@ -214,7 +214,8 @@ func look() -> void:
 
 
 # One answer for everything that it wants.
-func _answer(take: RefCounted, yes: bool) -> void:
+func _answer(take: RefCounted, yes: bool, by_setting := false) -> void:
+	take._by_setting = by_setting
 	take._is("yes" if yes else "no", yes and take._wants_hidden)
 
 
