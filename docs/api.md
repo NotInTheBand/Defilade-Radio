@@ -303,7 +303,7 @@ Plays one of your `lists` in place of what played before.
 | `after` | true or false | false | Only at the end of the song that plays. |
 | `back` | true or false | false | Once, and then back to the list that played before. |
 | `seed` | a number, from 0 | -1 | The same number gives the same order on every PC. -1: chance. |
-| `turn` | a number, 0 to 99 | 0 | Which time through the list, for the same order as somebody else. Few need it. |
+| `turn` | a number, 0 to 99 | 0 | With which song a list begins that isn't shuffled, counted from 0. |
 | `gone` | a number, 0 to 360000 | -1 | It was asked this many seconds ago, for a player who joins late. -1: now. |
 
 ### `next(options = {})` → bool

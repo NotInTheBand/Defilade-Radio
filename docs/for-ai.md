@@ -57,7 +57,12 @@ Ask the person for the names of their sound files if you don't know them, and ne
 
 ## Example 1: a voice at a key
 
-`mod.json` of both examples has `"requires": ["defilade_radio"]` and `"entry": "main.gd"`.
+`mod.json` of every example with code, with an `id` and a folder name of your own:
+
+```json
+{ "id": "my_mod", "name": "My mod", "version": "0.1.0", "author": "you",
+  "description": "What it does.", "entry": "main.gd", "requires": ["defilade_radio"] }
+```
 
 ```gdscript
 extends Node
@@ -253,7 +258,9 @@ func open_briefing(row: Control, let_it: Button, keep_mine: Button) -> void:
 		return
 	music.play("quiet")                          # not heard before a yes
 	row.visible = music.answer() == "asking"     # the player may have decided for every mission already
-	music.changed.connect(func() -> void: row.visible = music.answer() == "asking")
+	music.changed.connect(func() -> void:
+		if is_instance_valid(row):               # the briefing may be closed by then
+			row.visible = music.answer() == "asking")
 	let_it.pressed.connect(func() -> void: music.reply(true))
 	keep_mine.pressed.connect(func() -> void: music.reply(false))
 
@@ -400,7 +407,7 @@ From `take_over`. **Call everything at once, without asking for the answer first
   - `after` (true or false; usual false): Only at the end of the song that plays.
   - `back` (true or false; usual false): Once, and then back to the list that played before.
   - `seed` (a number, from 0; usual -1): The same number gives the same order on every PC. -1: chance.
-  - `turn` (a number, 0 to 99; usual 0): Which time through the list, for the same order as somebody else. Few need it.
+  - `turn` (a number, 0 to 99; usual 0): With which song a list begins that isn't shuffled, counted from 0.
   - `gone` (a number, 0 to 360000; usual -1): It was asked this many seconds ago, for a player who joins late. -1: now.
 - `next(options = {})` → bool: The next song, or what waits for the end of this one.
   - `fade` (a number, 0 to 60; usual 2): Seconds for the change.

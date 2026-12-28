@@ -855,7 +855,7 @@
        "usual": 0.0,
        "from": 0.0,
        "to": 99.0,
-       "text": "Which time through the list, for the same order as somebody else. Few need it."
+       "text": "With which song a list begins that isn't shuffled, counted from 0."
       },
       {
        "name": "gone",
