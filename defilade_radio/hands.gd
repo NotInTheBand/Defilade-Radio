@@ -15,7 +15,7 @@ const TAP := 0.25
 var is_ours := func(e: InputEventKey) -> bool: return e.keycode == KEY_J     # beside.gd knows better: another key, or somebody else's
 var is_typing := Callable()
 var is_asked := Callable()           # whether a mission waits for an answer
-var window: CanvasLayer              # window.gd
+var window: CanvasLayer              # window/window.gd
 
 var _down := false
 var _held_key := KEY_NONE            # which one it was: letting go counts, whoever the key belongs to by then
@@ -23,6 +23,7 @@ var _since := 0
 var _used := false                   # something was done meanwhile, so letting go isn't a tap
 var _is_held := false
 var _answered := 0                   # 1 or 2, until that key is up again
+var _esc := false                    # this press of Esc was ours, so letting go is, too
 var _drag := false                   # a button went down beside our window
 
 
@@ -86,9 +87,16 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and not e.echo:
 			_answered = _digit(e)
 			answered.emit(_answered == 1)
-	elif e is InputEventMouseButton and window.visible and e.button_index <= MOUSE_BUTTON_MIDDLE:
+	elif e is InputEventKey and e.keycode == KEY_ESCAPE:
+		# Closes the card with the stations, if it is there. Otherwise Esc is the game's.
+		if e.pressed and not e.echo and window.close_paper():
+			_esc = true
+		if _esc:
+			_take()
+			_esc = e.pressed
+	elif e is InputEventMouseButton and e.button_index <= MOUSE_BUTTON_MIDDLE:
 		# A frame drawn around soldiers mustn't get stuck on our window: while a button is down that went down beside it, it isn't there.
-		if e.pressed and not window.rect().has_point(e.position):
+		if e.pressed and not window.covers(e.position):
 			_drag = true
 		elif not e.pressed:
 			_drag = false

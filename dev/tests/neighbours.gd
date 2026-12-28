@@ -11,11 +11,12 @@ func _tap(code: int) -> void:
 func test_make_room() -> void:
 	start_radio()
 	await until(func() -> bool: return radio.player.song != "")
-	var at: Vector2 = radio.window.box.position
+	var tin: Control = radio.window.tin
+	var at := tin.position
 	var goals: Array[Rect2] = [Rect2(900, 300, 370, 300)]
 	radio.beside.kept_free = func() -> Array[Rect2]: return goals
 	await wait(0.4)
-	check(radio.window.box.position != at and not radio.window.rect().intersects(goals[0]), "a list of goals at the right: the radio goes aside")
+	check(tin.position != at and not Rect2(tin.position, tin.frame() * tin.k).intersects(goals[0]), "a list of goals at the right: the radio goes aside")
 	stop_radio()
 
 
@@ -24,9 +25,9 @@ func test_key_setting() -> void:
 	start_radio()
 	await until(func() -> bool: return radio.player.song != "")
 	await _tap(KEY_J)
-	check(radio.window.visible, "J does nothing any more")
+	check(radio.window.is_open, "J does nothing any more")
 	await _tap(KEY_O)
-	check(not radio.window.visible, "the chosen key does")
+	check(not radio.window.is_open, "the chosen key does")
 	stop_radio()
 
 

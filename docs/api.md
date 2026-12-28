@@ -72,6 +72,7 @@ A file inside of your mod's folder, such as `"sounds/rain.ogg"`. Always gives a 
 | `gain` | a number, -24 to 12 | 0 | Decibels louder or softer. |
 | `from` | a number, 0 to 36000 | 0 | Second at which it begins. |
 | `to` | a number, 0 to 36000 | 0 | Second at which it ends. 0 is the end of the file. |
+| `seconds` | a number, 0 to 36000 | 0 | How long it is heard, if you know. A list of long songs then begins as soon as its first song is read, not all of them. |
 | `now` | true or false | false | Read it at once, in this picture. Only for a short sound that has to be there now. |
 | `title` | a text | "" | What the player reads when it is music. Usually the file's name. |
 | `artist` | a text | "" | Who made it, beside the title. |
@@ -85,6 +86,7 @@ The same from the bytes of a file, a `PackedByteArray`. For many long songs you 
 | `gain` | a number, -24 to 12 | 0 | Decibels louder or softer. |
 | `from` | a number, 0 to 36000 | 0 | Second at which it begins. |
 | `to` | a number, 0 to 36000 | 0 | Second at which it ends. 0 is the end of the file. |
+| `seconds` | a number, 0 to 36000 | 0 | How long it is heard, if you know. A list of long songs then begins as soon as its first song is read, not all of them. |
 | `now` | true or false | false | Read it at once, in this picture. Only for a short sound that has to be there now. |
 | `title` | a text | "" | What the player reads when it is music. Usually the file's name. |
 | `artist` | a text | "" | Who made it, beside the title. |
@@ -228,7 +230,7 @@ Why it can't be played, as a code, or "".
 
 ### `seconds()` → float
 
-How long it is heard. 0 until it is ready.
+How long it is heard. Until it is ready, what you said with `seconds`, or 0.
 
 ### `kind()` → String
 
@@ -274,6 +276,10 @@ From `take_over`. **Call everything at once, without asking for the answer first
 ### `answer()` → String
 
 `"waiting"` (another mod has its turn), `"asking"`, `"yes"`, `"no"` or `"over"`. No answer counts as no. The player can change their mind at any time.
+
+### `by_setting()` → bool
+
+Whether the answer is the player's setting for every mission, so nobody was asked this time. An editor can then say why its maker hears nothing.
 
 ### `is_heard()` → bool
 
@@ -327,9 +333,13 @@ Silence, also for the player's own radio. To let that play, use `lend`.
 | `fade` | a number, 0 to 60 | 2 | Seconds for the change. |
 | `gone` | a number, 0 to 360000 | -1 | It was asked this many seconds ago, for a player who joins late. -1: now. |
 
-### `lend(on = true)` → bool
+### `lend(on = true, options = {})` → bool
 
-The player's own radio plays for a while, your music goes on unheard. `false`: you are back.
+The player's own radio plays for a while, your music goes on unheard. `false`: you are back. Meanwhile a `play` with `back` is heard once, and then the player's radio goes on.
+
+| Option | Kind | Usual | |
+| --- | --- | --- | --- |
+| `after` | true or false | false | Only at the end of the song that plays. |
 
 ### `widget(how)` → bool
 
@@ -341,11 +351,11 @@ Puts another list in the place of one, or adds one. If it plays, it goes on wher
 
 ### `near_end(song, seconds = 4.0)` → bool
 
-To the last seconds of a song of the list that plays, to hear how it goes on. For editors.
+To the last seconds of a song of the list that plays, to hear how it goes on. `song` is its `place` in `playing()`. For editors.
 
-### `playing()` → Dictionary
+### `playing(pauses = false)` → Dictionary
 
-`{"list", "song", "title", "at", "seconds", "since"}`, also while it isn't heard. `song` counts from 0 in your list, `since` is how long the list has played. `{}` is silence.
+`{"list", "song", "place", "title", "at", "seconds", "since", "rests"}`, also while it isn't heard. `song` counts from 0 in your list, `place` in the order they play now, and `since` is how long the list has played. `{}` is silence. With `true` you also get it in a pause between two songs: then it is about the song that comes, and `rests` says in how many seconds.
 
 ### `end()`
 
