@@ -131,5 +131,5 @@ func test_battle_in_its_own_program() -> void:
 	game.begin(true)
 	await wait(1.0)
 	same(AudioServer.bus_count, _buses, "no sound channel")
-	same(radio.get_child_count(), 0, "no part of the radio")
+	same(radio.get_children(), [radio.door], "no part of the radio but the door, which tells other mods that nothing is heard here")
 	check(not DirAccess.dir_exists_absolute(folder), "no file of the player is touched")
