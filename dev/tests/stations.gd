@@ -607,6 +607,15 @@ func without_auto() -> void:
 	t.use(library(all)); t.jobs.work(); check(t.stations.tuned == "ambience", "the first one that comes is on")
 	away(t)
 	t = radio(all, kept); check(t.stations.tuned == "a", "what was tuned in is there after a restart"); away(t)
+	# Several mods: each where it wishes, whatever the others do. The player's own first, a mission's last
+	s = dial_of([station("x", 48.5, ["1"])])
+	for one in [["a/s", 48.5], ["b/s", 49.0], ["c/s", 49.5], ["z/s", 54.5]]: s.bring(station(one[0], one[1], ["g"], 1000), {"g": song("g")})
+	s.bring(station("m/s", 54.5, ["g"], 1000), {"g": song("g")}, true)
+	var places := func() -> Array: return ["x", "a/s", "b/s", "c/s", "z/s", "m/s"].map(func(id: String) -> float: return s.place_of(id) if s.stations.has(id) else 0.0)
+	var was: Array = places.call()
+	check(was == [48.5, 50.0, 49.0, 49.5, 54.5, 55.0], "only the one whose place is taken goes elsewhere: %s" % [was])
+	s.send_away("b/s"); s.bring(station("b/s", 49.0, ["g"], 1000), {"g": song("g")})
+	check(places.call() == was, "off and on again: all stand as before")
 	# The place that a mission's needle turns to
 	s = dial_of([station("x", 54.5, ["1"]), station("y", 55.0, ["1"])])
 	check(dial_of([]).mission_place() == 54.5 and s.mission_place() == 55.5, "a mission without a station has its place on the dial, too")
