@@ -9,8 +9,8 @@ const MOST_STATIONS := 100
 const KINDS := ["mp3", "ogg", "qoa"]
 const MOMENTS := ["menu", "before", "battle", "end"]
 
-var folder := ""                     # the player's
-var ambience := ""                   # the mod's own
+var folder := "user://mod_music/defilade_radio"     # the player's. Never empty, or this would be about the top of the disk
+var ambience := folder               # the mod's own, once main.gd has said where that is
 var media: GDScript
 var _seen := {}                      # path -> [time, size, when it was read]
 var _kept := {}                      # path -> what was in it
