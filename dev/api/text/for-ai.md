@@ -67,6 +67,55 @@ Ask the person for the names of their sound files if you don't know them, and ne
 <<places>>
 ```
 
+## The question in a window of your own
+
+Only if the mod shows a briefing before the mission. Otherwise leave `own_question` out, and Radio asks.
+
+```gdscript
+extends Node
+
+var api
+var radio
+var music
+
+
+func _mod_init(the_api) -> void:
+	api = the_api
+	api.on("defilade_radio_here", _connect_radio)
+	_connect_radio()
+
+
+func _connect_radio(_about = null) -> void:
+	var ask := {"api": api, "version": 1}
+	api.emit("defilade_radio_connect", ask)
+	radio = ask.get("radio")
+	music = null
+
+
+# `row` is the line in the briefing with the two buttons.
+func open_briefing(row: Control, let_it: Button, keep_mine: Button) -> void:
+	row.visible = false
+	if radio == null:
+		return
+	music = radio.take_over({"title": "The Long Night", "own_question": true, "lists": {"quiet": ["music/quiet_1.ogg"]}})
+	if music == null:
+		return
+	music.play("quiet")                          # not heard before a yes
+	row.visible = music.answer() == "asking"     # the player may have decided for every mission already
+	music.changed.connect(func() -> void: row.visible = music.answer() == "asking")
+	let_it.pressed.connect(func() -> void: music.reply(true))
+	keep_mine.pressed.connect(func() -> void: music.reply(false))
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
+```
+
+## What the examples use of DefiladeSE
+
+`api.on(event, function)`, `api.emit(event, Dictionary)`, `api.notify(text, "warn", seconds)` for the player, `api.log_info(text)` and `api.log_warn(text)` for the log, `api.register_hotkey(id, KEY_F8, "What it does", function)`, `api.is_in_match()`. For anything else read DefiladeSE's own guide, don't guess.
+
 ## Common mistakes
 
 | Wrong | What happens | Right |

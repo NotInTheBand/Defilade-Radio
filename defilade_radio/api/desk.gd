@@ -152,6 +152,12 @@ func room() -> Variant:
 	return out
 
 
+## Only the places, for `kept_free` in beside.gd.
+func kept_free() -> Array:
+	var what: Variant = room()
+	return what if what is Array else []
+
+
 ## The prepared stream of a song out of `lists`, or null while it is being read: then ask again in the next picture.
 func stream_of(list_id: int, song: int) -> AudioStream:
 	for one in door._all.values():
@@ -159,6 +165,15 @@ func stream_of(list_id: int, song: int) -> AudioStream:
 			if list.get_instance_id() == list_id and song >= 0 and song < list._songs.size():
 				return door.loader.stream_of(list._songs[song])
 	return null
+
+
+## Why that song can't be played, or "" as long as it can or is still being read.
+func why_not(list_id: int, song: int) -> String:
+	for one in door._all.values():
+		for list in one.lists:
+			if list.get_instance_id() == list_id and song >= 0 and song < list._songs.size():
+				return list._songs[song].why()
+	return "gone"
 
 
 func let_go() -> void:
@@ -200,7 +215,7 @@ func look() -> void:
 	if not _line.is_empty() and _line[0]._state == "waiting":
 		var take: RefCounted = _line[0]
 		if rule != "ask":
-			_answer(take, rule == "always")
+			_answer(take, rule == "always", true)
 		elif _said.has(_key_of(take)):
 			_answer(take, _said[_key_of(take)])
 		elif _noes.get(door.entry(take._n).get("mod", ""), 0) >= MOST_NOES and not take._asks_itself:
@@ -218,7 +233,8 @@ func look() -> void:
 
 
 # One answer for everything that it wants.
-func _answer(take: RefCounted, yes: bool) -> void:
+func _answer(take: RefCounted, yes: bool, by_setting := false) -> void:
+	take._by_setting = by_setting
 	take._is("yes" if yes else "no", yes and take._wants_hidden)
 
 

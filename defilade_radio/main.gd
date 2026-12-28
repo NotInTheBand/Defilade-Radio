@@ -101,7 +101,7 @@ func _mod_init(the_api: Object) -> void:
 	hands = _add("hands")
 	hands.is_ours = beside.is_ours
 	hands.is_asked = desk.asks
-	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", false))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		if desk.hides():

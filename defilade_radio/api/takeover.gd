@@ -7,6 +7,7 @@ signal song_changed                  # another track, or silence. Ask `playing()
 
 const HOW := {"fade": ["a number", 2.0, 0.0, 60.0], "gone": ["a number", -1.0, 0.0, 360000.0]}
 const PLAY := {"fade": ["a number", 2.0, 0.0, 60.0], "gone": ["a number", -1.0, 0.0, 360000.0], "after": ["true or false", false], "back": ["true or false", false], "seed": ["a number", -1.0, 0.0, 9.0e15], "turn": ["a number", 0.0, 0.0, 99.0]}
+const LEND := {"after": ["true or false", false]}
 const LIST := {"shuffle": ["true or false", false], "once": ["true or false", false], "loudness": ["a number", 1.0, 0.01, 1.0], "fade": ["a number", 0.0, 0.0, 60.0], "pause": ["a number", 0.0, 0.0, 3600.0]}
 const MOST_LISTS := 100
 
@@ -20,6 +21,10 @@ var _asks_itself := false            # the mod shows the question in its own win
 var _state := "waiting"              # waiting, asking, yes, no, over
 var _hidden_too := false             # the player lets it hide the widget
 var _lent := false                   # the mod lets the player's radio play for a while
+var _lends_after := []               # the track at whose end the player's radio plays, [] for none
+var _piece := {}                     # {"list", "before", "now"}: what is heard once while the radio is lent
+var _by_setting := false             # the answer is the player's setting for every mission
+var _begins := false                 # the first song is still being read, and is to be heard from its beginning
 var _widget := "shown"
 var _songs := {}                     # list -> its sounds
 var _by_file := {}                   # name in the queue -> sound
@@ -31,6 +36,11 @@ var _last := ["", -1]                    # what `song_changed` told last
 ## "waiting": another mod has the radio. "asking": the player hasn't said yet. "yes", "no": also when they change their mind. "over".
 func answer() -> String:
 	return _state
+
+
+## Whether the player's setting for every mission gave the answer, so that nobody was asked this time.
+func by_setting() -> bool:
+	return _by_setting and _state in ["yes", "no"]
 
 
 ## Whether your music can be heard now.
@@ -81,10 +91,16 @@ func set_loudness(value: float, options: Variant = null) -> bool:
 
 
 ## True: the player's own radio plays for a while. Your music goes on without being heard. False: you are back.
-func lend(on := true) -> bool:
-	if _open("lend") == null:
+## Meanwhile `play` with "back" is heard once, and then the player's radio goes on.
+func lend(on := true, options: Variant = null) -> bool:
+	var radio := _open("lend")
+	if radio == null:
 		return false
-	_lent = on
+	var o: Dictionary = radio._read("lend", options, LEND)
+	_piece = {}
+	_lends_after = _track() if on and o.after and not _lent else []
+	if _lends_after.is_empty():
+		_lent = on
 	_door.desk.look()
 	return true
 
@@ -121,19 +137,21 @@ func change_list(list_name: String, list: Variant) -> bool:
 
 ## To the last seconds of a song of the list that plays, for whoever wants to hear how it goes on. `song` counts in the order they play now.
 func near_end(song: int, seconds := 4.0) -> bool:
-	if _open("near_end") == null or playing().is_empty():
+	if _open("near_end") == null or playing(true).is_empty():
 		return false
 	_one().music.to_the_change(song, clampf(seconds, 0.0, 60.0) if is_finite(seconds) else 4.0)
 	return true
 
 
-## {"list", "song" (from 0), "title", "at", "seconds", "since": seconds since the list began}, also while it isn't heard, or {} for silence.
-func playing() -> Dictionary:
+## {"list", "song" (from 0), "place" (in the order they play now), "title", "at", "seconds", "since": seconds since the list began, "rests"}, also
+## while it isn't heard, or {} for silence. `pauses`: also in the pause between two songs. `rests` is what is left of it, and the rest is about
+## the song that comes.
+func playing(pauses := false) -> Dictionary:
 	var one := _one()
-	if one.is_empty() or _state == "over" or one.music.queue.is_silent():
+	if one.is_empty() or _state == "over" or (one.music.queue.now.is_empty() if pauses else one.music.queue.is_silent()):
 		return {}
 	var now: Dictionary = one.music.queue.now
-	return {"list": now.name, "song": now.order[now.i], "title": _by_file[now.file]._title if _by_file.has(now.file) else "", "at": now.at, "seconds": now.long, "since": (Time.get_ticks_msec() - _since) / 1000.0}
+	return {"list": now.name, "song": now.order[now.i], "place": now.i, "rests": now.rests, "title": _by_file[now.file]._title if _by_file.has(now.file) else "", "at": now.at, "seconds": now.long, "since": (Time.get_ticks_msec() - _since) / 1000.0}
 
 
 ## Gives the radio back to the player for good. It goes on where it was.
@@ -171,7 +189,7 @@ func _begin(radio: RefCounted, o: Dictionary, lists: Variant) -> void:
 	var one := _one()
 	one.music.begin(entries, func(file: String) -> AudioStream: return _door.loader.stream_of(_by_file[file]) if _by_file.has(file) and _by_file[file].is_ready() else null,
 		func(file: String) -> float: return _by_file[file].seconds() if _by_file.has(file) else 0.0)
-	one.music.is_coming = func(file: String) -> bool: return _by_file.has(file) and _by_file[file].is_ready() and _door.loader.stream_of(_by_file[file]) == null
+	one.music.is_coming = func(file: String) -> bool: return _by_file.has(file) and _by_file[file].why() == "" and _door.loader.stream_of(_by_file[file]) == null
 
 
 # A list as the queue wants it, {} if it is none.
@@ -218,12 +236,13 @@ func _send(message: Dictionary, gone: float) -> bool:
 	if gone >= 0.0:
 		message["gone"] = gone
 	_later.append([message, Time.get_ticks_msec()])
-	_tick()
+	if gone < 0.0:                       # what somebody who joins late has missed is gone through together
+		_tick()
 	return true
 
 
 func _is_read(message: Dictionary) -> bool:
-	return not _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading())
+	return not _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading() and s.seconds() <= 0.0)
 
 
 # In every picture. In the order in which they were asked, so whatever comes behind a list that is still being read waits, too.
@@ -238,11 +257,24 @@ func _tick() -> void:
 			message.gone += (Time.get_ticks_msec() - _later[0][1]) / 1000.0
 		_later.pop_front()
 		var was: String = one.music.queue.now.get("name", "")
+		var before: Dictionary = one.music.queue.now
 		one.music.hear(message)
+		if not is_same(before, one.music.queue.now) and message.get("m") == "music":
+			_begins = not message.has("gone")
+		if _lent and message.get("back", false):
+			_piece = {"list": message.music, "before": before, "now": {}}
 		if one.music.queue.now.get("name", "") != was or message.has("gone"):
 			_since = Time.get_ticks_msec() - int(message.get("gone", 0.0) * 1000.0)
 	if one.is_empty() or _state == "over":
 		return
+	var plays: Dictionary = one.music.queue.now
+	if _begins and not plays.is_empty():
+		# The first song counts from when it is there.
+		_begins = one.music.is_coming.call(plays.file)
+		if _begins:
+			plays.at = 0.0
+			_since = Time.get_ticks_msec()
+	_lend_by_itself(one.music.queue)
 	var now := playing()
 	var is_ := [now.get("list", ""), now.get("song", -1)]
 	if not now.is_empty():
@@ -250,12 +282,43 @@ func _tick() -> void:
 		var order: Array = one.music.queue.now.order
 		var songs: Array = _songs.get(now.list, [])
 		if songs.size() > order.max():
-			_door.loader.stream_of(songs[order[(one.music.queue.now.i + 1) % order.size()]])
+			var next_one: RefCounted = songs[order[(plays.i + 1) % order.size()]]
+			_door.loader.stream_of(next_one)
+			_door.loader.first(next_one)
+			_door.loader.first(songs[now.song])
 	if is_ != _last:
 		if is_[0] != _last[0] and _last[0] != "" and is_[0] != "" and _since < Time.get_ticks_msec() - 200:
 			_since = Time.get_ticks_msec()     # another list began by itself
 		_last = is_
 		song_changed.emit()
+
+
+# What plays now, to notice when it is over.
+func _track() -> Array:
+	var one := _one()
+	if one.is_empty() or one.music.queue.is_silent():
+		return []
+	var now: Dictionary = one.music.queue.now
+	return [now.name, now.seed, now.round, now.i]
+
+
+func _lend_by_itself(queue: RefCounted) -> void:
+	var was := _lent
+	if not _lends_after.is_empty() and _track() != _lends_after:
+		_lends_after = []
+		_lent = true
+	if not _piece.is_empty():
+		if _piece.now.is_empty():
+			if queue.now.get("name", "") == _piece.list and not is_same(queue.now, _piece.before):
+				_piece.now = queue.now
+				_lent = false
+			elif not _piece.list in queue.waiting():
+				_piece = {}
+		elif not is_same(queue.now, _piece.now):
+			_piece = {}
+			_lent = true
+	if _lent != was:
+		_door.desk.look()
 
 
 func _is(state: String, hidden: bool) -> void:
