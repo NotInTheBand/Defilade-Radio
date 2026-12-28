@@ -1,0 +1,13 @@
+config_version=5
+
+[application]
+config/name="Radio in a made-up game"
+run/main_scene="res://run.tscn"
+run/flush_stdout_on_print=true
+
+[audio]
+driver/driver="Dummy"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
