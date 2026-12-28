@@ -28,7 +28,8 @@ Ask the person for the names of their sound files if you don't know them, and ne
 12. Don't call `say`, `play`, `load_sound` or `take_over` in `_process` without a condition. Load once, play once.
 13. Only call `reply` from a button that the player has pressed. Never answer for them.
 14. Call `radio.close()` in `_mod_unload`.
-15. Don't invent calls or options. What isn't in the list below doesn't exist.
+15. Call `take_over` when your own mission begins, not in every battle: one mod after the other gets its turn, so you would push in front of the mission that the player really started. Call `end()` as soon as it is over.
+16. Don't invent calls or options. What isn't in the list below doesn't exist.
 
 ## A station without code
 
@@ -53,7 +54,7 @@ Ask the person for the names of their sound files if you don't know them, and ne
 }
 ```
 
-`format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
+A mod with code may have this file, too, and then needs no `add_station`. `format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
 
 ## Example 1: a voice at a key
 
@@ -113,6 +114,7 @@ func _mod_unload() -> void:
 extends Node
 # A mission with music of its own. It asks for the radio once a battle begins, and steers the music without waiting for the answer.
 # Somebody who says no hears their own radio, and still every voice.
+# This example takes every battle for its own. A real mission calls `begin` when it starts, or it would push in front of others.
 
 var api
 var radio
@@ -216,6 +218,54 @@ func _process(_seconds: float) -> void:
 	radio.play(siren, {"pauses": true, "at": Vector3(40, 0, 25), "reach": 250.0, "repeat": 6, "pause": 1.5})
 	# One of the two at a time, with 4 to 15 seconds between them.
 	radio.play(guns, {"pauses": true, "one": true, "repeat": true, "pause": 4.0, "pause_up_to": 15.0, "loudness": 0.4})
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
+```
+
+## Somebody talks without a recording
+
+`noises` makes a sound out of a text, and the text stands on the screen until it has been said.
+
+```gdscript
+extends Node
+
+var api
+var radio
+var voices := {}
+var label := Label.new()
+
+
+func _mod_init(the_api) -> void:
+	api = the_api
+	api.on("defilade_radio_here", _connect_radio)
+	_connect_radio()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(label)
+
+
+func _connect_radio(_about = null) -> void:
+	var ask := {"api": api, "version": 1}
+	api.emit("defilade_radio_connect", ask)
+	radio = ask.get("radio")
+	if radio != null:
+		voices = radio.noise_voices({"Falcon": {}, "Post": {"kind": "teletype"}})     # no two sound alike
+
+
+func talk(who: String, text: String) -> void:
+	label.text = who + ": " + text                     # always show the text: the player may hear nothing
+	if radio == null:
+		return
+	var how: Dictionary = voices[who].duplicate()      # {"kind", "pitch"}, ready for `noises`
+	how["by"] = "radio"
+	var said = radio.say(radio.noises(text, how), {"by": "radio", "pauses": true})
+	if said != null:
+		said.finished.connect(func() -> void:
+			if label.text == who + ": " + text:        # nobody has said anything since
+				label.text = "")
 
 
 func _mod_unload() -> void:
@@ -401,7 +451,7 @@ From `take_over`. **Call everything at once, without asking for the answer first
 - `by_setting()` → bool: Whether the answer is the player's setting for every mission, so nobody was asked this time. An editor can then say why its maker hears nothing.
 - `is_heard()` → bool: Whether your music can be heard now.
 - `hides_widget()` → bool: Whether the radio is hidden for you now.
-- `reply(yes)` → bool: Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself.
+- `reply(yes)` → bool: Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself. Where the player has just taken the radio back for the third time or more, a yes counts for nothing for a minute. The same goes for `rest` and for hiding the radio, each by itself.
 - `play(list, options = {})` → bool: Plays one of your `lists` in place of what played before.
   - `fade` (a number, 0 to 60; usual 2): Seconds for the change.
   - `after` (true or false; usual false): Only at the end of the song that plays.

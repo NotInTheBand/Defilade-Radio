@@ -479,3 +479,45 @@ func test_mark_of_the_game() -> void:
 	var tin: Control = m.window.tin
 	var mark: float = tin.dial.angle(tin.dial.GAME)
 	same([tin.is_at_game_mark(_dial(mark, 70.0) - tin.position), tin.is_at_game_mark(_dial(mark + 10.0, 70.0) - tin.position)], [true, false], "the dotted mark says what it is")
+
+
+func test_told_the_same_while_turning() -> void:
+	_move(_dial(20.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	_move(_dial(25.0, 40.0))
+	m.window.make_room(false)
+	m.show_({"mission": {"state": "given", "title": "The Last Truck"}})
+	_move(_dial(40.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(_said(), ["turn_to", "turn_to"], "the hand keeps the cap, whatever is told meanwhile")
+
+
+func test_tip_goes_with_its_part() -> void:
+	_move(_on("stations"))
+	await _wait(1.2)
+	same(m.window.tin.tip != "", true, "the strip says what it is for")
+	m.window.toggle()
+	await _wait(0.4)
+	same([m.window.tin.hover, m.window.tin.tip], ["", ""], "put away by the key, its tip goes, too")
+
+
+func test_needle_shows_the_mission() -> void:
+	var dial_: RefCounted = m.window.dial
+	m.show_({"mission": {"state": "steers", "title": "The Last Truck", "at": 53.0}})
+	await _wait(0.05)
+	same(is_equal_approx(m.window.tin.needle, dial_.angle(53.0)), true, "while a mission steers, the needle stands at its place")
+	same(m.window.tin._names.any(func(one: Dictionary) -> bool: return one.name == "The Last Truck"), true, "with its name on the dial")
+	same(m.window.tin.rows().size(), 5, "but not among the stations, if it brought none")
+	_do_turn(5.0)
+	same(m.heard[0][1] > 53.0 and m.heard[0][1] < 54.0, true, "the hand turns on from there (%s)" % m.heard[0][1])
+	m.show_({"mission": {"state": "given", "title": "The Last Truck"}, "at": 49.5})
+	await _wait(0.05)
+	same(is_equal_approx(m.window.tin.needle, dial_.angle(49.5)), true, "taken back, it stands where the player had it")
+
+
+func _do_turn(by: float) -> void:
+	m.heard.clear()
+	_move(_dial(150.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	_move(_dial(150.0 + by, 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)

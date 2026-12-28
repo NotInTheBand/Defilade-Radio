@@ -93,6 +93,15 @@ func _keys() -> void:
 	toasts.clear()
 	check(not b.is_ours(press(KEY_J)) and not b.is_ours(press(KEY_J)), "a mod that was there first keeps it")
 	check(toasts.size() == 1 and "early" in toasts[0], "and the player hears of it once")
+	var slips := []
+	b.note = func(head: String, body: String) -> void: slips.append([head, body])
+	b.say = func(key: String, about: Dictionary) -> String: return "%s %s" % [key, about]
+	b._told.clear()
+	b.is_ours(press(KEY_J))
+	check(slips.size() == 1 and slips[0][0].begins_with("note.key_mod ") and slips[0][1].begins_with("note.key_mod.about ") and "early" in slips[0][1] and toasts.size() == 1, "with the radio's words on the radio's own slip, %s" % [slips])
+	b.note = Callable()
+	b.say = Callable()
+	b._told.clear()
 	se.registered_hotkeys = [7, {}, {"mod_id": "early", "keycode": "J"}]
 	check(b.is_ours(press(KEY_J)), "a list with nonsense in it does no harm")
 	se.free()

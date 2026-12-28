@@ -28,7 +28,8 @@ Ask the person for the names of their sound files if you don't know them, and ne
 12. Don't call `say`, `play`, `load_sound` or `take_over` in `_process` without a condition. Load once, play once.
 13. Only call `reply` from a button that the player has pressed. Never answer for them.
 14. Call `radio.close()` in `_mod_unload`.
-15. Don't invent calls or options. What isn't in the list below doesn't exist.
+15. Call `take_over` when your own mission begins, not in every battle: one mod after the other gets its turn, so you would push in front of the mission that the player really started. Call `end()` as soon as it is over.
+16. Don't invent calls or options. What isn't in the list below doesn't exist.
 
 ## A station without code
 
@@ -45,7 +46,7 @@ Ask the person for the names of their sound files if you don't know them, and ne
 <<station>>
 ```
 
-`format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
+A mod with code may have this file, too, and then needs no `add_station`. `format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
 
 ## Example 1: a voice at a key
 
@@ -70,6 +71,54 @@ Ask the person for the names of their sound files if you don't know them, and ne
 
 ```gdscript
 <<places>>
+```
+
+## Somebody talks without a recording
+
+`noises` makes a sound out of a text, and the text stands on the screen until it has been said.
+
+```gdscript
+extends Node
+
+var api
+var radio
+var voices := {}
+var label := Label.new()
+
+
+func _mod_init(the_api) -> void:
+	api = the_api
+	api.on("defilade_radio_here", _connect_radio)
+	_connect_radio()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(label)
+
+
+func _connect_radio(_about = null) -> void:
+	var ask := {"api": api, "version": 1}
+	api.emit("defilade_radio_connect", ask)
+	radio = ask.get("radio")
+	if radio != null:
+		voices = radio.noise_voices({"Falcon": {}, "Post": {"kind": "teletype"}})     # no two sound alike
+
+
+func talk(who: String, text: String) -> void:
+	label.text = who + ": " + text                     # always show the text: the player may hear nothing
+	if radio == null:
+		return
+	var how: Dictionary = voices[who].duplicate()      # {"kind", "pitch"}, ready for `noises`
+	how["by"] = "radio"
+	var said = radio.say(radio.noises(text, how), {"by": "radio", "pauses": true})
+	if said != null:
+		said.finished.connect(func() -> void:
+			if label.text == who + ": " + text:        # nobody has said anything since
+				label.text = "")
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
 ```
 
 ## The question in a window of your own
