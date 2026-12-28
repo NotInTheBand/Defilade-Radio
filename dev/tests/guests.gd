@@ -120,13 +120,18 @@ func test_too_much() -> void:
 		many.append(one)
 		for j in 4:
 			one.add_station({"name": "S%d" % j, "dial": 60.0, "songs": [song]})
-	longest = 0.0
-	await wait(0.5)
+	# From here on: opening 40 files at once, above, is the work of this check and not of the radio.
+	var slowest := 0
+	for i in 30:
+		var began := Time.get_ticks_msec()
+		await get_tree().process_frame
+		slowest = maxi(slowest, Time.get_ticks_msec() - began)
+	await wait(0.2)
 	var places := {}
 	for id in s.dial():
 		places[s.place_of(id)] = true
 	check(places.size() == s.dial().size() and s.dial().size() > 60, "160 stations for the same place: %d find room, each a place of its own" % s.dial().size())
-	check(longest < 100.0, "longest picture %.0f ms" % longest)
+	check(slowest < 100, "longest picture %d ms" % slowest)
 	for i in 30:
 		radio.tuner.turn(0.7)
 		many[i % 40].add_station({"name": "more", "songs": [many[i % 40].load_bytes(tone("low-sun.ogg"))]})
