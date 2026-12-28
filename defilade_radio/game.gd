@@ -17,6 +17,10 @@ var _held := false                   # we hold the game's music back
 var _typing := []
 var _at := -1
 var _place := []                     # the battle that is there: its settings and its ground
+var _was_over := false
+var _ran := 0.0                      # how long it had run at the last look
+var _is_again := false
+var _again := 0                      # how often one has begun anew on the same ground with the same settings
 var _came := 0.0                     # the battle's clock when we first saw it
 
 
@@ -66,13 +70,23 @@ static func _has_fought(one: Object) -> bool:
 
 
 ## Which battle is there: another list means another one, an empty one the menu. Settings and ground both count, so that
-## a battle started again is another one, too.
+## a battle started again is another one, too. A mission played again may keep both: then the end is over, or the clock starts anew.
 func battle(game: Object) -> Array:
 	var now := []
 	if in_battle(game):
 		var ground: Variant = game.get("arena")
-		now = [game.cfg.get_instance_id(), ground.get_instance_id() if is_instance_valid(ground) else 0]
+		var over: bool = game.get("match_over") == true
+		var ran: Variant = game.get("_round_t")
+		if _was_over and not over or ran is float and ran < _ran - 1.0:
+			_again += 1
+		_was_over = over
+		_ran = ran if ran is float else 0.0
+		now = [game.cfg.get_instance_id(), ground.get_instance_id() if is_instance_valid(ground) else 0, _again]
+	else:
+		_was_over = false
+		_ran = 0.0
 	if now != _place:
+		_is_again = _place.size() == 3 and now.size() == 3 and now[2] != _place[2]
 		_place = now
 		_came = game.sim_time
 	return now
@@ -88,7 +102,7 @@ func runs(game: Object) -> bool:
 ## A joined window can't know who has fired before, only for how long the battle has run.
 func was_under_way(game: Object) -> bool:
 	var seen: float = game.sim_time - _came
-	if seen < FINDS_OUT[0] or seen > FINDS_OUT[1]:
+	if _is_again or seen < FINDS_OUT[0] or seen > FINDS_OUT[1]:
 		return false
 	var ran: Variant = game.get("_round_t")
 	return ran is float and ran - seen >= LATE

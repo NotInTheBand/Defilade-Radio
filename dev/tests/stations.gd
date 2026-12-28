@@ -574,6 +574,8 @@ func without_auto() -> void:
 	t.use_auto(true); check(s.tuned == "" and s.dial()[0] == "auto", "on again: it is back, and the needle stays where it was")
 	t.tune("auto"); check(s.moments == {"battle": "a", "end": ""} and s.station() == "", "with its lines")
 	t.use_auto(false); check(s.tuned == "ambience", "off on a line that is silent: Ambience")
+	check(s.is_unchosen(), "nobody chose that: another mod's music in the menu goes first")
+	t.seek(1); check(not s.is_unchosen(), "chosen by a button, it doesn't")
 	# Behind a mission's station
 	t.use_auto(true); t.tune("auto"); t.moment("battle", true)
 	t.bring(station("m", 54.5, ["m1"]), {"m1": song("m1")}, true); t.lend("m")
@@ -588,12 +590,32 @@ func without_auto() -> void:
 	t.prepare = func(_one: Dictionary, from: float) -> Dictionary: return {"stream": AudioStreamWAV.new(), "from": from, "cut": false, "length": 100.0}
 	t.begin(); t.use_auto(false); t.remember(null); t.use(library(all)); t.jobs.work()
 	check(t.stations.tuned == "ambience" and t.player.song != "", "the very first start without it: Ambience plays")
+	check(t.stations.is_unchosen() and t.to_keep().by_itself, "and that is written down, too")
+	away(t)
+	# Auto was on when the game closed, and its menu line has a station
+	t = radio(all, {"tuned": "auto", "dial": 29.0}, {"menu": "b"}); t.use_auto(false); check(t.stations.tuned == "b", "the station of the menu's line"); away(t)
+	s = S.new(); s.switch_auto(false); s.use(library(all, {"menu": "b"})); s.return_to("auto", 29.0); check(s.tuned == "b", "the same if it was switched off meanwhile")
+	# A line whose station is empty, and Ambience without a song
+	s = S.new(); s.use({"songs": {"3": song("3")}, "stations": {"ambience": station("ambience", 45.0, ["gone"]), "e": station("e", 47.0, []), "b": station("b", 60.0, ["3"])}, "moments": {"menu": "e"}, "skip": []})
+	s.bring(station("other/x", 46.0, ["x"]), {"x": song("x")}); s.return_to("auto", 29.0); s.switch_auto(false)
+	check(s.tuned == "b", "never an empty station, nor another mod's (%s)" % s.tuned)
+	t = radio(all)
+	t.use_auto(false)
 	# Not a single station
 	t.use({"songs": {}, "stations": {}, "moments": {}, "skip": [], "problems": []})
 	check(t.stations.tuned == "" and t.stations.dial() == [] and not t.seek(1), "without any station: nothing, and nothing breaks")
 	t.use(library(all)); t.jobs.work(); check(t.stations.tuned == "ambience", "the first one that comes is on")
 	away(t)
 	t = radio(all, kept); check(t.stations.tuned == "a", "what was tuned in is there after a restart"); away(t)
+	# Several mods: each where it wishes, whatever the others do. The player's own first, a mission's last
+	s = dial_of([station("x", 48.5, ["1"])])
+	for one in [["a/s", 48.5], ["b/s", 49.0], ["c/s", 49.5], ["z/s", 54.5]]: s.bring(station(one[0], one[1], ["g"], 1000), {"g": song("g")})
+	s.bring(station("m/s", 54.5, ["g"], 1000), {"g": song("g")}, true)
+	var places := func() -> Array: return ["x", "a/s", "b/s", "c/s", "z/s", "m/s"].map(func(id: String) -> float: return s.place_of(id) if s.stations.has(id) else 0.0)
+	var was: Array = places.call()
+	check(was == [48.5, 50.0, 49.0, 49.5, 54.5, 55.0], "only the one whose place is taken goes elsewhere: %s" % [was])
+	s.send_away("b/s"); s.bring(station("b/s", 49.0, ["g"], 1000), {"g": song("g")})
+	check(places.call() == was, "off and on again: all stand as before")
 	# The place that a mission's needle turns to
 	s = dial_of([station("x", 54.5, ["1"]), station("y", 55.0, ["1"])])
 	check(dial_of([]).mission_place() == 54.5 and s.mission_place() == 55.5, "a mission without a station has its place on the dial, too")

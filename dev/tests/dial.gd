@@ -245,7 +245,25 @@ func test_turned_away_from_a_mission() -> void:
 	radio._do("let it", false)
 	await wait(0.5)
 	check(radio.desk.has_music(), "the mission steers")
+	check(is_equal_approx(radio.window.tin.needle, radio.window.dial.angle(radio.stations.mission_place())), "the needle shows its place")
 	var before: float = radio.stations.at
 	await turn(80.0)
 	check(not radio.desk.has_music() and radio.stations.at > before + 6.0, "turned by 80 degrees, all of it counts (%.1f, then %.1f)" % [before, radio.stations.at])
 	end()
+
+
+## The player switches Auto off and on while the radio is there.
+func test_without_auto() -> void:
+	await _with_stations()
+	radio.window.set_open(true)
+	radio.tuner.tune("auto")
+	await agrees("on Auto")
+	radio.tuner.use_auto(false)
+	await agrees("switched off, the needle stands on the station that played there")
+	check(radio.stations.tuned != "auto" and not radio.window.tin.rows().any(func(one: Dictionary) -> bool: return one.id == "auto"), "Auto is gone from the list")
+	await turn(-300.0)
+	await agrees("turned all the way to the left")
+	check(is_equal_approx(radio.window.tin.needle, radio.window.dial.FIRST), "there the band ends")
+	radio.tuner.use_auto(true)
+	await agrees("switched on again")
+	check(radio.window.tin.rows()[0].id == "auto", "Auto is back in the list")
