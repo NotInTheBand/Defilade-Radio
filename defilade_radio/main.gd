@@ -3,7 +3,7 @@ extends Node
 ## stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key (hands.gd), and what other mods do with the
 ## radio (api/door.gd; api/desk.gd says who has it). What the player sees is in window/: main.gd hands it a view and hears what was pressed.
 
-const PARTS := ["words", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "beside"]
+const PARTS := ["words", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "beside", "guests"]
 const OF_WINDOW := ["window", "look", "dial", "tin", "view"]     # in window/
 const RULES := {"Ask me": "ask", "Always let them": "always", "Keep mine": "never"}      # what F9 shows
 const EVERY := 0.2                   # seconds between two looks at the game
@@ -29,6 +29,7 @@ var desk: Node
 var words: RefCounted
 var view: RefCounted
 var beside: RefCounted
+var guests: RefCounted
 var _since_look := 0.0
 var _since_files := 99.0
 var _since_wrote := 0.0
@@ -132,6 +133,8 @@ func _mod_init(the_api: Object) -> void:
 	_written = _volumes()
 	desk.rule = RULES.get(str(api.register_setting("missions", {"type": "choice", "label": "Missions with their own music", "options": RULES.keys(), "default": "Ask me"})), "ask")
 	_rule = desk.rule
+	guests = s.guests.new()
+	guests.setup(desk, tuner)
 	desk.changed.connect(_desk_changed)
 	_fit_window("size", api.register_setting("size", {"type": "float", "label": "Size of the radio in %", "min": 80, "max": 150, "step": 5, "default": 100}))
 	_fit_window("slips", api.register_setting("slips", {"type": "bool", "label": "While the radio is hidden, show the name of a new song", "default": true}))
@@ -267,46 +270,21 @@ func _fit_window(key: String, value: Variant) -> void:
 
 # --- Missions and other mods --------------------------------------------------------------------------------
 
-# Another mod has asked for the radio, got it, let go of it, or put a station into it.
+# Another mod has asked for the radio, got it, or let go of it. Its stations go through guests.gd.
 func _desk_changed() -> void:
 	if desk.rule != _rule:               # the player said "for every mission"
 		_rule = desk.rule
 		api.set_setting("missions", RULES.find_key(_rule))
 	_silence()
 	window.make_room(is_same(desk.room(), true))
-	var there := {}
-	for list in desk.lists:
-		var id: String = "%s/%s" % [list.mod, list.name]
-		while there.has(id):
-			id += "+"
-		there[id] = list
-	for id in _guests.keys():
-		if not there.has(id) or there[id].id != _guests[id].id:
-			_guests.erase(id)
-			tuner.send_away(id)
-	for id in there:
-		if not _guests.has(id):
-			_bring(id, there[id])
 	_show()
 
 
 var _rule := "ask"
-var _guests := {}                        # id of a station -> what desk.gd says about it
-
-
-func _bring(id: String, list: Dictionary) -> void:
-	_guests[id] = list
-	var ids := []
-	var its_songs := {}
-	for i in list.songs.size():
-		ids.append("%s/%d" % [id, i])
-		its_songs[ids[i]] = {"id": ids[i], "file": list.songs[i].title, "title": list.songs[i].title, "artist": list.songs[i].artist, "seconds": list.songs[i].seconds,
-			"gain": 0.0, "moment": "", "stream": desk.stream_of.bind(list.id, i)}
-	tuner.bring({"id": id, "name": list.name, "songs": ids, "shuffle": list.shuffle, "repeat": "all", "dial": list.dial if list.dial > 0.0 else stations.MISSION, "place": 0.0, "from": _name_of(list.mod)}, its_songs, list.mission != "")
 
 
 # As the player knows the mod.
-func _name_of(mod: String) -> String:
+func name_of(mod: String) -> String:
 	var se: Variant = api.get_se()
 	var mods: Variant = se.get("mods") if is_instance_valid(se) else null
 	var about: Variant = mods[mod].get("manifest") if mods is Dictionary and mods.get(mod) is Dictionary else null
@@ -352,6 +330,7 @@ func _process(seconds: float) -> void:
 		game.give_music_back(g)
 	player.is_open = window.is_open
 	player.others_speak = desk.speaks
+	guests.tick()
 	tuner.tick(seconds)
 	if _since_louder < 0.5 and _since_louder + seconds >= 0.5:
 		_write_volume()

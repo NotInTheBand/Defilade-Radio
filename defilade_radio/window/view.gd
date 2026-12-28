@@ -12,7 +12,7 @@ func of(radio: Node, others := "") -> Dictionary:
 	for id in stations.dial():
 		if id != stations.AUTO:
 			var one: Dictionary = stations.stations[id]
-			places.append({"id": id, "name": one.name, "dial": stations.place_of(id), "from": "mission" if stations.is_mission(id) else str(one.get("from", ""))})
+			places.append({"id": id, "name": one.name, "dial": stations.place_of(id), "from": _from(radio, id)})
 	var mission := _mission(radio.desk)
 	var song := {}
 	if mission.get("state") == "steers":
@@ -24,6 +24,12 @@ func of(radio: Node, others := "") -> Dictionary:
 	return {"part": radio.moments.now, "at": stations.at, "tuned": stations.tuned, "strength": stations.strength, "places": places, "on": radio.tuner.station(),
 		"song": song, "paused": player.is_paused(), "volumes": radio.volumes(), "mission": mission,
 		"has_manager": radio.has_manager or places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others}
+
+
+# "mission", the mod as the player knows it, or "" for a station of their own.
+func _from(radio: Node, id: String) -> String:
+	var mod: String = radio.guests.from(id)
+	return mod if mod in ["", "mission"] else radio.name_of(mod)
 
 
 func _mission(desk: Node) -> Dictionary:

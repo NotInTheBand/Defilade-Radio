@@ -413,11 +413,12 @@ func test_mission() -> void:
 	# A station of its own
 	var list: RefCounted = there.add_station({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
 	var id := "scenario_box/Cold Engine soundtrack"
-	await get_tree().process_frame
+	await until(func() -> bool: return radio.stations.stations.has(id))
 	check(radio.stations.dial().back() == id and radio.stations.stations[id].dial == 54.5, "its station stands at 54.5: %s" % [radio.stations.dial()])
 	radio._do("turn_to", 54.5)
 	check(await until(func() -> bool: return title() == "Night on the Ridge"), "tuned in, it plays")
-	list.remove(); await get_tree().process_frame
+	list.remove()
+	await until(func() -> bool: return not radio.stations.stations.has(id))
 	check(not radio.stations.stations.has(id) and radio.stations.tuned == "ambience", "taken away: the station is gone, and the dial is where it was before")
 	check(await until(func() -> bool: return title() != "Night on the Ridge" and title() != ""), "and the radio plays its own again")
 	radio._write_state(); await wait(0.5)
