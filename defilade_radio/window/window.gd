@@ -611,3 +611,5 @@ func _paint() -> void:
 	tin.visible = not _is_aside and not _hidden_by_mission()
 	if tin.visible:
 		tin.refresh()
+	elif _held != "":
+		_let_go()                            # it went away under the hand, so nobody will tell us when that lets go

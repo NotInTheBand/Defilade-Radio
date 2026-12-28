@@ -307,6 +307,25 @@ func test_button_that_was_never_let_go() -> void:
 	same([_said(), m.window._held], [[], ""], "a mouse without a button turns nothing")
 
 
+func test_hidden_under_the_hand() -> void:
+	_move(_dial(-60.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	m.show_({"mission": {"state": "steers", "title": "The Last Truck", "locked": false, "hides": true}})
+	await _frames(2)
+	_button(MOUSE_BUTTON_LEFT, false, Vector2(300, 300))
+	same(m.window._held, "", "a mission hides the radio, and the hand is empty")
+	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": true}})
+	m.window.tin._layers.paper.queue_redraw()
+	await _frames(2)
+	m.window.toggle()
+	await _frames(2)
+	same([m.window.tin._laid_out, m.window.tin._paper_parts.size()], ["ask", 3], "a question that came meanwhile is whole")
+	m.show_({"mission": {}})
+	m.heard.clear()
+	_move(_dial(-20.0, 40.0))
+	same(_said(), [], "and nothing turns afterwards")
+
+
 func test_long_list() -> void:
 	var many := []
 	for i in 15:
