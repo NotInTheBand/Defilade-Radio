@@ -53,3 +53,8 @@ func begin() -> void:
 func fight_begins() -> void:
 	if music != null:
 		music.play("fight", {"fade": 0.5})
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
