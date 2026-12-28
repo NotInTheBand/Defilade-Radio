@@ -28,7 +28,8 @@ func run(main: Control, to: String) -> void:
 	await _one("stations-15", {"places": many, "tuned": "s9", "on": "s9", "at": 56.05}, func() -> void: m.window._do("stations"))
 	await _one("no-manager", {"places": [m._place("ambience", "Ambience", 47.2)], "tuned": "ambience", "on": "ambience", "at": 47.2, "has_manager": false}, func() -> void: m.window._do("stations"))
 	await _one("asks", {"mission": asks})
-	await _one("steers", {"mission": asks.merged({"state": "steers"}, true), "places": m.player.places + [m._place("mission", "The Last Truck", 52.9, "mission")]})
+	await _one("steers", {"mission": asks.merged({"state": "steers", "at": 54.5}, true), "places": m.player.places + [m._place("mission", "The Last Truck", 54.5, "mission")]})
+	await _one("steers-no-station", {"mission": asks.merged({"state": "steers", "at": 53.5}, true)})
 	await _one("given", {"mission": asks.merged({"state": "given"}, true)})
 	await _one("note", {}, func() -> void: m.window.note(m.words.say("note.first"), m.words.say("note.first.about", {"key": "J"})))
 	await _one("tip", {}, func() -> void: _tip("volume"))
@@ -58,6 +59,7 @@ func film() -> void:
 
 
 func _tip(part: String) -> void:
+	m.window._mouse_at = m.window.tin.rect_of(part).get_center()
 	m.window.tin.hover = part
 	m.window.tin.tip = m.window._tip(part)
 	m.window.tin.refresh()

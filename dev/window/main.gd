@@ -119,7 +119,7 @@ func _said(what: String, value: Variant) -> void:
 		"pause": player.paused = not player.paused
 		"next": player.song = {"title": "Low sun" if player.song.get("title") != "Low sun" else "First frost", "at": 0.0, "seconds": 198.0}
 		"volume": player.volumes[value.which] = float(value.to)
-		"let it": player.mission.state = "steers"
+		"let it": player.mission.merge({"state": "steers", "at": 53.0}, true)
 		"keep my music": player.mission.state = "no"
 		"take back": player.mission.state = "given"
 	window.show_(player.duplicate(true))
