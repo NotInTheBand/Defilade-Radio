@@ -1,1 +1,1 @@
-The songs of the station Ambience lie here in the download, not in the repository. `library.json` lists them: `{ "id", "file", "title", "moment" }`. `moment` (`menu`, `before`, `battle`, `end`) is optional and counts only on Auto.
+The songs of the station Ambience lie here in the download, not in the repository. `library.json` lists them: `{ "id", "file", "title", "moment" }`. `moment` (`menu`, `before`, `battle`, `end`) is optional and counts only on Auto. `made_with` says with what the songs were made: Suno, an AI music program.

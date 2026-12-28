@@ -7,9 +7,10 @@ It takes .wav, .flac, .mp3, .ogg, .m4a and .opus. The name of a file is the song
 only gives the order. A song in a folder called menu, before, battle or end is played on Auto at that time, any other always. A
 picture with the same name beside it becomes its cover.
 
-Each song loses the silence at both ends and everything a file says about where it comes from. It becomes as loud as the manager
-makes a player's own songs, so that nobody reaches for the volume when the station changes. It never writes over a folder, and
-neither the songs nor the result belong into this repository. It needs ffmpeg with libvorbis."""
+Each song loses the silence at both ends and becomes as loud as the manager makes a player's own songs, so that nobody reaches for
+the volume when the station changes. What a file says about itself stays, and library.json says with what the songs were made. That
+is never hidden. It never writes over a folder, and neither the songs nor the result belong into this repository. It needs ffmpeg
+with libvorbis."""
 import argparse
 import json
 import re
@@ -58,7 +59,7 @@ def make(path, title, name, to, quality):
         raise ValueError("there is hardly any sound in it")
     gain = max(LEAST, min(MOST, WANTED - loud, HIGHEST_PEAK - peak))
     out = to / f"{name}.ogg"
-    ffmpeg("-i", path, "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", "-af", f"{TRIM},volume={gain:.2f}dB", "-ar", 44100,
+    ffmpeg("-i", path, "-map", "0:a:0", "-map_metadata", "0", "-map_chapters", "-1", "-af", f"{TRIM},volume={gain:.2f}dB", "-ar", 44100,
            "-ac", 2, "-c:a", "libvorbis", "-q:a", quality, "-fflags", "+bitexact", "-flags:a", "+bitexact", out)
     now, highest, seconds = measured(out)
     say = []
@@ -85,6 +86,7 @@ def main():
     ask.add_argument("songs", type=Path)
     ask.add_argument("to", type=Path)
     ask.add_argument("--quality", type=float, default=5, help="of the .ogg, 0 to 10. 5 is about 160 kbit/s")
+    ask.add_argument("--made-with", default="Suno, an AI music program", help="stands in library.json")
     told = ask.parse_args()
     songs, to = told.songs.resolve(), told.to.resolve()
     if to.exists() and any(to.iterdir()):
@@ -117,6 +119,7 @@ def main():
     if failed:
         sys.exit("No library written, because these failed:\n- " + "\n- ".join(failed))
     library = json.loads((HOME / "defilade_radio/ambience/library.json").read_text("utf-8"))
+    library["made_with"] = told.made_with
     library["songs"] = done
     library["playlist"]["songs"] = [song["id"] for song in done]
     (to / "library.json").write_text(json.dumps(library, ensure_ascii=False, indent="\t") + "\n", "utf-8")
