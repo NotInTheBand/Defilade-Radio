@@ -62,6 +62,11 @@ func hear(message: Dictionary) -> void:
 	_ask(message)
 
 
+## Whether something that was asked with `gone` still has to be gone through.
+func is_behind() -> bool:
+	return not _past.is_empty()
+
+
 ## How many seconds ago the piece `music` began here, if it went on from the briefing into the battle. Otherwise 0.
 func began_before(music: String) -> float:
 	return (Time.get_ticks_msec() - _own_since) / 1000.0 if music != "" and music == _own else 0.0

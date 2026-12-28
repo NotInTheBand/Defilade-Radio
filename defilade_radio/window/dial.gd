@@ -14,7 +14,7 @@ const CATCH := 7.0                   # so near to the stop the cap clicks into i
 const LOW := 42.5                    # the band that is always there. It grows for stations beyond it
 const HIGH := 64.0
 const GAME := 52.1                   # the game's own radio: a mark, never a stop
-const ASIDE := [0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0]     # how far a name may stand beside its mark if that gives it room
+const ASIDE := [0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0, 8.0, -8.0, 10.0, -10.0, 12.0, -12.0]     # how far a name may stand beside its mark if that gives it room
 
 var low := LOW
 var high := HIGH
