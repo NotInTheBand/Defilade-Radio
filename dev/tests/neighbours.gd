@@ -24,6 +24,37 @@ func test_make_room() -> void:
 	stop_radio()
 
 
+func test_every_size() -> void:
+	start_radio()
+	await until(func() -> bool: return radio.player.song != "")
+	var w: Node = radio.window
+	var aside := 0
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(2560, 1080)]:
+		get_window().size = screen
+		await get_tree().process_frame
+		var on := get_viewport().get_visible_rect()
+		var panel: Array[Rect2] = [Rect2(on.end.x - 312, 60, 300, on.size.y * 0.7)]
+		radio.beside.kept_free = func() -> Array[Rect2]: return panel
+		for size: float in [0.8, 1.0, 1.25, 1.5]:
+			w.size = size
+			w.open()
+			w.place()
+			await until(func() -> bool: return w.tin.out == 1.0)
+			var open := Rect2(w.tin.position, w.tin.frame() * w.tin.k)
+			var what := "%s at %d%%" % [screen, size * 100]
+			check(on.encloses(open), "%s: all of it is on the screen, %s" % [what, open])
+			check(not open.intersects(panel[0]), "%s: beside the panel" % what)
+			aside += int(open.end.x < panel[0].position.x)
+			w.put_away()
+			await until(func() -> bool: return w.tin.out == 0.0)
+			w.place()
+			check(w.tin.position == open.position, "%s: put away, it slid straight down" % what)
+			var out: float = on.size.y - w.tin.position.y - w.tin.drop * w.tin.k
+			check(out > 20.0 and out < 70.0, "%s: only its handle looks out, %.0f high" % [what, out])
+	check(aside > 2, "the large ones had to go aside")
+	stop_radio()
+
+
 func test_key_setting() -> void:
 	se.settings["defilade_radio/key"] = "O"
 	start_radio()
