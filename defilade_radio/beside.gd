@@ -147,11 +147,11 @@ func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vecto
 	var corner := (screen - size - margin).max(Vector2.ZERO)
 	var least := INF
 	_at = corner
-	var xs := [corner.x]
+	var xs := [corner.x, minf(margin.x, corner.x)]       # on a small screen the left edge may cover the least, though nothing is free
 	for r in _seen:
 		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
 	for x: float in xs:
-		if x != corner.x and (x < GAP or x > corner.x):
+		if x < minf(margin.x, corner.x) or x > corner.x:
 			continue
 		var spot := Rect2(Vector2(x, corner.y), size)
 		# What is there now counts first, then what was there before in this battle. Without that it would go to and fro
