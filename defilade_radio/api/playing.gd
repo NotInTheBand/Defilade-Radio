@@ -111,7 +111,7 @@ func _look() -> void:
 	var from: float = _o.from
 	var began: bool
 	var stream: AudioStream = _door.loader.stream_of(_sounds[0])
-	if _o.noises:
+	if _o.noises and stream is AudioStreamWAV:         # as ours are. Anything else goes where recordings go
 		began = one.deck.say_noises(stream, _o.by, _o.pauses, from)
 	else:
 		began = one.deck.say_line(stream, _o.by, from, _o.pauses)
