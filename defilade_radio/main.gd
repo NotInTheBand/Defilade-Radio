@@ -94,15 +94,20 @@ func _mod_init(the_api: Object) -> void:
 		_to_write = true)
 	beside = s.beside.new()
 	beside.setup(api)
+	beside.kept_free = func() -> Array:
+		var places: Variant = desk.room()
+		return places if places is Array else []         # true, for all of the screen, is in `hides`
 	hands = _add("hands")
 	hands.is_ours = beside.is_ours
+	hands.is_asked = desk.asks
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
 		if window.visible and _is_hidden:
 			_is_hidden = false
 			desk.show_again()            # brought back by the player, it stays, but only this time
-		elif not _has_made_room:
+		else:
 			kept.open[_where()] = window.visible
 		_show()
 		_to_write = true)
@@ -152,7 +157,7 @@ func _do(what: String, value: Variant) -> void:
 				return
 			match what:
 				"tune": tuner.turn(value)
-				"turn_to": tuner.turn(value - stations.at)
+				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"station": tuner.tune(value)
@@ -246,8 +251,6 @@ func _desk_changed() -> void:
 	if desk.hides() != _is_hidden:
 		_is_hidden = desk.hides()
 		window.visible = not _is_hidden and kept.open[_where()]
-	var places: Variant = desk.room()
-	beside.make_room(ROOM, places if places is Array else [])      # all of the screen: `hides` says so, too
 	var there := {}
 	for list in desk.lists:
 		var id: String = "%s/%s" % [list.mod, list.name]
@@ -298,8 +301,6 @@ func _hear_others() -> void:
 
 
 var _plays_too := ""                     # name of that mod
-var _has_made_room := false
-const ROOM := "for mods"                 # under this name beside.gd keeps free what they asked for
 
 
 # --- The game --------------------------------------------------------------------------------------------
@@ -354,12 +355,6 @@ var _game_fits := false
 
 
 func _look(g: Variant) -> void:
-	if beside.has_to_make_room() != _has_made_room:
-		_has_made_room = not _has_made_room
-		if _has_made_room:
-			window.visible = false           # another mod fills the screen. The key brings the radio back all the same
-		else:
-			_open_as_left()
 	if window.visible:
 		window.place()
 	var ground: Array = game.battle(g) if g != null else []
@@ -378,8 +373,6 @@ func _look(g: Variant) -> void:
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
 func _open_as_left() -> void:
-	if _has_made_room:
-		return
 	window.visible = kept.open[_where()] and not _is_hidden
 	_show()
 

@@ -145,20 +145,21 @@ func _places() -> void:
 	var on := Vector2(1600, 900)
 	var goals := Rect2(1288, 292, 300, 400)
 	var talk := Rect2(480, 446, 640, 316)
-	check(b.make_room("box", [goals, talk]), "another mod keeps two places free")
+	var kept := [goals]
+	b.kept_free = func() -> Array: return kept
 	var free: Vector2 = b.place(size, on)
-	check(Rect2(Vector2.ZERO, on).encloses(Rect2(free, size)) and not [goals, talk].any(func(r: Rect2) -> bool: return r.intersects(Rect2(free, size))), "the radio stands beside both, at %s" % free)
-	b.make_room("box", [Rect2(0, 0, 1600, 700)])
+	check(Rect2(Vector2.ZERO, on).encloses(Rect2(free, size)) and not kept.any(func(r: Rect2) -> bool: return r.intersects(Rect2(free, size))), "another mod keeps a place free: the radio stands beside it, at %s" % free)
+	check(free.y == 596.0, "and still on the lower edge")
+	kept = [goals, talk]
+	b.kept_free = func() -> Array: return kept
+	check(b.place(size, on) == Vector2(168, 596), "two of them: beside both, at %s" % b.place(size, on))
+	check(b.place(size, on, null, Vector2(8, 5)).y == 615.0, "with another distance to the edges")
+	kept = [Rect2(0, 0, 1600, 700)]
+	b.kept_free = func() -> Array: return kept
 	check(b.place(size, on).y == 596.0, "nothing is free: where it covers least")
-	check(not b.make_room("box", [Rect2(NAN, 0, 1, 1), "no"]) and not b.make_room("box", 7), "places that make no sense are refused")
-	b.make_room("box", [])
+	b.kept_free = Callable()
 	b.new_battle()
 	check(b.place(size, on) == Vector2(1276, 596), "nothing kept free any more: the corner")
-	b.make_room("box", true)
-	b.make_room("box", true)
-	check(b.has_to_make_room(), "somebody fills the screen")
-	b.make_room("box", false)
-	check(not b.has_to_make_room(), "and is gone")
 
 
 func _music() -> void:

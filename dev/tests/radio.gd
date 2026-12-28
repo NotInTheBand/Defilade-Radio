@@ -207,6 +207,26 @@ func test_keys() -> void:
 	wheel.call(true)
 	check(game.heard.size() == 2, "Alt+Tab with J held: the wheel isn't stuck")
 	key(KEY_J, false)
+	loud = radio.player.volume
+	key(KEY_J, true)
+	for i in 2:
+		key(KEY_UP, true); key(KEY_UP, false)
+	key(KEY_J, false)
+	check(absf(radio.player.volume - loud - 0.1) < 0.001 and not radio.window.visible, "J held and up: louder")
+	game.heard.clear()
+	key(KEY_J, true); key(KEY_1, true); key(KEY_1, false); key(KEY_J, false)
+	check(game.heard.size() == 2 and not radio.window.visible, "J held and 1 while nobody asks: the 1 is the game's")
+	game.heard.clear()
+	var said := []
+	radio.hands.answered.connect(func(yes: bool) -> void: said.append(yes))
+	var asks := [true]
+	radio.hands.is_asked = func() -> bool: return asks[0]
+	key(KEY_J, true); key(KEY_2, true)
+	asks[0] = false
+	key(KEY_2, false); key(KEY_J, false)
+	check(said == [false] and game.heard.is_empty() and not radio.window.visible, "J held and 2 while a mission asks: no, and the game hears nothing of it")
+	key(KEY_2, true); key(KEY_2, false)
+	check(game.heard.size() == 2, "afterwards the 2 is the game's again")
 
 func test_clicks() -> void:
 	await _with_stations()
@@ -270,13 +290,16 @@ func test_dial() -> void:
 	radio._do("back", null); radio._do("back", null)
 	check(s.tuned == "auto", "Auto is the left end")
 	# A quick turn over everything fetches nothing on the way
-	await until(func() -> bool: return radio.tuner._fetching == "")
-	var played: int = radio.stations._past.size()
+	await wait(0.4)
+	var old: String = radio.player.song
+	var fetched := []
 	longest = 0.0
 	for i in 50:
 		radio._do("tune", 1.2)
 		await get_tree().process_frame
-	check(radio.stations._past.size() == played and radio.tuner._fetching == "" and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+		if radio.tuner._fetching != "" or radio.player.song not in ["", old]:
+			fetched.append(radio.stations.at)
+	check(fetched.is_empty() and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
 	# A slow one is heard while the hand still turns
 	s.turn_to(48.9); radio._do("tune", 0.0)
