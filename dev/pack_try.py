@@ -94,6 +94,7 @@ def everything(here):
     mistakes = {
         "another id": lambda s: change(s / "mod.json", id="defilade_radio"),
         "no word about what made the songs": lambda s: change(s / "mod.json", made_with=""),
+        "not said that only its owner hears it": lambda s: change(s / "mod.json", lobby_mods="everyone"),
         "code": lambda s: (s / "main.gd").write_text("extends Node\n"),
         "a song that isn't there": lambda s: (s / "songs/dirt_road-1.ogg").unlink(),
         "a song from outside": lambda s: change(s / "radio_station.json", songs=["../defilade_radio_gravel_rock/songs/gravel_rock-0.ogg"]),

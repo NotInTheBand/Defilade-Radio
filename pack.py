@@ -87,6 +87,8 @@ def a_station(folder):
             wrong.append(f"mod.json has no {key}.")
     if "defilade_radio" not in about.get("requires", []):
         wrong.append('mod.json has to say "requires": ["defilade_radio"].')
+    if about.get("lobby_mods") != "visual":        # or modded lobbies tell everybody that they need this station
+        wrong.append('mod.json has to say "lobby_mods": "visual".')
     if "entry" in about or "packs" in about:
         wrong.append("a station has no code, so its mod.json names none.")
     if plan.get("format") != 1 or not plan.get("name") or not songs:
