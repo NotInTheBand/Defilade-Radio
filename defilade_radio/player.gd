@@ -280,8 +280,16 @@ func _spoken() -> float:
 	var out := DEEP if others_speak else 0.0
 	for name_: String in voices:
 		var i := AudioServer.get_bus_index(name_)
-		if i >= 0 and voices[name_] < out and not AudioServer.is_bus_mute(i) and maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)) > HEARD:
+		if i >= 0 and voices[name_] < out and not AudioServer.is_bus_mute(i) and _peak(i) > HEARD:
 			out = voices[name_]
+	return out
+
+
+# How loud a channel is right now, over all pairs of loudspeakers: in surround a sound from behind isn't in the first one.
+static func _peak(i: int) -> float:
+	var out := -200.0
+	for pair in AudioServer.get_bus_channels(i):
+		out = maxf(out, maxf(AudioServer.get_bus_peak_volume_left_db(i, pair), AudioServer.get_bus_peak_volume_right_db(i, pair)))
 	return out
 
 
