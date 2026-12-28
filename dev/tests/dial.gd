@@ -137,6 +137,20 @@ func test_cap() -> void:
 	await agrees("nothing plays there")
 
 
+## J and 1 were already on their way when a mission begins to ask: that is no answer.
+func test_answer_by_key() -> void:
+	await _with_stations()
+	var its := another_mod("asks")
+	var take: RefCounted = its.take_over({"title": "Rough", "key": "rough", "lists": {"a": [its.load_bytes(FileAccess.get_file_as_bytes(tones.path_join(Tone)))]}})
+	await until(func() -> bool: return radio.window.tin.paper == "ask", 2.0)
+	game.heard.clear()
+	key(KEY_J, true); key(KEY_1, true); key(KEY_1, false); key(KEY_J, false)
+	check(radio.desk.asks() and game.heard.is_empty(), "the first moment: no answer, and the game hears nothing of it")
+	await wait(0.6)
+	key(KEY_J, true); key(KEY_1, true); key(KEY_1, false); key(KEY_J, false)
+	check(not radio.desk.asks() and take.answer() == "yes", "a moment later it is one: %s" % take.answer())
+
+
 ## Somebody has the cap in the hand while a station beyond the band comes and the whole dial gets narrower.
 func test_dial_grows() -> void:
 	await _with_stations()
