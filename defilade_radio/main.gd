@@ -112,6 +112,9 @@ func _mod_init(the_api: Object) -> void:
 	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 70})) / 100.0, 0.0, 1.0)
 	missions.choice = str(api.register_setting("missions", {"type": "choice", "label": "Missions with their own music", "options": [missions.ASK, missions.ALWAYS, missions.NEVER], "default": missions.ASK}))
 	missions.volume = player.volume
+	_fit_window("size", api.register_setting("size", {"type": "float", "label": "Size of the radio in %", "min": 80, "max": 150, "step": 5, "default": 100}))
+	_fit_window("slips", api.register_setting("slips", {"type": "bool", "label": "While the radio is hidden, show the name of a new song", "default": true}))
+	_fit_window("calm", api.register_setting("calm", {"type": "bool", "label": "Less motion", "default": false}))
 	api.on("scenario_box_music", missions.hear)
 	api.on("setting_changed", _setting_changed)
 	missions.here()
@@ -181,8 +184,19 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		set_volume(float(value) / 100.0)
 	elif key == "missions":
 		missions.choice = str(value)
+	elif key in ["size", "slips", "calm"]:
+		_fit_window(key, value)
 	elif key == "key":
 		beside.choose(str(value))
+
+
+func _fit_window(key: String, value: Variant) -> void:
+	match key:
+		"size":
+			window.size = clampf(float(value) / 100.0, 0.8, 1.5) if value is float or value is int else 1.0
+			window.place()
+		"slips": window.has_slips = value != false
+		"calm": window.is_calm = value == true
 
 
 # --- Missions ---------------------------------------------------------------------------------------------
