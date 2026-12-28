@@ -21,6 +21,7 @@
   "label.stations": "stations",
 
   "tip.knob": "Turn to change the station. Keys: hold {key} and press ← or →.",
+  "tip.game": "Defilade's own radio for spoken orders. It has no music, so the buttons pass it.",
   "tip.back": "Station before",
   "tip.forward": "Next station",
   "tip.next": "Next song (Shift and {key})",
@@ -67,6 +68,7 @@
   "mission.every.about": "You can change this under F9, Defilade - Radio.",
   "mission.steers": "Steered by {mission}",
   "mission.steers.about": "Until the mission ends",
+  "mission.music": "Its own music",
   "mission.take_back": "Take back",
   "mission.taken_back": "Your radio again",
   "mission.taken_back.about": "The mission's music stays silent. You still hear its voices and sounds.",

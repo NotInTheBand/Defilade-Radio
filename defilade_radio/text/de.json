@@ -21,6 +21,7 @@
   "label.stations": "Sender",
 
   "tip.knob": "Drehen wechselt den Sender. Tasten: {key} halten und ← oder → drücken.",
+  "tip.game": "Defilades eigener Funk für gesprochene Befehle. Er hat keine Musik, deshalb gehen die Tasten daran vorbei.",
   "tip.back": "Voriger Sender",
   "tip.forward": "Nächster Sender",
   "tip.next": "Nächstes Lied (Umschalt und {key})",
@@ -67,6 +68,7 @@
   "mission.every.about": "Ändern kannst du das unter F9, Defilade - Radio.",
   "mission.steers": "{mission} steuert",
   "mission.steers.about": "Bis die Mission endet",
+  "mission.music": "Eigene Musik",
   "mission.take_back": "Zurücknehmen",
   "mission.taken_back": "Wieder dein Radio",
   "mission.taken_back.about": "Die Musik der Mission bleibt still. Ihre Stimmen und Geräusche hörst du weiter.",
