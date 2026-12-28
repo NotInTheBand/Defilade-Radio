@@ -3,6 +3,7 @@ extends RefCounted
 ## is fetched and heard. What there is and what comes next is worked out in stations.gd, how it sounds in player.gd.
 
 signal changed                       # another station, song or place on the dial: to show, and to write down
+signal passed_over(song: Dictionary, why: String)     # it can't be played, and the next one follows
 
 const PATIENCE := 10.0               # seconds until a guest's song has to be there
 const RESTS := 0.12                  # seconds a station is in reach before its song is fetched: a quick turn over the dial fetches nothing
@@ -368,6 +369,7 @@ func _got(got: Variant, asked: int, song: Dictionary, keep: bool) -> void:
 	if not got is Dictionary or got.has("why"):
 		bad[song.id] = {"file": song.file, "why": got.why if got is Dictionary else "damaged"}
 		stations.songs.erase(song.id)
+		passed_over.emit(song, bad[song.id].why)
 		_play(stations.next(song.id, true), 0.0, keep)
 		return
 	player.play(song.id, got.stream, got.get("gain", song.gain), got.from, got.cut, got.length, keep, _takes, got.get("part", Vector2.ZERO))

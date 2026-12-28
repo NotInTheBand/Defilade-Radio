@@ -108,6 +108,8 @@ func _mod_init(the_api: Object) -> void:
 	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", false))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
+		if beside.is_covered(window):
+			return                       # below a page nobody would see what the key did, only later that the radio isn't as they left it
 		if desk.hides():
 			desk.show_again()            # brought back by the player, it stays, but only this time
 			window.set_open(true)
@@ -130,6 +132,7 @@ func _mod_init(the_api: Object) -> void:
 	for problem in window.look.problems:
 		api.log_error(problem)
 	window.said.connect(_do)
+	tuner.passed_over.connect(_tell_passed_over)
 	hands.window = window
 	# Our mod manager reads these lines as text, so every label and number stands there plainly.
 	_others.voices = float(api.register_setting("voices", {"type": "float", "label": "Mission voices", "min": 0, "max": 100, "step": 5, "default": 100}))
@@ -399,9 +402,33 @@ func _tell_auto_off() -> void:
 	window.note(words.say("note.auto_off"), words.say("note.auto_off.about"))
 
 
+var _told := {}                          # what the player has read since the start: each of these once
+
+
+func _tell_once(key: String, about := key + ".about", values := {}) -> void:
+	if not _told.has(key):
+		_told[key] = true
+		window.note(words.say(key, values), words.say(about))
+
+
+# Why nothing is heard, or something else than the player expects. The stations of mods come a moment after the start, so it waits for them.
+func _tell_missing() -> void:
+	if not _has_files or Time.get_unix_time_from_system() < _began + 3.0:
+		return
+	if stations.songs.is_empty():
+		_tell_once("note.no_music")
+	if _files_problems.any(func(one: Dictionary) -> bool: return one.why == "damaged" and one.file != "moments.json"):
+		_tell_once("note.library")
+
+
+func _tell_passed_over(song: Dictionary, why: String) -> void:
+	_tell_once("note.skipped", "note.gone.about" if why == "missing" else "note.skipped.about", {"song": song.title})
+
+
 func _look(g: Variant) -> void:
 	window.place()
 	_tell_auto_off()
+	_tell_missing()
 	var ground: Array = game.battle(g) if g != null else []
 	if ground != _ground:
 		_ground = ground
@@ -437,12 +464,13 @@ func _look_at_files() -> Dictionary:
 	var path: String = songs.folder + "/ask.json"
 	if FileAccess.file_exists(path):
 		ask = s.songs.read_json(FileAccess.get_file_as_string(path))
-	return {"new": songs.look(), "ask": ask, "manager": FileAccess.file_exists(songs.folder + "/manager.json")}
+	return {"new": songs.look(not _has_files), "ask": ask, "manager": FileAccess.file_exists(songs.folder + "/manager.json")}
 
 
 func _files_seen(got: Dictionary) -> void:
 	_looking = false
 	has_manager = got.manager
+	_has_files = true
 	if got.new is Dictionary:
 		_files_problems = got.new.problems
 		tuner.use(got.new)
@@ -451,6 +479,7 @@ func _files_seen(got: Dictionary) -> void:
 
 
 var has_manager := false
+var _has_files := false                  # they were read once
 
 
 func _hear(ask: Dictionary) -> void:
