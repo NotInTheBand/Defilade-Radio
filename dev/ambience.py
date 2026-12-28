@@ -107,7 +107,7 @@ def as_station(to, told, songs):
         # behave differently in two.
         "battle_process": "works"})
     write(to / "radio_station.json", {"format": 1, "name": told.station, "dial": told.dial, "songs": [
-        {"file": f"songs/{song['file']}", "title": song["title"], "artist": song["artist"]} for song in songs]})
+        {"file": f"songs/{song['file']}", "title": song["title"], "artist": song["artist"], "seconds": song["seconds"]} for song in songs]})
 
 
 def main():
