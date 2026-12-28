@@ -96,6 +96,7 @@ func _mod_init(the_api: Object) -> void:
 		_show()
 		_to_write = true)
 	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 40})) / 100.0, 0.0, 1.0)
+	tuner.use_auto(api.register_setting("auto", {"type": "bool", "label": "Auto changes the music with the match", "default": true}) != false)
 	beside = s.beside.new()
 	beside.setup(api)
 	beside.kept_free = func() -> Array:
@@ -124,6 +125,8 @@ func _mod_init(the_api: Object) -> void:
 	window.place_of = func(size: Vector2, screen: Vector2, edge: Vector2) -> Vector2: return beside.place(size, screen, _game_now(), edge)
 	window.build(s, api.resolve_path("art"), words.say)
 	beside.leave_alone(window)
+	beside.say = words.say
+	beside.note = window.note
 	for problem in window.look.problems:
 		api.log_error(problem)
 	window.said.connect(_do)
@@ -174,6 +177,7 @@ func _do(what: String, value: Variant) -> void:
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"station": tuner.tune(value)
+			_hear_others()
 		"next":
 			if desk.has_music():
 				desk.next()              # nothing, while the mission has locked it
@@ -265,6 +269,10 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		_set_volumes()
 	elif key == "missions" and value is String:
 		desk.rule = RULES.get(value, "ask")
+	elif key == "auto" and value is bool:
+		tuner.use_auto(value)
+		_hear_others()
+		_show()
 	elif key in ["size", "slips", "calm", "plain"]:
 		_fit_window(key, value)
 	elif key == "key":
@@ -312,10 +320,11 @@ func _silence() -> void:
 	player.mute_to = 1.0 if desk.has_music() or desk.rests() or _plays_too != "" else 0.0
 
 
-# A mod that brings music of its own for the main menu goes first there, as long as the radio is on Auto. Whoever tunes in a station hears the radio.
+# A mod that brings music of its own for the main menu goes first there, as long as the radio is on Auto, or on a station where it
+# went by itself. Whoever tunes in a station hears the radio.
 func _hear_others() -> void:
 	var now := ""
-	if stations.tuned == stations.AUTO and moments.now == "menu":
+	if (stations.tuned == stations.AUTO or stations.by_itself) and moments.now == "menu":
 		now = beside.other_music()
 	if now == _plays_too:
 		return
@@ -457,9 +466,11 @@ func _hear(ask: Dictionary) -> void:
 		"play":
 			if _gets_it_back():
 				tuner.play(ask.song if ask.get("song") is String else "", ask.playlist if ask.get("playlist") is String else "")
+				_hear_others()
 		"tune":
-			if ask.get("playlist") is String and _gets_it_back():
+			if ask.get("playlist") is String and (ask.playlist != stations.AUTO or stations.has_auto) and _gets_it_back():
 				tuner.tune(ask.playlist)
+				_hear_others()
 		"pause": player.pause(true)
 		"resume": player.pause(false)
 		"next": _do("next", null)
