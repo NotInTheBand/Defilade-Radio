@@ -34,7 +34,6 @@
   "list.mission": "From this mission",
   "list.mod": "From {mod}",
   "list.own": "Your own songs? Add them in Defilade Mod Management. It's free, on Nexus Mods.",
-  "list.own.have": "Your own songs? Add them in Defilade Mod Management, on the page of Defilade - Radio.",
 
   "volume.music": "Your music",
   "volume.voices": "Mission voices",
@@ -51,9 +50,6 @@
   "note.key_game.about": "So the radio leaves it alone. Choose another key under F9.",
   "note.auto_off": "Auto can't follow the match",
   "note.auto_off.about": "Defilade has changed. All other stations work. Look for a newer version of the radio.",
-  "note.missing": "{station} isn't there",
-  "note.missing_any": "A station of Auto isn't there",
-  "note.missing.about": "Ambience plays instead. Once the station is back, Auto plays it again.",
   "note.others": "{mod} plays its own music",
   "note.others.about": "Tune in a station to hear the radio.",
   "note.no_station": "{station} isn't there",
