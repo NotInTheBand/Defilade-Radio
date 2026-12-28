@@ -16,6 +16,8 @@
   "glass.silence": "Set to silence",
 
   "label.volume": "volume",
+  "tag.hide": "hide",
+  "tag.show": "radio",
   "label.stations": "stations",
 
   "tip.knob": "Turn to change the station. Keys: hold {key} and press ← or →.",

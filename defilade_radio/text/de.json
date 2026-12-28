@@ -16,6 +16,8 @@
   "glass.silence": "Auf Stille gestellt",
 
   "label.volume": "Lautstärke",
+  "tag.hide": "weg",
+  "tag.show": "Radio",
   "label.stations": "Sender",
 
   "tip.knob": "Drehen wechselt den Sender. Tasten: {key} halten und ← oder → drücken.",

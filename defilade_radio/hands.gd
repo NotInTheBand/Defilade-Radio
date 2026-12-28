@@ -1,5 +1,6 @@
 extends Node
-## The radio's key. Tapped it opens the window. Held: the wheel is the volume, left and right turn the dial. With Shift: the next song.
+## The radio's key. Tapped it opens the window. Held: the wheel is the volume, up and down too, left and right change the
+## station, 1 and 2 answer a mission. With Shift: the next song.
 ## It hears before the game's camera and commands do, and keeps from them only what was meant for the radio.
 
 signal tapped
@@ -7,17 +8,19 @@ signal next_song
 signal louder(steps: int)
 signal tuned(steps: int)
 signal held(yes: bool)
+signal answered(yes: bool)           # what a mission asks
 
 const TAP := 0.25
 
 var key := KEY_J
 var is_typing := Callable()
-var window: CanvasLayer              # window.gd
+var window: CanvasLayer              # window/window.gd
 
 var _down := false
 var _since := 0
 var _used := false                   # something was done meanwhile, so letting go isn't a tap
 var _is_held := false
+var _esc := false                    # this press of Esc was ours, so letting go is, too
 var _drag := false                   # a button went down beside our window
 
 
@@ -66,9 +69,26 @@ func _input(e: InputEvent) -> void:
 		_take()
 		if e.pressed and not e.echo:
 			tuned.emit(1 if e.keycode == KEY_RIGHT else -1)
-	elif e is InputEventMouseButton and window.visible and e.button_index <= MOUSE_BUTTON_MIDDLE:
+	elif _down and e is InputEventKey and e.keycode in [KEY_UP, KEY_DOWN]:
+		_used = true
+		_take()
+		if e.pressed:
+			louder.emit(1 if e.keycode == KEY_UP else -1)
+	elif _down and e is InputEventKey and e.keycode in [KEY_1, KEY_2]:
+		_used = true
+		_take()
+		if e.pressed and not e.echo:
+			answered.emit(e.keycode == KEY_1)
+	elif e is InputEventKey and e.keycode == KEY_ESCAPE:
+		# Closes the card with the stations, if it is there. Otherwise Esc is the game's.
+		if e.pressed and not e.echo and window.close_paper():
+			_esc = true
+		if _esc:
+			_take()
+			_esc = e.pressed
+	elif e is InputEventMouseButton and e.button_index <= MOUSE_BUTTON_MIDDLE:
 		# A frame drawn around soldiers mustn't get stuck on our window: while a button is down that went down beside it, it isn't there.
-		if e.pressed and not window.rect().has_point(e.position):
+		if e.pressed and not window.covers(e.position):
 			_drag = true
 		elif not e.pressed:
 			_drag = false

@@ -1,8 +1,10 @@
 extends Node
 ## Defilade - Radio. Puts the parts together: what the game does (game.gd, moments.gd), what is tuned in and played (tuner.gd,
-## stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key and the window, and missions (missions.gd).
+## stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key (hands.gd), and missions (missions.gd).
+## What the player sees is in window/: main.gd hands it a view and hears what was pressed.
 
-const PARTS := ["media", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "knob", "window", "missions"]
+const PARTS := ["media", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "missions", "words"]
+const OF_WINDOW := ["window", "look", "dial", "tin", "view"]     # in window/
 const EVERY := 0.2                   # seconds between two looks at the game
 const LOOKS := 1.0                   # and at the files
 const WRITES := 5.0
@@ -21,6 +23,8 @@ var player: Node
 var game: RefCounted
 var hands: Node
 var window: CanvasLayer
+var view: RefCounted
+var words: RefCounted
 var missions: RefCounted
 var problems := []
 var _since_look := 0.0
@@ -42,10 +46,11 @@ func _mod_init(the_api: Object) -> void:
 		return
 	_began = Time.get_unix_time_from_system()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for name_ in PARTS:
-		s[name_] = api.load_script(name_ + ".gd")
+	for file in PARTS + OF_WINDOW.map(func(one: String) -> String: return "window/" + one):
+		var name_: String = file.get_file()
+		s[name_] = api.load_script(file + ".gd")
 		if s[name_] == null:
-			api.log_error("The radio stays off: %s.gd can't be read." % name_)
+			api.log_error("The radio stays off: %s.gd can't be read." % file)
 			_is_off = true
 			set_process(false)
 			return
@@ -80,16 +85,22 @@ func _mod_init(the_api: Object) -> void:
 	missions.changed.connect(_mission_changed)
 	hands = _add("hands")
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
-	hands.tapped.connect(func() -> void:
-		window.visible = not window.visible
-		kept.open[_where()] = window.visible
-		_show()
-		_to_write = true)
+	hands.tapped.connect(func() -> void: window.toggle())
 	hands.next_song.connect(func() -> void: _do("next", null))
 	hands.tuned.connect(func(way: int) -> void: _do("forward" if way > 0 else "back", null))
-	hands.louder.connect(func(steps: int) -> void: set_volume(player.volume + steps * 0.05))
+	hands.louder.connect(func(steps: int) -> void:
+		set_volume(player.volume + steps * 0.05)
+		window.volume_changed())
+	hands.answered.connect(func(yes: bool) -> void:
+		if missions.asks():
+			_do("let it" if yes else "keep my music", false))
+	words = s.words.new()
+	words.setup(api.resolve_path("text"), TranslationServer.get_locale())
+	view = s.view.new()
 	window = _add("window")
-	window.build(s.knob)
+	window.build(s, api.resolve_path("art"), words.say)
+	for problem in window.look.problems:
+		api.log_error(problem)
 	window.said.connect(_do)
 	hands.window = window
 	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 70})) / 100.0, 0.0, 1.0)
@@ -115,18 +126,24 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"tune", "forward", "back", "next", "station":
+		"turn_to", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
-				"tune": tuner.turn(value)
+				"turn_to": tuner.turn(value - stations.at)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"next": tuner.next_song()
 				"station": tuner.tune(value)
 		"pause": player.pause(not player.is_paused())
-		"let it": missions.decide(true)
-		"keep my music", "take back": missions.decide(false)
+		"volume":
+			if value.which == "music":
+				set_volume(value.to / 100.0)
+			return
+		"opened": kept.open[_where()] = value
+		"let it": missions.decide(true, value)
+		"keep my music": missions.decide(false, value)
+		"take back": missions.decide(false)
 	_show()
 	_to_write = true
 
@@ -184,7 +201,7 @@ func _process(seconds: float) -> void:
 		game.hold_music(g)
 	else:
 		game.give_music_back(g)
-	player.is_open = window.visible
+	player.is_open = window.is_open
 	tuner.tick(seconds)
 	if _since_louder < 0.5 and _since_louder + seconds >= 0.5:
 		_write_volume()
@@ -233,7 +250,7 @@ func _look(g: Variant) -> void:
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
 func _open_as_left() -> void:
-	window.visible = kept.open[_where()]
+	window.set_open(kept.open[_where()])
 	_show()
 
 
@@ -309,24 +326,8 @@ func _write_state() -> void:
 # --- The window ----------------------------------------------------------------------------------------------
 
 func _show() -> void:
-	if window == null or not window.visible and not missions.asks():
-		return
-	var song: Dictionary = stations.songs.get(player.song, {})
-	var on: Dictionary = stations.stations.get(tuner.station(), {})
-	var name_: String = on.get("name", "Silence")
-	var can := ["back", "forward", "next", "pause"]
-	var question := ""
-	if missions.asks():
-		window.visible = true
-		question = "%s has its own music." % missions.title
-		can.append_array(["let it", "keep my music"])
-	elif missions.has_music():
-		question = "Steered by %s" % missions.title
-		can = ["take back"]
-	elif missions.run > 0 and missions.wants:
-		can.append("let it")
-	window.show_({"station": ("AUTO, " + name_) if stations.tuned == stations.AUTO else "%.1f %s" % [stations.at, on.get("name", "")],
-		"title": missions.track.get("title", "") if missions.has_music() else song.get("title", ""), "question": question, "buttons": can})
+	if window != null:
+		window.show_(view.of(self))
 
 
 # --- The end -------------------------------------------------------------------------------------------------

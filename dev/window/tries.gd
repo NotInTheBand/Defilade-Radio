@@ -1,0 +1,387 @@
+extends RefCounted
+## Presses, turns and scrolls through the radio like a player, and looks at what it says and at what reached the battle below it.
+
+var m: Control
+var bad := 0
+var good := 0
+
+
+func run(main: Control) -> int:
+	m = main
+	for one in get_script().get_script_method_list():
+		if one.name.begins_with("test_") and (not m.asked.has("only") or str(m.asked.only) in one.name):
+			m.anew()
+			m.window.is_calm = true
+			m.show_()
+			await _frames(3)
+			m.heard.clear()
+			m.battle.clear()
+			await call(one.name)
+			_button(MOUSE_BUTTON_LEFT, false, _at)
+	print("%d ok, %d wrong" % [good, bad])
+	return 1 if bad > 0 else 0
+
+
+func same(is_: Variant, should: Variant, what: String) -> void:
+	if is_ == should:
+		good += 1
+	else:
+		bad += 1
+		print("WRONG   %s: it is %s and should be %s" % [what, is_, should])
+
+
+# --- Hands ---------------------------------------------------------------------------------------------
+
+var _at := Vector2(5, 5)
+
+
+func _frames(n := 1) -> void:
+	for i in n:
+		await m.get_tree().process_frame
+
+
+func _wait(seconds: float) -> void:
+	await m.get_tree().create_timer(seconds).timeout
+
+
+func _move(to: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = to
+	e.global_position = to
+	e.relative = to - _at
+	_at = to
+	m.get_viewport().push_input(e, true)
+
+
+func _button(which: MouseButton, down: bool, at: Vector2, shift := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = which
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	e.shift_pressed = shift
+	m.get_viewport().push_input(e, true)
+
+
+func _click(at: Vector2) -> void:
+	_move(at)
+	_button(MOUSE_BUTTON_LEFT, true, at)
+	_button(MOUSE_BUTTON_LEFT, false, at)
+
+
+func _roll(at: Vector2, way: int, shift := false) -> void:
+	_move(at)
+	var which := MOUSE_BUTTON_WHEEL_UP if way > 0 else MOUSE_BUTTON_WHEEL_DOWN
+	_button(which, true, at, shift)
+	_button(which, false, at, shift)
+
+
+func _on(part: String) -> Vector2:
+	return m.window.tin.position + m.window.tin.rect_of(part).get_center()
+
+
+func _dial(degrees: float, out := 60.0) -> Vector2:
+	return m.window.tin.position + (m.window.look.point("dial") + Vector2.from_angle(deg_to_rad(degrees - 90.0)) * out) * m.window.tin.k
+
+
+func _said() -> Array:
+	return m.heard.map(func(one: Array) -> String: return one[0])
+
+
+# Presses and wheel turns that reached the battle.
+func _reached() -> int:
+	return m.battle.filter(func(e: InputEvent) -> bool: return e is InputEventMouseButton).size()
+
+
+# --- Tries ---------------------------------------------------------------------------------------------
+
+func test_buttons() -> void:
+	for part in ["back", "forward", "pause", "next"]:
+		m.heard.clear()
+		_click(_on(part))
+		same(_said(), [part], "a press on " + part)
+	same(_reached(), 0, "none of it reached the battle")
+
+
+func test_let_go_beside() -> void:
+	_move(_on("pause"))
+	_button(MOUSE_BUTTON_LEFT, true, _on("pause"))
+	_move(Vector2(300, 300))
+	_button(MOUSE_BUTTON_LEFT, false, Vector2(300, 300))
+	same(_said(), [], "whoever slides off a key and lets go has pressed nothing")
+	same(m.window.tin.pressed, "", "and no key stays down")
+
+
+func test_battle_gets_its_own() -> void:
+	var tin: Control = m.window.tin
+	for at in [Vector2(300, 300), tin.position + Vector2(-3, 100), tin.position + Vector2(150, 23) * tin.k, tin.position + Vector2(2, 2)]:
+		m.battle.clear()
+		_click(at)
+		same(_reached(), 2, "a click at %s belongs to the battle" % at)
+		m.battle.clear()
+		_roll(at, 1)
+		same(_reached(), 2, "so does the wheel")
+	m.battle.clear()
+	for part in ["tin", "tag", "glass", "volume", "stations"]:
+		_roll(_on(part), 1)
+	same(_reached(), 0, "over the radio the wheel never reaches the battle")
+	_move(_on("dial"))
+	_button(MOUSE_BUTTON_RIGHT, true, _at)
+	_button(MOUSE_BUTTON_RIGHT, false, _at)
+	same(_reached(), 0, "nor does the right button")
+
+
+func test_frame_over_it() -> void:
+	# A frame is drawn around soldiers and ends on the radio: hands.gd lets it through.
+	_move(Vector2(900, 500))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	m.window.set_through(true)
+	_move(_on("pause"))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	m.window.set_through(false)
+	same([_reached(), _said()], [2, []], "a frame that ends on the radio ends in the battle")
+	_click(_on("pause"))
+	same(_said(), ["pause"], "afterwards the radio is there again")
+
+
+func test_turning() -> void:
+	var from: float = m.window.tin.needle
+	_move(_dial(100.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	for i in 20:
+		_move(_dial(100.0 + i + 1.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(absf(m.window.tin.needle - from - 20.0) < 0.5, true, "the cap turns as far as the hand, wherever it took hold (%s)" % (m.window.tin.needle - from))
+	same(_said().count("turn_to"), 19, "each step is said, apart from the first small one")
+	same(m.heard.back()[1] > 51.0 and m.heard.back()[1] < 51.6, true, "the place on the dial (%s)" % m.heard.back()[1])
+	# Twice around to the left: it stops at Auto.
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	for i in 72:
+		_move(_dial(120.0 - i * 10.0, 40.0))
+	same([m.heard.back()[1], m.player.tuned], [29.0, "auto"], "far to the left is Auto")
+	for i in 160:
+		_move(_dial(120.0 - 710.0 + i * 5.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(is_equal_approx(m.heard.back()[1], 64.0), true, "far to the right is the end (%s)" % m.heard.back()[1])
+
+
+func test_names() -> void:
+	var names: Array = m.window.tin._names
+	same(names.size() >= 3, true, "there are names on the dial")
+	for one in names.duplicate(true):
+		m.heard.clear()
+		_click(_dial(one.angle, 58.0))
+		same([_said(), m.player.tuned], [["station"], one.id], "a press on the name %s" % one.name)
+		m.show_({"tuned": "winter", "at": 49.5})
+		await _frames(2)
+
+
+func test_wheel_on_dial() -> void:
+	_roll(_on("dial"), 1)
+	same(m.heard, [["turn_to", 49.6]], "one step of the wheel")
+	_roll(_on("dial"), -1, true)
+	same(m.heard.back(), ["turn_to", 49.1], "five times as much with Shift")
+	m.show_({"at": 29.0, "tuned": "auto"})
+	_roll(_on("dial"), -1)
+	same(m.heard.back(), ["turn_to", 29.0], "nothing left of Auto")
+	_roll(_on("dial"), 1)
+	same(m.heard.back()[1] >= 42.5, true, "one step right of Auto is the band (%s)" % m.heard.back()[1])
+
+
+func test_volumes() -> void:
+	_roll(_on("volume"), 1)
+	same(m.heard.back(), ["volume", {"which": "music", "to": 70}], "the wheel over the knob")
+	same(m.window.tin.glass_mode, "volumes", "all three volumes on the glass")
+	var glass: Rect2 = m.window.tin.rect_of("glass")
+	var voices: Vector2 = m.window.tin.position + glass.position + glass.size * Vector2(0.5, 0.5)
+	_roll(voices, -1)
+	same(m.heard.back(), ["volume", {"which": "voices", "to": 95}], "the wheel over a row")
+	_click(m.window.tin.position + glass.position + glass.size * Vector2(0.5, 0.9))
+	same(m.window.tin.which, "sounds", "a press on a row chooses it")
+	var knob := _on("volume")
+	_move(knob + Vector2(0, -15))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	same(m.window.tin.which, "sounds", "the knob turns the chosen row")
+	for i in 12:
+		_move(knob + Vector2(0, -15).rotated(deg_to_rad(-i * 30.0)))
+	same(m.heard.back(), ["volume", {"which": "sounds", "to": 0}], "down to nothing and not further")
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	await _wait(2.3)
+	same(m.window.tin.glass_mode, "", "they go after two seconds")
+
+
+func test_list() -> void:
+	_click(_on("stations"))
+	same(m.window.tin.paper, "list", "the card opens")
+	same(m.window.tin.rows().map(func(r: Dictionary) -> String: return r.id), ["auto", "ambience", "winter", "waiting", "trench"], "with every station")
+	_click(_on("row trench"))
+	same([m.heard, m.window.tin.paper], [[["station", "trench"]], ""], "a press on a row tunes it in and closes the card")
+	_click(_on("stations"))
+	same(m.window.close_paper(), true, "Esc closes it")
+	same(m.window.close_paper(), false, "and the next Esc is the game's")
+	_click(_on("stations"))
+	_click(_on("tag"))
+	same([m.window.is_open, m.window.tin.paper], [false, ""], "put away, the card goes too")
+
+
+func test_long_list() -> void:
+	var many := []
+	for i in 15:
+		many.append(m._place("s%d" % i, "Station %d" % i, 43.0 + i * 1.4))
+	m.show_({"places": many, "tuned": "s14", "at": 62.6})
+	_click(_on("stations"))
+	var first: int = m.window.tin.first_row
+	same(m.window.tin._paper_parts.any(func(p: Dictionary) -> bool: return p.id == "row s14"), true, "it opens where the needle is")
+	_roll(_on("row s14"), 1)
+	same(m.window.tin.first_row, first - 1, "the wheel moves it")
+	for i in 40:
+		_roll(m.window.tin.position + m.window.tin._paper_rect.get_center() * m.window.tin.k, 1)
+	same(m.window.tin.first_row, 0, "not past the beginning")
+	for i in 40:
+		_roll(m.window.tin.position + m.window.tin._paper_rect.get_center() * m.window.tin.k, -1)
+	same(m.window.tin.first_row, 11, "nor past the end")
+	same(_reached(), 0, "none of it zooms the battle")
+
+
+func test_put_away() -> void:
+	var before := _on("tag")
+	_click(before)
+	same([m.window.is_open, m.heard], [false, [["opened", false]]], "a press on the tag puts it away")
+	await _frames(3)
+	var after := _on("tag")
+	same([after.x < before.x + 12.0, after.x > before.x - 12.0, after.y > before.y + 200.0], [true, true, true], "the tag goes down with it, in the same place on the tin (%s, %s)" % [before, after])
+	var screen: Vector2 = m.get_viewport().get_visible_rect().size
+	var tag: Rect2 = m.window.tin.rect_of("tag")
+	same([tag.size.y >= 24.0, m.window.tin.position.y + tag.end.y <= screen.y - 5.0, m.window.tin.position.x + tag.end.x <= screen.x - 5.0], [true, true, true], "easy to hit, and not where the camera moves")
+	m.battle.clear()
+	_click(m.window.tin.position + Vector2(60, 200))
+	_roll(m.window.tin.position + Vector2(200, 150), 1)
+	same(_reached(), 4, "where the tin was is the battle again")
+	_move(after)
+	await _wait(0.8)
+	same([m.window.is_open, m.window.tin.tip], [false, ""], "nothing comes up only because the mouse passes")
+	_click(after)
+	same(m.window.is_open, true, "a press on the tag brings it back")
+	await _frames(2)
+	_click(_on("handle"))
+	same(m.window.is_open, false, "the handle does the same (%s)" % m.window.tin.part_at(_on("handle") - m.window.tin.position))
+	await _frames(2)
+	_click(_on("handle"))
+	same(m.window.is_open, true, "and back")
+	m.window.toggle()
+	m.window.toggle()
+	same(m.window.is_open, true, "J twice")
+
+
+func test_slip() -> void:
+	m.show_({"song": {"title": "Low sun", "at": 0.0, "seconds": 100.0}})
+	same(m.window.tin.slip, "", "open, a new song needs no slip")
+	m.window.set_open(false)
+	m.show_({"song": {"title": "Low sun", "at": 1.0, "seconds": 100.0}})
+	same(m.window.tin.slip, "", "nor does the same song")
+	m.show_({"song": {"title": "The Chapel", "at": 0.0, "seconds": 100.0}})
+	same(m.window.tin.slip, "Winter road 49.5 · The Chapel", "put away, it says its name")
+	await _frames(2)
+	_click(m.window.tin.position + Vector2(-60, 0) + Vector2(0, _on("tag").y - m.window.tin.position.y))
+	same(_reached(), 2, "a click goes through the slip")
+	await _wait(4.2)
+	same(m.window.tin.slip, "", "for four seconds")
+	m.window.has_slips = false
+	m.show_({"song": {"title": "Low sun", "at": 0.0, "seconds": 100.0}})
+	same(m.window.tin.slip, "", "unless the player doesn't want it")
+	m.window.volume_changed()
+	same(m.window.tin.slip, "Your music 65", "the volume by a key")
+
+
+func test_mission() -> void:
+	var mission := {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}
+	m.window.set_open(false)
+	m.show_({"mission": mission.duplicate()})
+	await _frames(3)
+	same([m.window.is_open, m.window.tin.paper, m.heard], [false, "ask", []], "a question comes up as its paper alone")
+	same(m.window.covers(_on("let it")), true, "and can be pressed")
+	same(m.window.tin.paper, "ask", "a question stays")
+	m.window.note("Something", "else")
+	same(m.window.close_paper(), false, "Esc isn't an answer")
+	m.window.tin.every = false
+	_click(_on("every"))
+	same(m.window.tin.every, true, "the tick")
+	m.heard.clear()
+	_click(_on("let it"))
+	same(m.heard, [["let it", true]], "Let it, for every mission")
+	await _frames(3)
+	same([m.window.is_open, m.window.tin._paper_is_there()], [false, false], "then the paper goes")
+	m.window.toggle()
+	await _frames(3)
+	m.heard.clear()
+	_click(_on("take back"))
+	same([_said(), m.window.tin.paper], [["take back"], "given"], "Take back")
+	_click(_on("let it again"))
+	same(_said(), ["take back", "let it"], "and once more")
+
+
+func test_locked() -> void:
+	m.show_({"mission": {"state": "steers", "title": "The Last Truck", "locked": true, "hides": false}})
+	await _frames(2)
+	_roll(_on("dial"), 1)
+	_move(_dial(-60.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	_move(_dial(-30.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(_said(), [], "the dial rests while a mission holds it")
+	_roll(_on("volume"), 1)
+	same(_said(), ["volume"], "the volume always works")
+
+
+func test_hidden() -> void:
+	m.show_({"mission": {"state": "steers", "title": "The Last Truck", "locked": false, "hides": true}})
+	await _frames(2)
+	same(m.window.is_seen(), false, "a mission can hide it")
+	_click(_on("pause"))
+	same([_said(), _reached()], [[], 2], "and then it is really gone")
+	m.window.toggle()
+	same([m.window.is_seen(), m.window.is_open], [true, true], "J brings it back all the same")
+
+
+func test_notes() -> void:
+	m.window.note("One", "first")
+	m.window.note("Two", "second")
+	await _frames(3)
+	same([m.window.tin.paper, m.window.tin.note.head], ["note", "One"], "a note")
+	_click(_on("note"))
+	await _frames(3)
+	same(m.window.tin.note.head, "Two", "a press closes it, and the next one comes")
+	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
+	same(m.window.tin.paper, "ask", "a question goes before it")
+
+
+func test_needle_by_key() -> void:
+	m.window.is_calm = false
+	m.show_({"tuned": "trench", "at": 57.7})
+	await _frames(2)
+	var on_the_way: float = m.window.tin.needle
+	await _wait(0.5)
+	same([on_the_way < m.window.dial.angle(57.7) - 1.0, is_equal_approx(m.window.tin.needle, m.window.dial.angle(57.7))], [true, true], "the needle takes a moment")
+
+
+func test_dial_numbers() -> void:
+	var dial: RefCounted = m.window.dial
+	for f in [29.0, 42.5, 43.1, 50.0, 57.7, 64.0]:
+		same(absf(dial.at(dial.angle(f)) - f) < 0.001, true, "%.1f there and back" % f)
+	dial.use([m._place("x", "Far", 87.5), m._place("y", "Low", 30.0)])
+	same([dial.angle(87.5) <= 136.0, dial.angle(30.0) >= -104.0], [true, true], "stations far out have a place, too")
+
+
+func test_sizes() -> void:
+	for size_ in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(2560, 1440), Vector2i(1024, 768), Vector2i(2560, 1080)]:
+		for larger in [0.8, 1.0, 1.5]:
+			m.get_window().size = size_
+			m.window.size = larger
+			m.window.place()
+			await _frames(2)
+			var screen: Vector2 = m.get_viewport().get_visible_rect().size
+			var tin: Control = m.window.tin
+			same(Rect2(Vector2.ZERO, screen).encloses(Rect2(tin.position, tin.size)), true, "all of it on the screen at %s, size %s" % [size_, larger])
+			m.heard.clear()
+			_click(_on("pause"))
+			same(_said(), ["pause"], "and it can be pressed")
