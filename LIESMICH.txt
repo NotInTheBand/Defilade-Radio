@@ -80,8 +80,10 @@ EIGENE LIEDER
 
 1. Öffne in Defilade Mod Management "Mod pages" und dann
    "Defilade - Radio".
-2. Zieh Lieder oder einen ganzen Ordner auf die Seite. Daraus wird
-   ein Sender, der wie der Ordner heißt.
+2. Zieh Lieder oder einen ganzen Ordner auf die Seite. Aus den
+   ersten wird ein Sender, der wie der Ordner heißt. Spätere ziehst
+   du auf einen Sender, oder auf einen freien Platz der Skala für
+   einen neuen.
 3. Spiel. Dein Sender ist auf der Skala. Das geht auch, während das
    Spiel läuft.
 
@@ -108,6 +110,9 @@ Solange eine Mission steuert, steht der Zeiger auf dem Platz der
 Mission, und ein Bleistiftstrich merkt sich deinen. "Zurücknehmen"
 gibt dir das Radio jederzeit zurück, und der Zeiger geht wieder auf
 deinen Sender.
+
+Ohne Maus: Halte J und drück 1 für "Erlauben" oder 2 für "Meine Musik
+behalten", solange das Radio fragt.
 
 
 WENN DU NICHTS HÖRST

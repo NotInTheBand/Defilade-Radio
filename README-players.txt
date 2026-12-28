@@ -72,8 +72,9 @@ YOUR OWN SONGS
 
 1. In Defilade Mod Management, open "Mod pages", then
    "Defilade - Radio".
-2. Drop song files or a whole folder onto the page. They become a
-   station, named after the folder.
+2. Drop song files or a whole folder onto the page. The first ones
+   become a station, named after the folder. Drop later ones onto a
+   station, or onto a free place on the dial for a new one.
 3. Play. Your station is on the dial. This works during a game, too.
 
 It takes .mp3, .ogg, .wav, .flac, .m4a and .aiff files that are on
@@ -96,6 +97,9 @@ mod. If a mission has music of its own, it asks you first:
 While a mission steers, the needle stands at the mission's place on
 the dial, and a pencil mark keeps yours. "Take back" gives you the
 radio back at any time, and the needle returns to your station.
+
+Without the mouse: hold J and press 1 for "Let it" or 2 for "Keep my
+music", while the radio asks.
 
 
 IF YOU HEAR NOTHING

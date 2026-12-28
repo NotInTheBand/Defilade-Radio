@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Makes the downloads in build/: python3 pack.py [--songs <folder>] [--stations <folder>] [--to <folder>] [--look]
+"""Makes the downloads in build/: python3 pack.py [--songs <folder>] [--stations <folder>] [--manager <version>] [--to <folder>] [--look]
 
 --songs     library.json and the songs of Ambience, from dev/ambience.py. Without them the download is one for trying, and says so.
 --stations  a folder with further stations of ours, each a mod of its own without code: defilade_radio_<style>/ with mod.json,
             radio_station.json and the songs it names. Each gets a .zip of its own, and one more .zip holds Radio and all of them.
+--manager   the first version of Defilade Mod Management with the radio's page. It takes the place of VERSION in the README. Without
+            it the download isn't for players, and pack.py says so.
 --to        another folder than build/
 --look      only checks what would go in
 
@@ -32,7 +34,7 @@ def refuse(wrong):
         sys.exit("Not packed:\n- " + "\n- ".join(wrong))
 
 
-def the_mod(songs):
+def the_mod(songs, manager=None):
     """Radio itself: the version and {name inside of the mod's folder: bytes, or the file they are in}."""
     about = json.loads((MOD / "mod.json").read_text("utf-8"))
     wrong, files = [], {}
@@ -61,7 +63,8 @@ def the_mod(songs):
         wrong.append(f"CHANGELOG.md doesn't name the version {about['version']}.")
     refuse(wrong)
     for name, there in {"README-players.txt": "README.txt", "LIESMICH.txt": "LIESMICH.txt"}.items():
-        files[there] = for_windows((HOME / name).read_text("utf-8"))
+        text = (HOME / name).read_text("utf-8")
+        files[there] = for_windows(text.replace("VERSION", manager) if manager else text)
     return about["version"], files
 
 
@@ -151,10 +154,13 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--songs", type=Path)
     ask.add_argument("--stations", type=Path)
+    ask.add_argument("--manager", help="the first version of Defilade Mod Management with the radio's page, for the README")
     ask.add_argument("--to", type=Path, default=HOME / "build")
     ask.add_argument("--look", action="store_true")
     told = ask.parse_args()
-    version, files = the_mod(told.songs and told.songs.resolve())
+    version, files = the_mod(told.songs and told.songs.resolve(), told.manager)
+    if not told.manager:
+        print("Not for players yet: the README has VERSION where the manager's number belongs. Give it with --manager.")
     stations = the_stations(told.stations.resolve()) if told.stations else {}
     if told.look:
         print(f"Radio {version}: {len(files)} files and {len(stations)} further stations, nothing wrong.")
