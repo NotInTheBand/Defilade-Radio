@@ -373,11 +373,6 @@ func _to_tuned() -> void:
 
 
 func _turn(at: Vector2) -> void:
-	if tin.is_at_middle(at):
-		_last = NAN
-		return                               # there, half the dial is one small movement
-	if is_nan(_last):
-		_last = tin.degrees(at)
 	var now: float = tin.degrees(at)
 	var by := wrapf(now - _last, -180.0, 180.0)
 	if _is_across("dial", at):

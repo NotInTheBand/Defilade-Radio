@@ -182,10 +182,6 @@ func degrees(at: Vector2) -> float:
 	return _degrees(at / k)
 
 
-func is_at_middle(at: Vector2) -> bool:
-	return (at / k).distance_to(look.point("dial")) < 6.0
-
-
 ## The dotted mark for the game's own radio, at the edge of the cardboard.
 func is_at_game_mark(at: Vector2) -> bool:
 	return _has_game_mark(dial) and (at / k).distance_to(look.point("dial")) > 58.0 and absf(wrapf(degrees(at) - dial.angle(dial.GAME), -180.0, 180.0)) < 4.0
