@@ -210,15 +210,15 @@ func take_over(options: Variant = null) -> RefCounted:
 
 ## A station of your own that the player finds on the dial while your mod wants it. It asks for nothing, because nobody has to tune in.
 ## {"name", "songs"}: each song a sound or a file. A file is only read once somebody listens.
-func add_playlist(options: Dictionary) -> RefCounted:
-	if not _may("add_playlist"):
+func add_station(options: Dictionary) -> RefCounted:
+	if not _may("add_station"):
 		return null
-	var o := _read("add_playlist", _without(options, "songs"), STATION)
-	var songs := _songs_of("add_playlist", options.get("songs"), true)
+	var o := _read("add_station", _without(options, "songs"), STATION)
+	var songs := _songs_of("add_station", options.get("songs"), true)
 	if o.name == "" or songs.is_empty():
-		return _wrong("add_playlist: it needs a \"name\" and \"songs\" with at least one song.", null, "wrong_request")
+		return _wrong("add_station: it needs a \"name\" and \"songs\" with at least one song.", null, "wrong_request")
 	if _one().lists.size() >= MOST_LISTS:
-		return _wrong("add_playlist: there are %d already." % MOST_LISTS, null, "too_many")
+		return _wrong("add_station: there are %d already." % MOST_LISTS, null, "too_many")
 	var made: RefCounted = _door.scripts.playlist.new()
 	made._door = _door
 	made._n = _n
@@ -239,6 +239,14 @@ func rest(on: bool) -> void:
 		if not on:
 			one.rests_refused = false      # the player has gone on with their music: only a new wish counts
 		one.rests = on and not one.rests_refused
+		_door.desk.look()
+
+
+## A window of your own fills the screen, and the radio is in its way. It stays away until `false`, and the music goes on. The player's key
+## brings it back all the same.
+func make_room(on: bool) -> void:
+	if _may("make_room"):
+		_one().room = on
 		_door.desk.look()
 
 

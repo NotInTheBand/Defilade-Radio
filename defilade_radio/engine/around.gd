@@ -35,7 +35,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-## `message` as the story engine writes it , `entry` from the scenario's part `sounds`, `streams` its files.
+## `message` as the story engine writes it, `entry` from the scenario's part `sounds`, `streams` its files.
 ## `with_battle`: false for a briefing or an ending, where `starts` counts from now.
 func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle := true) -> void:
 	var n := int(_number(message.get("n"), 0))

@@ -76,9 +76,11 @@ func next() -> void:
 
 ## The player's key brought the hidden radio back. The mod's music goes on.
 func show_again() -> void:
+	for one in door._all.values():
+		one.room = false
 	if hides():
 		_line[0]._is(_line[0]._state, false)
-		look()
+	look()
 
 
 ## What the player set for "music", "voices" (with talking noises) and "sounds" (with signals), 0 to 100. What isn't there stays.
@@ -135,7 +137,7 @@ func can_give() -> bool:
 
 ## Whether the widget has to be away. The player's key brings it back all the same.
 func hides() -> bool:
-	return not _line.is_empty() and _line[0].hides_widget()
+	return not _line.is_empty() and _line[0].hides_widget() or door._all.values().any(func(one: Dictionary) -> bool: return one.room)
 
 
 ## The prepared stream of a song out of `lists`, or null while it is being read: then ask again in the next picture.
