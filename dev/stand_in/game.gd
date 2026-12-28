@@ -20,6 +20,9 @@ class Hull extends RefCounted:
 	var fired_at := -1000000000.0
 
 var cfg := Settings.new()
+var arena: Variant = RefCounted.new()   # the ground
+var sim_time := 0.0                 # seconds that battles have run since the start, on this computer
+var _round_t := 0.0                 # seconds of this battle, as everybody in a match has them
 var match_over := false
 var winner := -1
 var player_team := 0
@@ -31,6 +34,12 @@ var heard := []
 
 func _init() -> void:
 	cfg.backdrop = true
+
+
+func _process(seconds: float) -> void:
+	if not get_tree().paused:
+		sim_time += seconds
+		_round_t += seconds
 
 
 func owns(o: Variant) -> bool:
@@ -45,6 +54,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func begin(battle: bool, men := 40) -> void:
 	cfg = Settings.new()
 	cfg.backdrop = not battle
+	arena = RefCounted.new()
+	_round_t = 0.0
 	match_over = false
 	winner = -1
 	soldiers = []

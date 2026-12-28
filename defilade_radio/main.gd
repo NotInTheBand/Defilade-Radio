@@ -252,17 +252,18 @@ func _look(g: Variant) -> void:
 	missions.look()
 	if window.visible:
 		window.place()
-	var battle: bool = g != null and s.game.in_battle(g)
-	var ground: int = g.cfg.get_instance_id() if battle else 0
+	var ground: Array = game.battle(g) if g != null else []
 	if ground != _ground:
 		_ground = ground
-		moments.begin(battle)
+		moments.begin(not ground.is_empty())
 		beside.new_battle()
-		tuner.moment(moments.now, battle)
+		tuner.moment(moments.now, not ground.is_empty())
 		_hear_others()
 		_open_as_left()
-	elif battle and moments.step(moments.now == "before" and game.first_shot(g), g.get("match_over") == true):
-		tuner.moment(moments.now, false)
+	elif not ground.is_empty() and game.runs(g):
+		var shots: bool = moments.now == "before" and (game.was_under_way(g) or game.first_shot(g))
+		if moments.step(shots, g.get("match_over") == true):
+			tuner.moment(moments.now, false)
 
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
@@ -275,7 +276,7 @@ func _where() -> String:
 	return "menu" if moments.now == "menu" else "battle"
 
 
-var _ground := 0                         # the battle that runs, by its settings
+var _ground := []                        # the battle that is there
 
 
 # --- Files -------------------------------------------------------------------------------------------------

@@ -25,7 +25,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `kept.gd` | what is still known after a restart: `kept.json`, written only by the mod and trusted by nobody |
 | `moments.gd` | the four lines of Auto: `menu`, `before`, `battle`, `end`, each once in a match, only forward |
 | `songs.gd` | reads songs and stations from the disk and makes a song ready, always on another core |
-| `player.gd` | plays, on two channels of its own: fades, static, softer while somebody speaks. Sets loudness only on the players, never on a channel: there each step clicks |
+| `player.gd` | plays, on two channels of its own: fades, static, softer while somebody speaks. Never set the loudness of a channel itself in each picture: it jumps there and clicks. Players and `AudioEffectAmplify` glide |
 | `game.gd` | the only file that touches the game |
 | `missions.gd` | what a mission may do with the radio, and the player's answer |
 | `hands.gd`, `knob.gd` | the key J, the wheel, the tuning knob |

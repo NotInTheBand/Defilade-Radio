@@ -1,6 +1,6 @@
 extends Node
 ## Stations that a mod brings without a line of code: a file `radio_station.json` beside its mod.json, and the songs in its folder.
-## Each goes the same way as `add_playlist`, with the same rules and limits. docs/api.md describes the file.
+## Each goes the same way as `add_station`, with the same rules and limits. docs/api.md describes the file.
 
 const FILE := "radio_station.json"
 const LARGEST := 256 * 1024          # of that file
@@ -63,4 +63,4 @@ func _take_in(mod: String, file: String) -> void:
 		radio._wrong("%s is made for a newer Radio." % FILE, null)
 		return
 	read.erase("format")
-	radio.add_playlist(read)
+	radio.add_station(read)
