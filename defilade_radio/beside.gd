@@ -2,7 +2,7 @@ extends RefCounted
 ## The radio beside others: whose key it is, where on the screen there is room, and whether another mod already plays music in the main menu.
 ## It only looks and answers. It never changes another mod or a setting of the game.
 
-const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "F5": KEY_F5, "Insert": KEY_INSERT}     # what a player can choose, all free as the game comes
+const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "Insert": KEY_INSERT}     # what a player can choose. All are free as the game comes
 const ACTION := "radio"
 const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
@@ -35,7 +35,7 @@ func setup(the_api: Object) -> void:
 	# that is held means something, too.
 	if api.has_method("register_hotkey"):
 		api.register_hotkey(ACTION, KEY_J, "Radio", Callable())
-	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "F5", "Insert"], "default": "J"})))
+	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "Insert"], "default": "J"})))
 
 
 # --- The key --------------------------------------------------------------------------------------------
