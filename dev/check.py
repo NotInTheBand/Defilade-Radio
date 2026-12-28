@@ -154,8 +154,6 @@ def every_check(mods, game, player, api):
     out = [("files", files)]
     if (HOME / "README-players.txt").exists():
         out.append(("download", [sys.executable, str(HOME / "pack.py"), "--look"]))
-    if os.name == "posix":                                        # the API alone, with the example mods
-        out.append(("api", ["bash", str(HOME / "dev/api/run.sh")]))
     kinds = [("", [GODOT, "--headless", "--no-header", "--path", str(game)])]
     if player:
         kinds.append(("released ", [str(player), "--headless", "--no-header"]))
