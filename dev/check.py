@@ -25,7 +25,7 @@ MOD = HOME / "defilade_radio"
 STAND_IN = HOME / "dev/stand_in"
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or "godot"
 WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|^\s*(BAD|WRONG|FAIL|FAILED)\b", re.M)
-FOR_PLAYERS = ["README.md", "README-players.txt", "CHANGELOG.md", "defilade_radio/mod.json", "defilade_radio/text/en.json"]
+FOR_PLAYERS = ["README.md", "README-players.txt", "README-station.txt", "CHANGELOG.md", "defilade_radio/mod.json", "defilade_radio/text/en.json"]
 LIMIT = 120        # seconds for one test
 TEMPLATES = "https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_export_templates.tpz"
 TEMPLATE_SUM = "2cb27aee3f7fdf763d0ae16972f6975606959a071f4cd33f6ef1429eb8385049"
@@ -154,6 +154,7 @@ def every_check(mods, game, player, api):
     out = [("files", files)]
     if (HOME / "README-players.txt").exists():
         out.append(("download", [sys.executable, str(HOME / "pack.py"), "--look"]))
+        out.append(("download stations", [sys.executable, str(HOME / "dev/pack_try.py")]))
     window = HOME / "dev/window"
     for test in re.findall(r"^func test_(\w+)", (window / "tries.gd").read_text("utf-8"), re.M):
         out.append((f"window {test}", [GODOT, "--headless", "--no-header", "--path", str(window), "--", "--try", f"--only=test_{test}", "--exactly"]))
