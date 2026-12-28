@@ -61,12 +61,12 @@
   "mission.asks": "{mission} hat eigene Musik.",
   "mission.asks.about": "Die Mission steuert dein Radio, bis sie endet.",
   "mission.yes": "Erlauben",
-  "mission.no": "Meine Musik behalten",
+  "mission.no": "Ablehnen",
   "mission.every": "Bei jeder Mission so",
-  "mission.steers": "{mission} steuert",
+  "mission.steers": "Gesteuert von {mission}",
   "mission.music": "Eigene Musik",
   "mission.take_back": "Zurücknehmen",
   "mission.taken_back": "Wieder dein Radio",
-  "mission.taken_back.about": "Die Musik der Mission bleibt still. Ihre Stimmen und Geräusche hörst du weiter.",
+  "mission.taken_back.about": "Stimmen und Geräusche der Mission hörst du weiter.",
   "mission.again": "Wieder steuern lassen"
 }
