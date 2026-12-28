@@ -16,6 +16,9 @@ const OPEN := 20500.0                # Hz that a clear station is let through up
 const BY_BUTTON := 0.45              # back, forward, next song
 const BY_KNOB := 0.15                # the hand itself does the fading
 
+const PAUSE_FADES := 0.05            # seconds to silence at pause and back
+const PAUSE_AFTER := 0.1             # only then the sound stands still. Stopped while it is heard, it can click on a busy PC
+
 const STATIC_LASTS := 4.0
 const STATIC_LOUD := 0.5             # about 8 dB below a song of the usual loudness
 const CRACKLE := 0.3                 # seconds of static between two stations, by button
@@ -48,6 +51,7 @@ var _back := 0.0                     # dB, how far we have stepped back
 var _back_to := 0.0
 var _since_said := 10.0
 var _held := false
+var _holds := 0.0                    # seconds on the way to standing still, up to PAUSE_AFTER
 var _static: AudioStreamPlayer
 var _static_now := 0.0
 var _since_turned := 99.0
@@ -173,7 +177,7 @@ func _set_loudness(seconds: float) -> void:
 			continue
 		way[0] = move_toward(way[0], way[1], seconds / way[2])
 		# As one goes down along a quarter of a circle, the other comes up along it. So both together stay about as loud.
-		player.volume_linear = maxf(sin(way[0] * PI / 2.0) * player.get_meta("loud") * _clear, SILENT)
+		player.volume_linear = maxf(sin(way[0] * PI / 2.0) * player.get_meta("loud") * _clear * (clampf(1.0 - _holds / PAUSE_FADES, 0.0, 1.0) if player == _now else 1.0), SILENT)
 		if way[0] == way[1] and way[3].is_valid():
 			var then: Callable = way[3]
 			way[3] = Callable()
@@ -217,9 +221,7 @@ func _set_static(seconds: float) -> void:
 
 
 func pause(yes: bool) -> void:
-	_held = yes
-	if _now != null:
-		_now.stream_paused = yes
+	_held = yes                          # `_process` does the rest
 
 
 func is_paused() -> bool:
@@ -267,8 +269,10 @@ func _process(seconds: float) -> void:
 	_mute = move_toward(_mute, mute_to, seconds)
 	if (_now != null or _static != null) and not _held:
 		_risen = move_toward(_risen, 1.0, seconds / rises)
-	if _now != null and _now.stream_paused != (_held or _mute >= 1.0):
-		_now.stream_paused = _held or _mute >= 1.0       # it goes on where it was
+	_holds = move_toward(_holds, PAUSE_AFTER if _held else 0.0, minf(seconds, PAUSE_FADES))     # silent in one picture, still in a later one
+	var stands := (_held and _holds >= PAUSE_AFTER) or _mute >= 1.0
+	if _now != null and _now.stream_paused != stands:
+		_now.stream_paused = stands      # it goes on where it was
 	_set_loudness(seconds)
 
 

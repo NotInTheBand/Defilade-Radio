@@ -68,6 +68,31 @@ func test_music_of_the_radio() -> void:
 	await get_tree().process_frame
 
 
+## A sound that stands still while it can be heard clicks when the PC is busy just then. Seen once, on a slow Windows.
+func test_silent_before_it_stands_still() -> void:
+	var player: Node = load(mods.path_join(RADIO + "/player.gd")).new()
+	add_child(player)
+	player.fade = 0.1
+	player.rises = 0.1
+	player.play("a", _tone())
+	for rate in [0, 60, 8]:
+		Engine.max_fps = rate
+		await wait(0.6)
+		check(player._now.volume_linear > 0.9, "it is heard")
+		player.pause(true)
+		var before := 1.0
+		while not player._now.stream_paused:
+			before = player._now.volume_linear
+			await get_tree().process_frame
+		check(before < 0.001, "it was silent a picture before it stood still (%d pictures a second)" % rate)
+		player.pause(false)
+	Engine.max_fps = 0
+	await wait(0.6)
+	check(player._now.volume_linear > 0.9 and not player._now.stream_paused, "and it is all there again")
+	player.queue_free()
+	await get_tree().process_frame
+
+
 func test_music_of_a_mission() -> void:
 	var channels: Node = load(mods.path_join(RADIO + "/engine/channels.gd")).new()
 	add_child(channels)
