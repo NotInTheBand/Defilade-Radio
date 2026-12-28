@@ -24,7 +24,7 @@ var _lent := false                   # the mod lets the player's radio play for 
 var _lends_after := []               # the track at whose end the player's radio plays, [] for none
 var _piece := {}                     # {"list", "before", "now"}: what is heard once while the radio is lent
 var _by_setting := false             # the answer is the player's setting for every mission
-var _begins := false                 # the first song is still being read, and is to be heard from its beginning
+var _begins := -1.0                  # the song that plays is still being read, and is to be heard from this second on. -1: its time runs
 var _widget := "shown"
 var _songs := {}                     # list -> its sounds
 var _by_file := {}                   # name in the queue -> sound
@@ -139,8 +139,8 @@ func change_list(list_name: String, list: Variant) -> bool:
 func near_end(song: int, seconds := 4.0) -> bool:
 	if _open("near_end") == null or playing(true).is_empty():
 		return false
-	_begins = false                      # also when it is still being read: not from its beginning
 	_one().music.to_the_change(song, clampf(seconds, 0.0, 60.0) if is_finite(seconds) else 4.0)
+	_begins = _one().music.queue.now.at
 	return true
 
 
@@ -261,7 +261,7 @@ func _tick() -> void:
 		var before: Dictionary = one.music.queue.now
 		one.music.hear(message)
 		if not is_same(before, one.music.queue.now) and message.get("m") == "music":
-			_begins = not message.has("gone")
+			_begins = -1.0 if message.has("gone") else 0.0
 		if _lent and message.get("back", false):
 			_piece = {"list": message.music, "before": before, "now": {}}
 		if one.music.queue.now.get("name", "") != was or message.has("gone"):
@@ -269,12 +269,13 @@ func _tick() -> void:
 	if one.is_empty() or _state == "over":
 		return
 	var plays: Dictionary = one.music.queue.now
-	if _begins and not plays.is_empty():
-		# The first song counts from when it is there.
-		_begins = one.music.is_coming.call(plays.file)
-		if _begins:
-			plays.at = 0.0
+	if _begins >= 0.0 and not plays.is_empty():
+		# It counts from when it is there.
+		if one.music.is_coming.call(plays.file):
+			plays.at = _begins
 			_since = Time.get_ticks_msec()
+		else:
+			_begins = -1.0
 	_lend_by_itself(one.music.queue)
 	var now := playing()
 	var is_ := [now.get("list", ""), now.get("song", -1)]
