@@ -108,6 +108,8 @@ func _mod_init(the_api: Object) -> void:
 	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", false))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
+		if beside.is_covered(window):
+			return                       # below a page nobody would see what the key did, only later that the radio isn't as they left it
 		if desk.hides():
 			desk.show_again()            # brought back by the player, it stays, but only this time
 			window.set_open(true)

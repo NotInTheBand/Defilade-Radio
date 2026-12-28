@@ -218,6 +218,21 @@ static func _panels(game: Variant) -> Array[Rect2]:
 	return out
 
 
+## Whether a window above ours lies over the radio's place. It counts if it takes the mouse there, so a picture with a hole in it doesn't.
+func is_covered(ours: CanvasLayer) -> bool:
+	if _at == Vector2.INF or not ours.is_inside_tree():
+		return false
+	var middle: Vector2 = _at + _for[0] / 2.0
+	var root := ours.get_viewport()
+	for layer: CanvasLayer in root.find_children("*", "CanvasLayer", true, false):
+		if layer.layer <= ours.layer or not layer.visible or layer.get_viewport() != root:
+			continue
+		for c: Control in layer.find_children("*", "Control", true, false):
+			if c.mouse_filter == Control.MOUSE_FILTER_STOP and c.is_visible_in_tree() and Rect2(Vector2.ZERO, c.size).has_point(c.get_global_transform_with_canvas().affine_inverse() * middle):
+				return true
+	return false
+
+
 ## So that mods which restyle every window leave ours as it is.
 static func leave_alone(node: Node) -> void:
 	node.set_meta(MARK, true)
