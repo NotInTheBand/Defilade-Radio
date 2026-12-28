@@ -29,7 +29,7 @@ my_station/
 ```json
 { "id": "my_station", "name": "My station", "version": "0.1.0", "author": "you",
   "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"],
-  "battle_process": "works" }
+  "battle_process": "works", "lobby_mods": "visual" }
 ```
 
 `radio_station.json`:
@@ -39,7 +39,7 @@ my_station/
   "songs": [ { "file": "songs/first.ogg", "title": "The first one", "artist": "Nobody" }, "songs/second.mp3" ] }
 ```
 
-That is all. The station stands on the dial while your mod is on. `dial` is a wish from 30.0 to 87.5: if the place is taken, the station gets the next free one. If something is wrong with the file, DefiladeSE's log says what and in which line. A song that isn't there is named, too. `"battle_process"` tells DefiladeSE that your mod works with solo battles in a program of their own. A mod without code always does. With code it is a promise: write it only after a try.
+That is all. The station stands on the dial while your mod is on. `dial` is a wish from 30.0 to 87.5: if the place is taken, the station gets the next free one. If something is wrong with the file, DefiladeSE's log says what and in which line. A song that isn't there is named, too. `"battle_process"` tells DefiladeSE that your mod works with solo battles in a program of their own. A mod without code always does. With code it is a promise: write it only after a try. `"lobby_mods": "visual"` tells our mod manager's modded lobbies that nobody else needs this mod. Without it, the mod counts as needed by everybody, and whoever joins such a lobby is told that it's missing. Write it only if your mod changes nothing but picture and sound: one that also changes the battle must not claim it.
 
 Songs can be .ogg (Vorbis), .mp3, .wav or .qoa, up to 100 MB each and 100 in a station. Turn to your station once and look into the log: a damaged song is only noticed when it is its turn.
 

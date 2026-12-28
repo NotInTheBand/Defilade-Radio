@@ -66,7 +66,7 @@ func test_in_the_middle() -> void:
 		"on a mod's station": func() -> void:
 			await _plays(); var a := _guest("m5"); held.append(a); held.append(a.add_station({"name": "Night", "dial": 60.0, "songs": [a.load_bytes(_tone())]}))
 			await wait(0.2); radio.tuner.tune("m5/Night"); await wait(0.2),
-		"in a battle": func() -> void: game.begin(true); await wait(0.6),
+		"in a battle": func() -> void: await _plays(); game.begin(true); await wait(0.6),
 		"while the game stands still": func() -> void: await _plays(); get_tree().paused = true; await wait(0.2)}
 	for m: String in moments:
 		DirAccess.remove_absolute(folder + "/kept.json")     # each begins on Auto, wherever the one before left the needle

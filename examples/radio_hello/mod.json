@@ -5,5 +5,6 @@
 	"author": "you",
 	"description": "Says hello through Radio when you press F8.",
 	"requires": ["defilade_radio"],
+	"lobby_mods": "visual",
 	"entry": "main.gd"
 }
