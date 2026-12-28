@@ -299,15 +299,15 @@ func test_dial() -> void:
 	check(radio.stations._past.size() == played and radio.tuner._fetching == "" and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
 	# A slow one is heard while the hand still turns
-	s.turn_to(48.9); radio._do("tune", 0.0)
+	s.turn_to(48.9); radio._do("turn_to", radio.stations.at + 0.0)
 	await wait(0.3)
 	var heard := false
 	for i in 80:
-		radio._do("tune", 0.015)
+		radio._do("turn_to", radio.stations.at + 0.015)
 		await get_tree().process_frame
 		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
 	check(heard, "turning slowly over a station, one hears it without letting go")
-	s.turn_to(88.0); radio._do("tune", 0.0); await wait(0.3)
+	s.turn_to(88.0); radio._do("turn_to", radio.stations.at + 0.0); await wait(0.3)
 	radio.window.set_open(true)
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")

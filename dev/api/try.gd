@@ -416,6 +416,18 @@ func test_noises() -> void:
 	check(p != null and p.is_playing(), "it is said")
 	await wait(0.1)
 	check(radio_mod.door._all.values()[0].deck.is_noise(), "as noises")
+	r.stop_all()
+	var silent := PackedByteArray([0xff, 0xfb, 0x90, 0xc0])          # one silent piece of an .mp3
+	silent.resize(417)
+	var song := PackedByteArray()
+	for i in 80:
+		song.append_array(silent)
+	var other: RefCounted = r.load_bytes(song)
+	await until(func(): return not other.is_loading())
+	other.set_meta("noises", true)
+	r.say(other)
+	await wait(0.1)
+	check(other.is_ready() and not radio_mod.door._all.values()[0].deck.is_noise(), "a recording never passes for noises")
 	same(r.noise_times("abc").size(), 3, "one time for each letter")
 	same([r.noises("..."), r.last_problem()], [null, "nothing_to_say"], "a text without a letter")
 	var voices: Dictionary = r.noise_voices({"anna": {}, "ben": {"kind": "robot"}, "carl": {}})
