@@ -86,6 +86,185 @@ func emit_to_radio(ask: Dictionary) -> void:
 			e[2].call(ask)
 
 
+# --- Matches with others: each "player" is a mod of its own in one Radio, which hears what the host's story says --------------
+
+# A quiet .wav of so many seconds.
+func quiet(seconds: float) -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(int(seconds * 8000))
+	data.fill(128)
+	var b := StreamPeerBuffer.new()
+	b.put_data("RIFF".to_ascii_buffer())
+	b.put_u32(36 + data.size())
+	b.put_data("WAVEfmt ".to_ascii_buffer())
+	for number in [16, 0x00010001, 8000, 8000, 0x00080001]:      # one channel, 8,000 samples a second, 8 bits
+		b.put_u32(number)
+	b.put_data("data".to_ascii_buffer())
+	b.put_u32(data.size())
+	b.put_data(data)
+	return b.data_array
+
+
+# Songs by their lengths in seconds.
+const LONG := {"a": [2.0, 3.0, 2.5, 4.0], "b": [3.5, 2.2], "c": [2.7]}
+
+
+func player(id: String, slow := 0, without := "") -> RefCounted:
+	var r := plain(id)
+	var lists := {}
+	for name_ in LONG:
+		var songs := []
+		for i in LONG[name_].size():
+			var bytes := quiet(LONG[name_][i])
+			var key: String = name_ + str(i)
+			songs.append(r.load_bytes(func() -> PackedByteArray:
+				OS.delay_msec(slow)
+				return PackedByteArray() if key == without else bytes, {"title": key}))
+		lists[name_] = {"songs": songs, "shuffle": name_ == "a", "pause": 0.4 if name_ == "b" else 0.0}
+	var t: RefCounted = r.take_over({"title": id, "lists": lists})
+	r.set_meta("take", t)
+	return r
+
+
+func where(r: RefCounted) -> Array:
+	var p: Dictionary = r.get_meta("take").playing()
+	return [p.get("title", "silence"), snappedf(p.get("at", 0.0), 0.01)]
+
+
+# Two of them may change the track a tenth of a second apart, so it may take a moment.
+func together(players: Array, what: String) -> void:
+	var same_ := func() -> bool:
+		var all := players.map(where)
+		return all.all(func(w: Array) -> bool: return w[0] == all[0][0] and absf(w[1] - all[0][1]) < 0.35)
+	check(await until(same_, 0.6), "%s: %s" % [what, players.map(where)])
+
+
+# What the host's story said, and when. Whoever comes later gets all of it since the last music that began at once, with `gone`.
+var told := []
+
+
+func tell(players: Array, call_: String, list := "", o := {}) -> void:
+	told.append([Time.get_ticks_msec(), call_, list, o])
+	for r in players:
+		say_to(r, told[-1], -1.0)
+
+
+func say_to(r: RefCounted, one: Array, gone: float) -> void:
+	var o: Dictionary = one[3].duplicate()
+	if gone >= 0.0:
+		o["gone"] = gone
+	var t: RefCounted = r.get_meta("take")
+	if one[1] == "play":
+		t.play(one[2], o)
+	else:
+		t.call(one[1], o)
+
+
+func comes_late(r: RefCounted) -> void:
+	for one in told:
+		say_to(r, one, (Time.get_ticks_msec() - one[0]) / 1000.0)
+
+
+func test_online_all_hear_the_same() -> void:
+	start_radio()
+	told.clear()
+	var host := player("host")
+	var guest := player("guest")
+	await wait(0.6)
+	tell([host, guest], "play", "a", {"seed": 11, "fade": 0.2})
+	await wait(2.6)
+	await together([host, guest], "from the beginning")
+	var late := player("late")
+	await wait(0.6)
+	comes_late(late)
+	await wait(0.4)
+	await together([host, late], "joined late")
+	# Not beside the end of a track: there a tenth of a second between two computers decides, as it does in the Box today.
+	check(await until(func() -> bool: return host.get_meta("take").playing().get("at", 9.0) < 0.8 and late.get_meta("take").playing().get("at", 9.0) < 0.8, 9.0), "a track has just begun")
+	tell([host, guest, late], "play", "b", {"after": true, "seed": 3})
+	await wait(0.2)
+	var later := player("later")
+	comes_late(later)                        # at once: nothing of it is read yet
+	for i in 4:
+		await wait(1.3)
+		await together([host, guest, late, later], "all four, %d" % i)
+	await until(func() -> bool: return host.get_meta("take").playing().get("title", "") == "b0" and host.get_meta("take").playing().at < 1.0, 9.0)
+	tell([host, guest, late, later], "next", "", {"fade": 0.1})
+	await wait(0.6)
+	await together([host, guest, late, later], "after a skip")
+	var last := player("last", 250)
+	comes_late(last)                         # a slow disk: a quarter of a second for each file
+	await wait(3.0)
+	await together([host, last], "a slow disk")
+
+
+func test_online_yes_and_no() -> void:
+	start_radio()
+	told.clear()
+	var host := player("host")
+	await wait(0.4)
+	tell([host], "play", "a", {"seed": 5})
+	await wait(0.3)
+	same([desk().asks(), desk().has_music()], [true, false], "asked, and nothing is heard yet")
+	var before := where(host)
+	await wait(1.0)
+	check(where(host) != before, "the mission's music runs on unheard")
+	desk().decide(false)
+	await wait(0.5)
+	same(desk().has_music(), false, "no: still the player's own")
+	desk().decide(true)
+	await wait(0.2)
+	same(desk().has_music(), true, "a change of mind")
+	var expect := player("other")
+	comes_late(expect)
+	await wait(0.8)
+	await together([host, expect], "and it is where it is for the others")
+
+
+func test_online_one_file_missing() -> void:
+	start_radio()
+	told.clear()
+	var host := player("host")
+	var poor := player("poor", 0, "b0")
+	await wait(0.6)
+	tell([host, poor], "play", "b", {"seed": 1})
+	await wait(0.5)
+	await wait(4.0)
+	tell([host, poor], "play", "c", {"seed": 1})
+	await wait(0.4)
+	await together([host, poor], "the next music brings them together again")
+
+
+# Sounds around: the host says number, seed and start, and everybody works out the rest.
+func test_online_sounds_around() -> void:
+	start_radio()
+	var host := plain("host")
+	var late := plain("late")
+	var sounds := {}
+	for r: RefCounted in [host, late]:
+		r.listen_from(func() -> Dictionary: return {"at": Vector3.ZERO, "high": 2.0})
+		sounds[r] = [0.7, 1.1, 0.9].map(func(seconds: float) -> RefCounted: return r.load_bytes(quiet(seconds)))
+	var how := {"seed": 77, "starts": 10.0, "pauses": true, "repeat": true, "shuffle": true, "pause": 0.2, "pause_up_to": 0.6}
+	await wait(0.3)
+	host.clock(10.0)
+	host.play(sounds[host], how)
+	var differ := 0
+	for i in 240:
+		host.clock(10.0 + i * 0.05)
+		if i >= 100:
+			late.clock(10.0 + i * 0.05)
+		if i == 100:
+			late.play(sounds[late], how)
+		await wait(0.03)
+		differ += int(i > 110 and around(host) != around(late))
+	check(differ < 13, "whoever comes later hears the same (%d of 129 looks differ)" % differ)
+
+
+# What plays there now, by its length.
+func around(r: RefCounted) -> Array:
+	return radio_mod.door.entry(r._n).around.get_children().filter(func(c: Node) -> bool: return c is AudioStreamPlayer or c is AudioStreamPlayer3D).map(func(c: Node) -> Array: return [snappedf(c.stream.get_length(), 0.1), c.playing])
+
+
 # --- Finding Radio ------------------------------------------------------------------------------------
 
 func test_hello_in_every_order() -> void:
@@ -581,8 +760,12 @@ func test_make_room() -> void:
 	check(desk().hides() and not desk().has_music(), "out of the way, and nothing else")
 	desk().show_again()
 	check(not desk().hides(), "the player brings it back")
+	same([r.make_room([Rect2(10, 10, 50, 20), Rect2(), 3]), desk().room(), desk().hides()], [true, [Rect2(10, 10, 50, 20)], false], "only some places")
+	same([r.make_room("all"), r.last_problem()], [false, "wrong_value"], "nonsense")
 	r.make_room(true)
+	same(desk().room(), true, "all of it")
 	r.close()
+	same(desk().room(), [], "over")
 	check(not desk().hides(), "and nobody forgets it")
 
 

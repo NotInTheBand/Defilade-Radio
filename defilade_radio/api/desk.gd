@@ -77,7 +77,8 @@ func next() -> void:
 ## The player's key brought the hidden radio back. The mod's music goes on.
 func show_again() -> void:
 	for one in door._all.values():
-		one.room = false
+		if is_same(one.room, true):
+			one.room = false
 	if hides():
 		_line[0]._is(_line[0]._state, false)
 	look()
@@ -137,7 +138,18 @@ func can_give() -> bool:
 
 ## Whether the widget has to be away. The player's key brings it back all the same.
 func hides() -> bool:
-	return not _line.is_empty() and _line[0].hides_widget() or door._all.values().any(func(one: Dictionary) -> bool: return one.room)
+	return not _line.is_empty() and _line[0].hides_widget() or door._all.values().any(func(one: Dictionary) -> bool: return is_same(one.room, true))
+
+
+## What mods need of the screen: true for all of it, or the places (Rect2) that have to stay free, as beside.gd takes it.
+func room() -> Variant:
+	var out := []
+	for one in door._all.values():
+		if is_same(one.room, true):
+			return true
+		if one.room is Array:
+			out.append_array(one.room)
+	return out
 
 
 ## The prepared stream of a song out of `lists`, or null while it is being read: then ask again in the next picture.
@@ -208,7 +220,7 @@ func look() -> void:
 		var one: Dictionary = door.entry(take._n)
 		if not one.is_empty():
 			one.deck.hear_music(take == _line[0] and take.is_heard(), 1.0)
-	var now := [has_music(), rests(), asks(), hides(), is_locked, title, can_give(), door._all.values().map(func(one: Dictionary) -> Array: return one.lists.map(func(l: RefCounted) -> int: return l.get_instance_id()))]
+	var now := [has_music(), rests(), asks(), hides(), room(), is_locked, title, can_give(), door._all.values().map(func(one: Dictionary) -> Array: return one.lists.map(func(l: RefCounted) -> int: return l.get_instance_id()))]
 	if now != _was:
 		_was = now
 		changed.emit()
