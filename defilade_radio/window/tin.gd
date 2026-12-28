@@ -97,7 +97,7 @@ func refresh() -> void:
 	_show("cap", [k, snappedf(needle, 0.05), view.at if view.tuned != _on else 0.0, dial.low, dial.high])
 	_show("glass", [k, _glass_text(), glass_mode, which, hover == "next", _has_song(), hiss_step if _hiss() > 0.0 else 0])
 	_lay_paper()
-	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, _on, view.has_auto])
+	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, view.mission.get("title", ""), hover, pressed, view.places, _on, view.has_auto])
 	_show("tip", [k, tip])
 	_show("tag", [k, look.is_plain, is_open, view.key, hover in ["tag", "handle"], pressed in ["tag", "handle"]])
 	_show("slip", [k, slip])
@@ -590,6 +590,11 @@ func rows() -> Array:
 	return out_
 
 
+# The player has kept their own music in a mission that would play some, and may change their mind.
+func _can_give() -> bool:
+	return view.mission.get("state") in ["no", "given"]
+
+
 # Where everything on the paper is. The drawing below goes by it, and so does the mouse.
 func _lay_paper() -> void:
 	var x: float = look.spots.paper[0]
@@ -606,17 +611,20 @@ func _lay_paper() -> void:
 	match paper:
 		"list":
 			var all := rows()
-			var shown := mini(all.size(), MOST_ROWS)
+			var above := 1 if _can_give() else 0      # stays there while the stations move
+			var shown := mini(all.size(), MOST_ROWS - above)
 			first_row = clampi(first_row, 0, all.size() - shown)
 			var extra := 0.0
 			if not view.has_manager:
 				extra = _high(text, say.call("list.own"), 10.8, inner) + 9.0
-				shown = mini(shown, 3)
+				shown = mini(shown, 3 - above)
 				first_row = clampi(first_row, 0, all.size() - shown)
-			var top := bottom - 8.0 - shown * ROW - extra
+			var top := bottom - 8.0 - (shown + above) * ROW - extra
 			_paper_rect = Rect2(x, top, wide, bottom - top)
+			if above > 0:
+				_paper_parts.append({"id": "let it again", "rect": Rect2(x, top + 4.0, wide, ROW)})
 			for i in shown:
-				_paper_parts.append({"id": "row " + all[first_row + i].id, "rect": Rect2(x, top + 4.0 + i * ROW, wide, ROW)})
+				_paper_parts.append({"id": "row " + all[first_row + i].id, "rect": Rect2(x, top + 4.0 + (i + above) * ROW, wide, ROW)})
 		"ask":
 			var head := _high(bold, _with_mission("mission.asks", 12.0, inner, 2), 12.0, inner)
 			var body := _high(text, say.call("mission.asks.about"), 11.0, inner)
@@ -665,15 +673,19 @@ func _draw_paper(c: Control) -> void:
 	var inner := r.size.x - 18.0
 	match paper:
 		"list":
+			var above := 1 if _can_give() else 0
 			for part in _paper_parts:
+				if part.id == "let it again":
+					_draw_give(c, part.rect)
 				for one in rows():
 					if "row " + one.id == part.id:
 						_draw_row(c, one, part.rect)
-			if rows().size() > _paper_parts.size():
+			var shown := _paper_parts.size() - above
+			if rows().size() > shown:
 				# How far one has come. The wheel moves on.
-				var high := _paper_parts.size() * ROW
-				var share := float(_paper_parts.size()) / rows().size()
-				c.draw_rect(Rect2(Vector2(r.end.x - 3.5, r.position.y + 4.0 + high * first_row / rows().size()) * k, Vector2(2.0, high * share) * k), Color("8d8469"))
+				var high := shown * ROW
+				var share := float(shown) / rows().size()
+				c.draw_rect(Rect2(Vector2(r.end.x - 3.5, r.position.y + 4.0 + above * ROW + high * first_row / rows().size()) * k, Vector2(2.0, high * share) * k), Color("8d8469"))
 			if not view.has_manager:
 				var y := r.position.y + 4.0 + _paper_parts.size() * ROW + 5.0
 				_lines(c, "text", say.call("list.own"), Vector2(x, y), 10.8, SOFT, inner)
@@ -718,6 +730,16 @@ func _draw_row(c: Control, one: Dictionary, r: Rect2) -> void:
 	var taken: float = look.fonts.text.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(11.0)).x / k
 	_text(c, "hand", _cut("hand", one.name, 17.0, wide - taken - 6.0), Vector2(r.position.x + 9.0, r.position.y + 15.6), 17.0, Color.WHITE if on else INK)
 	_text(c, "text", right, Vector2(r.position.x + 9.0, r.position.y + 14.8), 11.0, Color.WHITE if on else Color("5d5644"), wide, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+# The mission that may have the radio after all, above the stations.
+func _draw_give(c: Control, r: Rect2) -> void:
+	c.draw_rect(Rect2(r.position * k, r.size * k), Color("e6c274") if hover == "let it again" else Color("efd290"))
+	c.draw_line(Vector2(r.position.x, r.end.y) * k, r.end * k, LINE, k)
+	var wide := r.size.x - 20.0
+	var answer: String = say.call("mission.yes")
+	_text(c, "hand", _cut("hand", view.mission.title, 17.0, wide - _wide("bold", answer, 11.0) - 6.0), Vector2(r.position.x + 9.0, r.position.y + 15.6), 17.0, INK)
+	_text(c, "bold", answer, Vector2(r.position.x + 9.0, r.position.y + 14.8), 11.0, BLUE, wide, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _button(c: Control, id: String, text: String, main: bool) -> void:

@@ -455,7 +455,7 @@ func _louder(at: Vector2) -> void:
 func _wheel(part: String, way: int, fast: bool) -> void:
 	if tin.paper != "list" and tin.is_on_paper(_mouse_at):
 		part = "volume"                      # the knob may lie below it, and the volume always works
-	if tin.paper == "list" and (part.begins_with("row ") or part == "paper"):
+	if tin.paper == "list" and (part.begins_with("row ") or part in ["paper", "let it again"]):
 		tin.first_row -= way
 	elif part == "dial" or part.begins_with("name "):
 		if not (_view.mission.get("state") == "steers" and _view.mission.get("locked") == true):
