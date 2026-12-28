@@ -36,6 +36,7 @@ func _clicks(what: Callable, seconds: float) -> float:
 	_ear.clear_buffer()
 	what.call()
 	await wait(seconds)
+	await until(func() -> bool: return _ear.get_frames_available() > 10000)     # on a busy PC the sound comes late
 	var most := 0.0
 	var heard := _ear.get_buffer(_ear.get_frames_available())
 	check(heard.size() > 10000, "there was something to listen to")

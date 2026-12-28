@@ -8,6 +8,7 @@ extends CanvasLayer
 ##   song: {} or {title, at, seconds}      paused      volumes: {music, voices, sounds}, 0 to 100. Only those that are there are shown
 ##   mission: {} or {state: "asks", "steers", "given" (taken back) or "no", title, locked, hides, at (its place on the dial while it steers)}      has_manager      key: "J"
 ##   has_auto: false once the player has switched Auto off
+##   missing: "" or the name of the station that Auto should play and that is gone (on is the one that plays instead)
 ##   others: "" or the mod whose own music plays instead of Auto
 ##
 ## said: turn_to (a place, 29.0 is Auto), station (id), back, forward, next, pause, volume ({which, to}), let it and keep my music (true:
@@ -29,6 +30,9 @@ const ASKS_FOR := 45.0               # beside a radio that is put away a questio
 const SLIP_STAYS := 4.0
 const READABLE := 1.045              # smaller than this, in pixels for each unit of the frame, nobody could read it
 const TIP_AFTER := 0.6
+const PAPER_RESTS := 0.5             # seconds in which a paper that has just come takes no press: that one was meant for what lay there before
+const MISSING_FOR := 8.0            # seconds. At the start the mods with stations come after us
+const SAME_PLACE := 8.0
 const MIDDLE := 6.0                  # around the middle of cap and volume knob, where nothing can be turned
 const WHEEL := 0.1                   # on the dial, with Shift five times as much
 const LOUDER := 5.0
@@ -57,6 +61,10 @@ var _louder_to := 0.0
 var _moved := false
 var _volumes_left := 0.0
 var _paper_left := 0.0
+var _paper_rests := 0.0
+var _pressed_paper := Vector2(-100, -100)     # where a paper was pressed or called up. A second press there means the same as the first
+var _missing_for := 0.0
+var _told_missing := ""
 var _notes := []
 var _asked_for := 0.0
 var _slip_left := 0.0
@@ -230,6 +238,7 @@ func _mission(before: Dictionary) -> void:
 	if state != before.get("state", "") or now.get("title") != before.get("title"):
 		tin.every = false
 		_given_seen = false
+		_paper_rests = PAPER_RESTS           # another question on the same paper is a new one, too
 		if state == "asks":
 			_asked_for = 0.0
 			tin.is_quiet = false             # put away, the question comes up as its paper alone
@@ -274,17 +283,20 @@ func _now_playing(view: Dictionary) -> String:
 
 
 func _show_slip(text: String, always := false) -> void:
+	if tin.paper == "ask" and not is_open and not tin.is_quiet and not always:
+		return                               # the question lies there
 	if text != "" and (has_slips or always):
 		tin.slip = text
 		_slip_left = SLIP_STAYS
 
 
 func _set_paper(which: String, stays := 0.0) -> void:
+	if which == "" and _view.get("mission", {}).get("state") == "steers":
+		which = "steers"                 # as long as it steers
 	if tin.paper != which:
 		tin.paper = which
 		_paper_left = stays
-	if which == "" and _view.get("mission", {}).get("state") == "steers":
-		tin.paper = "steers"             # as long as it steers
+		_paper_rests = PAPER_RESTS
 
 
 # --- The mouse --------------------------------------------------------------------------------------------------------
@@ -302,6 +314,8 @@ func _mouse(e: InputEvent) -> void:
 			_wheel(tin.part_at(e.position), 1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1, e.shift_pressed)
 		tin.accept_event()
 	elif e is InputEventMouseMotion:
+		if _held != "" and not e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_let_go()                        # it was let go somewhere we didn't hear of
 		if _held == "dial":
 			_turn(e.position)
 		elif _held == "volume":
@@ -312,8 +326,15 @@ func _mouse(e: InputEvent) -> void:
 
 
 func _press(part: String, at: Vector2) -> void:
-	_held = part
 	_moved = false
+	var again: bool = at.distance_to(_pressed_paper) < SAME_PLACE * tin.k
+	if _paper_rests > 0.0 and (again or tin.is_on_paper(at)):
+		if tin.paper == "list" and again:
+			_set_paper("")                   # the same press again closes the card that it opened
+			_paint()
+		return
+	_pressed_paper = at if part == "stations" or tin.is_on_paper(at) else Vector2(-100, -100)
+	_held = part
 	tin.pressed = part
 	tin.tip = ""
 	if part == "dial" or part.begins_with("name "):
@@ -432,6 +453,8 @@ func _louder(at: Vector2) -> void:
 
 
 func _wheel(part: String, way: int, fast: bool) -> void:
+	if tin.paper != "list" and tin.is_on_paper(_mouse_at):
+		part = "volume"                      # the knob may lie below it, and the volume always works
 	if tin.paper == "list" and (part.begins_with("row ") or part == "paper"):
 		tin.first_row -= way
 	elif part == "dial" or part.begins_with("name "):
@@ -500,6 +523,7 @@ func _at() -> float:
 
 func _process(seconds: float) -> void:
 	_rest_from += seconds
+	_paper_rests = maxf(_paper_rests - seconds, 0.0)
 	var paint := false
 	# Slide in and out.
 	var out := 1.0 if is_open else 0.0
@@ -516,6 +540,7 @@ func _process(seconds: float) -> void:
 		if _volumes_left <= 0.0:
 			tin.glass_mode = ""
 			paint = true
+	_tell_missing(seconds)
 	if _paper_left > 0.0 and is_open:
 		_paper_left -= seconds
 		if _paper_left <= 0.0:
@@ -557,6 +582,18 @@ func _process(seconds: float) -> void:
 			paint = true
 	if paint:
 		_paint()
+
+
+# Once for each station, or it would come back with every match.
+func _tell_missing(seconds: float) -> void:
+	var gone: String = _view.get("missing", "")
+	_missing_for = _missing_for + seconds if gone != "" and gone != _told_missing else 0.0
+	if _missing_for < MISSING_FOR:
+		return
+	_told_missing = gone
+	for one in _view.places:
+		if one.id == _view.on:
+			note(say.call("note.no_station", {"station": gone}), say.call("note.no_station.about", {"other": one.name}))
 
 
 func _tip(part: String) -> String:
