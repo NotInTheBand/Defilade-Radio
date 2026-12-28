@@ -4,7 +4,7 @@ extends Node
 ## docs/api.md describes them. Whatever is public there never changes its meaning within one VERSION.
 
 const VERSION := 1                   # goes up only if something that worked would stop working
-const MINOR := 0                     # goes up with every new call or option
+const MINOR := 1                     # goes up with every new call or option
 const PARTS := ["sounds", "voices", "noises", "places", "chimes", "music", "widget", "stations"]
 const CONNECT := "defilade_radio_connect"
 const HERE := "defilade_radio_here"

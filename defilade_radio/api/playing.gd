@@ -129,7 +129,7 @@ func _look() -> void:
 
 
 func _hand_over(one: Dictionary, fade: float) -> void:
-	var message := {"n": _id, "sound": str(_id), "seed": _o.seed, "loudness": _o.loudness * 100.0, "fade": fade}
+	var message := {"n": _id, "sound": str(_id), "seed": _o.seed, "loudness": _o.loudness * 100.0, "fade": fade, "speed": _o.speed}
 	if _o.pauses:
 		message["starts"] = _o.starts
 	if _o.at != null:

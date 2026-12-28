@@ -1,6 +1,6 @@
 {
  "version": 1,
- "minor": 0,
+ "minor": 1,
  "about": "Every name that a mod may use. docs/api.md and the lists in docs/for-ai.md are made from this file (dev/api/guide.py), and dev/check.py compares it with the code. Within version 1 nothing here changes its meaning or goes away. New things raise `minor` and say so in `since`.",
  "events": [
   {
@@ -424,6 +424,15 @@
        "from": 0.0,
        "to": 1000000000.0,
        "text": "The second of your `clock` at which it began, for a player who joins late. -1: now."
+      },
+      {
+       "name": "speed",
+       "kind": "a number",
+       "usual": 1.0,
+       "from": 0.8,
+       "to": 1.25,
+       "since": "1.1",
+       "text": "1.25 is a quarter faster and higher, 0.8 a fifth slower and lower, so that ten steps out of three files don't sound alike. It is over sooner or later with it. An older Radio leaves it out and names it in the log."
       }
      ]
     },
@@ -443,7 +452,7 @@
      "call": "listen_from(where)",
      "gives": "",
      "since": "1.0",
-     "text": "From where sounds with a place are heard, if not from the game's camera: a function that gives `{\"at\": Vector3, \"high\": metres above it}`, or null for nowhere. Without an argument the camera counts again."
+     "text": "From where sounds with a place are heard, if not from the game's camera: a function that gives `{\"at\": Vector3, \"high\": metres above it}`, or null for nowhere. Radio calls it in every picture, so it may follow somebody who walks, and should be quick. Without `side`, nobody hears whether a sound is left or right. Since 1.1 it may also give `\"side\": true`: left and right are as on the screen then, and `\"wide\"` is how many metres away a sound comes fully from one side (1 to 10000, usual 60, about 15 for somebody on foot). An older Radio leaves both out. Without an argument the camera counts again."
     },
     {
      "call": "stop_all(fade = 0.0)",
