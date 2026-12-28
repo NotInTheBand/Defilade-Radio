@@ -21,7 +21,7 @@ func station_mod(style: String, dial: float) -> void:
 	DirAccess.copy_absolute(tones.path_join("ambience/low-sun.ogg"), dir + "/one.ogg")
 	DirAccess.copy_absolute(tones.path_join("ambience/first-frost.ogg"), dir + "/two.ogg")
 	var file := FileAccess.open(dir + "/radio_station.json", FileAccess.WRITE)
-	file.store_string(JSON.stringify({"format": 1, "name": style.capitalize(), "dial": dial, "songs": [{"file": "one.ogg", "title": style + " one"}, {"file": "two.ogg", "title": style + " two"}]}))
+	file.store_string(JSON.stringify({"format": 1, "name": style.capitalize(), "dial": dial, "songs": [{"file": "one.ogg", "title": style + " one", "seconds": 38.5}, {"file": "two.ogg", "title": style + " two"}]}))
 	file.close()
 	se.mods[id] = {"dir": dir, "manifest": {"id": id, "name": style}, "instance": null, "status": "loaded"}
 
