@@ -139,6 +139,7 @@ func change_list(list_name: String, list: Variant) -> bool:
 func near_end(song: int, seconds := 4.0) -> bool:
 	if _open("near_end") == null or playing(true).is_empty():
 		return false
+	_begins = false                      # also when it is still being read: not from its beginning
 	_one().music.to_the_change(song, clampf(seconds, 0.0, 60.0) if is_finite(seconds) else 4.0)
 	return true
 
