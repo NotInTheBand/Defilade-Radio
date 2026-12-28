@@ -74,11 +74,15 @@ func wrong() -> String:
 		return "the needle is off the dial: %s" % at
 	if s.tuned not in ["", "auto"] and not s.stations.has(s.tuned):
 		return "tuned to %s, which isn't there" % s.tuned
+	if s.tuned == "auto" and not s.has_auto:
+		return "on Auto, and that is switched off"
 	if radio.tuner.station() != s.station():
 		return "%s plays, and the needle is on %s" % [radio.tuner.station(), s.station()]
 	if s.station() == "" and radio.player.song != "":
 		return "static, and a song plays"
-	if s.station() != "" and not s.fits(radio.player.song):
+	if s.station() != "" and s.fitting().is_empty():
+		if radio.player.song != "": return "%s plays, and %s has no songs" % [radio.player.song, s.station()]
+	elif s.station() != "" and not s.fits(radio.player.song):
 		return "%s doesn't belong to %s" % [radio.player.song, s.station()]
 	var window: CanvasLayer = radio.window
 	var heard_at: float = window._view.mission.get("at", at)       # a mission that steers has a place of its own
@@ -203,7 +207,7 @@ func test_everything_at_once() -> void:
 	for round_ in 24:
 		var did := []
 		for i in randi_range(3, 12):
-			var what: int = randi() % 14
+			var what: int = randi() % 17
 			did.append(what)
 			match what:
 				0, 1: await turn(randf_range(-200.0, 200.0), randi_range(3, 14))
@@ -234,6 +238,9 @@ func test_everything_at_once() -> void:
 					if not takes.is_empty():
 						var take: RefCounted = takes.pop_at(randi() % takes.size())
 						if take != null: take.end()
+				14: radio.api.set_setting("auto", randf() < 0.5)
+				15: write("moments.json", _some_lines())
+				16: write("playlists/22222222.json", {"place": 2, "dial": snappedf(randf_range(43.0, 64.0), 0.1), "name": "Loud ones", "songs": [["b2"], ["a1", "b2"], []].pick_random()})
 			if randf() < 0.4: await get_tree().process_frame
 		if not await agrees("round %d" % round_):
 			print("        after ", did)
@@ -247,12 +254,22 @@ func test_everything_at_once() -> void:
 	mods_there.clear(); lists.clear(); takes.clear()
 
 
+## Lines of Auto as the manager writes them: some with a station, some silent, some left out.
+func _some_lines() -> Dictionary:
+	var out := {}
+	for line in ["menu", "before", "battle", "end"]:
+		if randf() < 0.8: out[line] = {"playlist": ["ambience", "11111111", "22222222", "", "gone"].pick_random()}
+	return {"moments": out}
+
+
 ## The game closed and started again: the radio is where the player left it. A mission's station isn't there any more.
 func _again(mods_there: Dictionary, lists: Array, takes: Array) -> void:
+	radio.api.set_setting("auto", true)
 	mods_there.clear(); lists.clear(); takes.clear()
 	menu()
 	await wait(0.5)                      # until the radio has seen it
 	await until(func() -> bool: return radio.stations.dial().size() == 4)
+	await until(func() -> bool: return is_equal_approx(radio.stations.stations["22222222"].dial, read("playlists/22222222.json").dial))     # the files are read about once a second
 	await agrees("the other mods are gone")
 	var was: Array = [radio.stations.tuned, snappedf(radio.stations.at, 0.01), radio.window.is_open]
 	end(); begin()
