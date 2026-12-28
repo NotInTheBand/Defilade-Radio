@@ -25,7 +25,7 @@ def the_mod(songs):
         name = path.relative_to(MOD).as_posix()
         if path.is_symlink():
             wrong.append(f"{name} is a link. Links don't belong into the mod.")
-        elif path.is_file() and path.suffix not in (".uid", ".import"):
+        elif path.is_file() and path.suffix not in (".uid", ".import") and name != "ambience/README.md":
             if path.suffix not in KINDS and name != "LICENSE":
                 wrong.append(f"{name} doesn't belong into the mod.")
             files[name] = path.read_bytes()
@@ -40,13 +40,12 @@ def the_mod(songs):
                 files[f"ambience/{name}"] = (songs / name).read_bytes()
         for cover in sorted((songs / "covers").glob("*.png")):
             files[f"ambience/covers/{cover.name}"] = cover.read_bytes()
-    text = (HOME / "README-players.txt").read_text("utf-8")
-    for name in ("README-players.txt", "CHANGELOG.md"):
-        if (HOME / name).exists() and about["version"] not in (HOME / name).read_text("utf-8"):
-            wrong.append(f"{name} doesn't name the version {about['version']}.")
+    if (HOME / "CHANGELOG.md").exists() and about["version"] not in (HOME / "CHANGELOG.md").read_text("utf-8"):
+        wrong.append(f"CHANGELOG.md doesn't name the version {about['version']}.")
     if wrong:
         sys.exit("Not packed:\n- " + "\n- ".join(wrong))
-    files["README.txt"] = text.replace("\n", "\r\n").encode()
+    for name, there in {"README-players.txt": "README.txt", "LIESMICH.txt": "LIESMICH.txt"}.items():
+        files[there] = (HOME / name).read_text("utf-8").replace("\n", "\r\n").encode()
     return about["version"], files
 
 

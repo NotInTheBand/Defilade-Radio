@@ -31,6 +31,31 @@ func _with_stations() -> void:
 	await until(func() -> bool: return radio.stations.dial().size() == 4 and radio.player.song != "")
 
 
+func test_put_away() -> void:
+	begin()
+	await until(func() -> bool: return radio.player.song != "")
+	var tap := func() -> void:
+		key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
+	check(radio.window.visible, "the first time the radio is open in the menu")
+	game.cfg = Game.Settings.new()
+	await wait(0.4)
+	check(not radio.window.visible, "and put away in a battle")
+	await tap.call()
+	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
+	await wait(0.4)
+	await tap.call()
+	check(not radio.window.visible, "put away in the menu by hand")
+	await wait(0.6)
+	end(); begin()
+	await wait(0.6)
+	check(not radio.window.visible, "after a restart, too")
+	game.cfg = Game.Settings.new()
+	await wait(0.4)
+	check(radio.window.visible, "and in a battle it is open, as it was left there")
+	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
+	await wait(0.4)
+	await tap.call()
+
 func test_begins() -> void:
 	begin()
 	check(await until(func() -> bool: return radio.player.song != ""), "plays by itself, without any file of the player")
@@ -75,8 +100,8 @@ func test_files() -> void:
 	add_song("mine.mp3")
 	add_song("short.mp3")
 	write("songs/broken.mp3", "this is no sound at all, only words that go on for a while and then stop")
-	await wait(1.5)
-	check(radio.stations.dial() == ["auto", "ambience"], "songs put there by hand don't play: only what library.json names")
+	await wait(2.2)
+	check(radio.stations.dial() == ["auto", "ambience"], "songs put there by hand, without the manager's list: they don't play")
 	write("library.json", {"format": 1, "number": 1, "songs": [
 		{"id": "a1", "file": "mine.mp3", "title": "Mine", "gain": -3.5}, {"id": "b2", "file": "short.mp3", "title": "Short"},
 		{"id": "c3", "file": "broken.mp3", "title": "Broken"}, {"id": "d4", "file": "../../../secret.mp3", "title": "Outside"}, {"id": "e5", "file": "gone.mp3", "title": "Gone"}, 7, {"id": 3}]})
@@ -96,13 +121,13 @@ func test_files() -> void:
 	write("moments.json", {"format": 1, "number": 1, "moments": {"menu": {"playlist": "22222222"}}})
 	write("ask.json", {"number": 7, "at": Time.get_unix_time_from_system(), "do": "tune", "playlist": "auto"})
 	check(await until(func() -> bool: return title() == "Short"), "a broken and a missing song are passed over")
-	check(radio._bad.size() == 2, "and named: %s" % [radio._bad.values().map(func(b: Dictionary) -> String: return b.file + " " + b.why)])
+	check(radio.tuner.bad.size() == 2, "and named: %s" % [radio.tuner.bad.values().map(func(b: Dictionary) -> String: return b.file + " " + b.why)])
 	var at_mine: float = radio.stations.kept["11111111"].at
 	check(at_mine > 1.0, "where the other station stopped is kept (%.1f s)" % at_mine)
 	radio.stations.kept["11111111"].at = 30.0
 	radio.player.forget_resting()
 	longest = 0.0
-	radio.stations.tune("11111111"); radio._tuned()
+	radio.tuner.tune("11111111")
 	check(await until(func() -> bool: return title() == "Mine"), "back to it, from the middle of an .mp3")
 	check(absf(radio.player.at() - 30.0) < 1.0 and absf(radio.player.length - 60.0) < 0.3 and longest < 40.0, "it plays at %.1f of %.1f s, longest picture %.0f ms" % [radio.player.at(), radio.player.length, longest])
 	# Both change a list
@@ -118,12 +143,22 @@ func test_files() -> void:
 	end()
 	begin()
 	check(await until(func() -> bool: return title() == "Mine") and radio.player.at() > 28.0, "after a restart: the same station, the same song, at %.0f s" % radio.player.at())
+	end()
+	write("ask.json", {"number": 8, "at": Time.get_unix_time_from_system() - 9000.0, "do": "tune", "playlist": "ambience"})
+	begin()
+	check(await until(func() -> bool: return radio.stations.tuned == "ambience" and title() != ""), "a station chosen in the manager while the game was closed: on at the next start")
+	radio.tuner.tune("11111111")
+	await wait(0.8)
+	end(); begin()
+	await until(func() -> bool: return title() != "")
+	await wait(1.3)
+	check(title() == "Mine", "and only once")
 	# Its file is taken away while it plays, and then its entry
 	DirAccess.remove_absolute(folder + "/songs/mine.mp3")
 	await wait(1.2)
 	check(title() == "Mine" and radio.player._now.playing, "its file deleted: it plays on")
 	# The end of a song brings the next one
-	radio._play("b2")
+	radio.tuner.play("b2")
 	await until(func() -> bool: return title() == "Short")
 	var t := Time.get_ticks_msec()
 	add_song("mine.mp3")
@@ -131,8 +166,7 @@ func test_files() -> void:
 
 func test_keys() -> void:
 	await _with_stations()
-	radio.stations.tune("11111111")
-	radio._tuned()
+	radio.tuner.tune("11111111")
 	await until(func() -> bool: return title() == "Mine")
 	radio.window.visible = false
 	game.heard.clear()
@@ -188,7 +222,7 @@ func test_clicks() -> void:
 	check(game.heard.is_empty(), "clicks and the wheel on the window give no orders and don't zoom %s" % [game.heard])
 	var knob: Rect2 = radio.window.knob.get_global_rect()
 	var c := knob.get_center()
-	radio.stations.tune("ambience"); radio._tuned()
+	radio.tuner.tune("ambience")
 	mouse(MOUSE_BUTTON_LEFT, true, c + Vector2(30, 0))
 	for i in 19: move(c + Vector2.from_angle(i * PI / 36.0) * (30.0 + i * 12.0))      # leaves the knob and the window meanwhile
 	mouse(MOUSE_BUTTON_LEFT, false, c + Vector2.from_angle(PI / 2.0) * 246.0)
@@ -211,11 +245,11 @@ func test_clicks() -> void:
 func test_dial() -> void:
 	await _with_stations()
 	var s: RefCounted = radio.stations
-	s.tune("ambience"); radio._tuned()
-	await until(func() -> bool: return radio._station == "ambience" and radio.player.song.begins_with("ambience"))
+	radio.tuner.tune("ambience")
+	await until(func() -> bool: return radio.tuner.station() == "ambience" and radio.player.song.begins_with("ambience"))
 	await wait(0.7)
-	radio._do("tune", 0.9)
-	check(s.tuned == "ambience" and s.strength > 0.3 and s.strength < 0.9, "0.9 beside a station: heard through static (%.2f)" % s.strength)
+	radio._do("tune", 0.25)
+	check(s.tuned == "ambience" and s.strength > 0.3 and s.strength < 0.9, "0.25 beside a station: heard through static (%.2f)" % s.strength)
 	await wait(0.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.05 and radio.player._now.volume_linear < 0.95, "both are there: song %.2f, static %.2f" % [radio.player._now.volume_linear, radio.player._static.volume_linear])
 	radio._do("tune", 1.6)
@@ -229,25 +263,29 @@ func test_dial() -> void:
 	check(radio.player._static == null, "and the static is gone")
 	radio._do("tune", -0.2); radio._do("forward", null)
 	check(s.tuned == "22222222", "forward again, although the needle stands a hair off: not the same station")
-	radio._do("tune", -0.3); radio._do("back", null)
-	check(s.tuned == "ambience", "0.3 left of 50.0, so nearer to 49.5: back passes both (%s)" % s.tuned)
+	radio._do("tune", -0.4); radio._do("back", null)
+	check(s.tuned == "ambience", "0.4 left of 50.0, so nearer to 49.5: back passes both (%s)" % s.tuned)
 	radio._do("forward", null)
 	check(s.tuned == "11111111", "forward doesn't jump over a close neighbour"); radio._do("back", null)
 	radio._do("back", null); radio._do("back", null)
 	check(s.tuned == "auto", "Auto is the left end")
 	# A quick turn over everything fetches nothing on the way
-	var asked: int = radio._asked
+	var asked: int = radio.tuner._asked
 	longest = 0.0
 	for i in 50:
 		radio._do("tune", 1.2)
 		await get_tree().process_frame
-	check(radio._asked == asked and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+	check(radio.tuner._asked == asked and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
+	radio.window.visible = true
 	await wait(5.5)
+	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
+	radio.window.visible = false
+	await wait(1.5)
 	check(radio.player._static == null or radio.player._static.volume_linear < 0.1, "left alone between stations, the static goes away by itself")
 	radio._write_state(); await wait(0.3)
 	end(); begin()
-	await until(func() -> bool: return radio._is_ready)
+	await until(func() -> bool: return radio.tuner._is_ready)
 	check(radio.stations.at == 88.0, "after a restart the needle stands where it was")
 	radio._do("back", null)
 	check(radio.stations.tuned == "22222222", "and back finds the last station")
@@ -288,7 +326,7 @@ func test_rough() -> void:
 			4: game.match_over = randf() < 0.3
 			5: radio.set_volume(randf())
 			6: radio._write_state()
-			7: radio._play(radio.stations.songs.keys().pick_random() if not radio.stations.songs.is_empty() else "", randf() * 50.0, randf() < 0.5)
+			7: radio.tuner.play(radio.stations.songs.keys().pick_random() if not radio.stations.songs.is_empty() else "")
 			8: se.game = null if randf() < 0.3 else game
 		if randf() < 0.3: await get_tree().process_frame
 	radio.player.pause(false)
@@ -302,4 +340,8 @@ func test_rough() -> void:
 	var gone := Game.new(); se.game = gone; gone.free()
 	await wait(0.5)
 	check(true, "the game's main object deleted: still running")
+	var other := Node.new(); add_child(other); se.game = other; se.log.clear()
+	await wait(0.5)
+	check(se.log.size() == 1 and "cfg" in se.log[0], "an update took names away: said once (%s)" % [se.log])
+	se.log.clear()
 	se.game = game

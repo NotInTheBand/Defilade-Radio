@@ -147,7 +147,7 @@ def every_check(mods, game, player):
     for path in sorted((HOME / "dev/tests").glob("*.gd")):
         text = path.read_text("utf-8")
         if re.search(r"^extends SceneTree", text, re.M):         # a test that brings everything itself
-            out.append((path.stem, [*kinds[0][1], "--script", str(path)]))
+            out.append((path.stem, [GODOT, "--headless", "--no-header", "--script", str(path)]))
             continue
         for name in re.findall(r"^func (test_\w+)", text, re.M):
             for kind, how in kinds:
