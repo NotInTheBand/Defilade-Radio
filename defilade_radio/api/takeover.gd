@@ -104,16 +104,16 @@ func widget(how: String) -> bool:
 
 
 ## Puts another list in the place of one, or adds one. If it plays, it goes on where it is, for an editor.
-func change_list(name_: String, list: Variant) -> bool:
+func change_list(list_name: String, list: Variant) -> bool:
 	var radio := _open("change_list")
 	if radio == null:
 		return false
-	var entry := _entry_of(radio, name_, list)
+	var entry := _entry_of(radio, list_name, list)
 	if entry.is_empty():
 		return false
 	var one := _one()
-	one.music.queue.all[name_] = entry
-	if one.music.queue.now.get("name", "") == name_:
+	one.music.queue.all[list_name] = entry
+	if one.music.queue.now.get("name", "") == list_name:
 		one.music.queue._known.clear()
 		one.music.changed(entry)
 	return true

@@ -5,7 +5,7 @@ extends Node
 
 const VERSION := 1                   # goes up only if something that worked would stop working
 const MINOR := 0                     # goes up with every new call or option
-const PARTS := ["sounds", "voices", "noises", "places", "chimes", "music", "widget", "playlists"]
+const PARTS := ["sounds", "voices", "noises", "places", "chimes", "music", "widget", "stations"]
 const CONNECT := "defilade_radio_connect"
 const HERE := "defilade_radio_here"
 const GONE := "defilade_radio_gone"
@@ -99,7 +99,7 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 	made._door = self
 	made._n = _last
 	var one := {"ref": weakref(made), "mod": mod, "owner": owner_id, "deck": scripts.deck.new(), "around": scripts.around.new(), "music": scripts.music.new(), "playing": [], "lists": [], "lines": 0,
-		"debug": debug, "found": found, "rests": false, "rests_refused": false, "next": 0, "time": 0.0, "own_clock": false}
+		"debug": debug, "found": found, "rests": false, "room": false, "rests_refused": false, "next": 0, "time": 0.0, "own_clock": false}
 	one.deck.channels = channels
 	one.deck.own_channel = "DefiladeRadioMod%d" % _last
 	one.around.bus = channels.NAMES.sounds

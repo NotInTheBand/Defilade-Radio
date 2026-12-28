@@ -493,18 +493,18 @@ func test_station_files_with_mistakes() -> void:
 func test_station_by_code() -> void:
 	start_radio()
 	var r := plain("m")
-	var s: RefCounted = r.add_playlist({"name": "Bad\u202e[b]\nname" + "x".repeat(200), "mission": "The Long Night", "dial": 54.3, "songs": ["music/fight.wav", {"file": "music/quiet_1.wav", "title": "Low sun"}]})
+	var s: RefCounted = r.add_station({"name": "Bad\u202e[b]\nname" + "x".repeat(200), "mission": "The Long Night", "dial": 54.3, "songs": ["music/fight.wav", {"file": "music/quiet_1.wav", "title": "Low sun"}]})
 	var list: Dictionary = desk().lists[0]
 	same([list.name.length(), list.mission, list.dial, list.songs[1].title], [100, "The Long Night", 54.5, "Low sun"], "a long name is cut")
 	check(not "\n" in list.name and not "\u202e" in list.name, "and harmless")
 	s.remove()
 	same([desk().lists.size(), s.is_there()], [0, false], "gone")
-	same([r.add_playlist({"name": "x"}), r.last_problem()], [null, "wrong_request"], "without songs")
+	same([r.add_station({"name": "x"}), r.last_problem()], [null, "wrong_request"], "without songs")
 
 
 # --- Careless and hostile mods ------------------------------------------------------------------------
 
-# With LOUD=<folder> of far too loud sounds. They aren't in the repository.
+# With LOUD=<folder> of sounds that say they are far louder than a sound can be. They aren't in the repository.
 func test_loud_files() -> void:
 	start_radio()
 	var folder := OS.get_environment("LOUD")
@@ -571,6 +571,18 @@ class Reader extends RefCounted:
 		return PackedByteArray([1, 2, 3])
 
 
+func test_make_room() -> void:
+	start_radio()
+	var r := plain()
+	r.make_room(true)
+	check(desk().hides() and not desk().has_music(), "out of the way, and nothing else")
+	desk().show_again()
+	check(not desk().hides(), "the player brings it back")
+	r.make_room(true)
+	r.close()
+	check(not desk().hides(), "and nobody forgets it")
+
+
 func test_slow_reader() -> void:
 	start_radio()
 	var r := plain()
@@ -593,3 +605,54 @@ func test_many_loads() -> void:
 	for i in 5000:
 		all.append(r.load_sound("sounds/hello.wav"))
 	check(Time.get_ticks_msec() - t < 1500, "5,000 loads in one picture took %d ms" % (Time.get_ticks_msec() - t))
+
+
+# --- The list of names --------------------------------------------------------------------------------
+
+# docs/api.json is what the guides are made from, so it has to say the same as the code.
+func test_list_of_names() -> void:
+	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(home + "/docs/api.json"))
+	var radio: GDScript = load(home + "/mod/api/radio.gd")
+	var takeover: GDScript = load(home + "/mod/api/takeover.gd")
+	var door: GDScript = load(home + "/mod/api/door.gd")
+	same([list.version, list.minor, list.parts], [float(door.VERSION), float(door.MINOR), door.PARTS], "version and parts")
+	for object in list.objects:
+		var script: GDScript = load(home + "/mod/api/" + object.file)
+		var there := script.get_script_method_list().filter(func(m): return not m.name.begins_with("_") and not m.name.begins_with("@")).map(func(m): return [m.name, m.args.map(func(a): return a.name), m.default_args.size()])
+		var said: Array = object.calls.map(func(c): return _parts_of(c.call))
+		if object.name == "radio":            # an empty Callable has no way to be written
+			said = said.map(func(c): return [c[0], c[1], 1] if c[0] == "listen_from" else c)
+			there = there.map(func(c): return [c[0], c[1], 0] if c[0] in ["take_over"] else c)
+		there.sort()
+		said.sort()
+		same(said, there, "the calls of " + object.name)
+		same(object.signals.map(func(s): return s[0]), script.get_script_signal_list().map(func(s): return s.name), "its signals")
+	var options := {"load_sound": radio.CLIP, "load_bytes": radio.CLIP, "say": radio.SAY, "play": radio.PLAY, "noises": radio.NOISES, "prepare_noises": radio.NOISES, "take_over": radio.TAKE, "add_station": radio.STATION}
+	var of_takeover := {"play": takeover.PLAY, "next": takeover.HOW, "stop": takeover.HOW, "set_loudness": takeover.HOW}
+	for object in list.objects:
+		var known: Dictionary = options if object.name == "radio" else (of_takeover if object.name == "takeover" else {})
+		for c in object.calls:
+			var name_: String = _parts_of(c.call)[0]
+			_same_options(c.get("options", []), known.get(name_, {}), "%s.%s" % [object.name, name_])
+	_same_options(list.list_of_songs.options, takeover.LIST, "a list of songs")
+	var codes: Array = list.codes.map(func(c): return c[0])
+	for file in ["radio", "door", "loader", "stations", "takeover"]:
+		for found in RegEx.create_from_string("(?:_wrong\\(.*, |why = |return |_problem = )\"([a-z]+(?:_[a-z]+)*)\"\\)?\\n").search_all(FileAccess.get_file_as_string(home + "/mod/api/%s.gd" % file)):
+			check(found.get_string(1) in codes or found.get_string(1) in ["waiting"], "the code %s is explained" % found.get_string(1))
+
+
+func _parts_of(text: String) -> Array:
+	var args := Array(text.get_slice("(", 1).trim_suffix(")").split(", ", false))
+	return [text.get_slice("(", 0), args.map(func(a): return a.get_slice(" =", 0)), args.filter(func(a): return "=" in a).size()]
+
+
+func _same_options(said: Array, known: Dictionary, where: String) -> void:
+	for o in said:
+		if known.has(o.name):
+			var kind: Array = known[o.name]
+			var is_: Array = [o.kind, o.usual] + ([o.from, o.to] if o.has("from") else []) + ([o.one_of] if o.has("one_of") else [])
+			same(is_, kind, "%s, %s" % [where, o.name])
+		else:
+			check(o.name in ["lists", "songs"], "%s has no option %s" % [where, o.name])
+	for name_ in known:
+		check(said.any(func(o): return o.name == name_), "%s: %s isn't in the list" % [where, name_])
