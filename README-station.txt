@@ -1,7 +1,7 @@
 DEFILADE - RADIO: {STATION}
 
-A station for Defilade - Radio, at {PLACE} on the dial. It needs that mod:
-without it, nothing plays.
+This is a station, at {PLACE} on the dial. To hear it, you need the mod
+Defilade - Radio. Without that mod, nothing plays.
 
 {SONGS}
 
