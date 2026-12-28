@@ -370,7 +370,21 @@ func test_long_list() -> void:
 		_roll(m.window.tin.position + m.window.tin._paper_rect.get_center() * m.window.tin.k, -1)
 	same(m.window.tin.first_row, 12, "nor past the end")
 	same(_reached(), 0, "none of it zooms the battle")
-	# The hint about songs of one's own and "let it again" leave room for two or three.
+	m.window._set_paper("")
+	m.show_({"places": many, "tuned": "s2", "at": 45.8})
+	await _wait(0.6)
+	_click(_on("stations"))
+	same(m.window.tin.first_row, 0, "Auto stays in sight while the station that is on fits below it")
+	m.window._set_paper("")
+	m.show_({"tuned": "s3", "at": 47.2})
+	await _wait(0.6)
+	_click(_on("stations"))
+	same(m.window.tin.first_row, 3, "the next one is shown with the one above it")
+	m.show_({"has_manager": false})
+	same([m.window.tin._has_hint(), m.window.tin._paper_parts.size()], [false, 4], "with more stations than fit, the hint about own songs makes room for them")
+	m.show_({"places": many.slice(0, 2)})
+	same([m.window.tin._has_hint(), m.window.tin._paper_parts.size()], [true, 3], "with two of them it is there")
+	# Whatever else stands on the card, the station that is on can be seen.
 	for mission in [{}, {"state": "no", "title": "The Last Truck", "locked": false, "hides": false}]:
 		for id in ["s0", "s7", "s13", "s14"]:
 			m.window._set_paper("")

@@ -404,12 +404,12 @@ func _do(part: String) -> void:
 	_paint()
 
 
-# The card begins where the needle is.
+# The card begins at the top, with Auto, as long as the station that is on can be seen there. Otherwise just above that one.
 func _to_tuned() -> void:
 	var all: Array = tin.rows()
 	for i in all.size():
 		if all[i].id == _view.tuned:
-			tin.first_row = i - 1           # with the hint and "let it again" only two fit
+			tin.first_row = 0 if i < tin.rows_shown() else i - 1
 
 
 func _turn(at: Vector2) -> void:
