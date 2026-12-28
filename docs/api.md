@@ -187,7 +187,7 @@ Asks the player whether your music may play in place of theirs. For a mission. D
 | `title` | a text | "" | Needed. What the player reads in the question, such as the mission's name. |
 | `lists` | a Dictionary |  | Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs". |
 | `music` | true or false | true | false: only the widget is meant, not the music. |
-| `hide_widget` | true or false | false | Asks to hide the radio on the screen, too. The player's key J brings it back at any time. |
+| `hide_widget` | true or false | false | Asks to hide the radio on the screen, too. The player's key (J, if they haven't changed it) brings it back at any time. |
 | `own_question` | true or false | false | You show the question in your own window, such as a briefing, and pass the answer on with `reply`. Then Radio doesn't ask as well. |
 
 ### `add_station(options)` → station
@@ -208,7 +208,7 @@ The player's own music waits, for a film or while somebody listens to something 
 
 ### `make_room(what)` → bool
 
-The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key J brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
+The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
 
 ## A sound
 
@@ -343,7 +343,7 @@ The player's own radio plays for a while, your music goes on unheard. `false`: y
 
 ### `widget(how)` → bool
 
-`"shown"`, `"hidden"` (only with `hide_widget`) or `"locked"`: no next song and no turning. The volume and "Take back" always work.
+`"shown"`, `"hidden"` (only with `hide_widget`) or `"locked"`: no next song and no turning. The volume and "Take back" always work. Without it, a player who turns the knob takes the radio back, and `answer()` is `"no"`.
 
 ### `change_list(list_name, list)` → bool
 

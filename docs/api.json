@@ -612,7 +612,7 @@
        "name": "hide_widget",
        "kind": "true or false",
        "usual": false,
-       "text": "Asks to hide the radio on the screen, too. The player's key J brings it back at any time."
+       "text": "Asks to hide the radio on the screen, too. The player's key (J, if they haven't changed it) brings it back at any time."
       },
       {
        "name": "own_question",
@@ -671,7 +671,7 @@
      "call": "make_room(what)",
      "gives": "bool",
      "since": "1.0",
-     "text": "The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key J brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead."
+     "text": "The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead."
     }
    ]
   },
@@ -957,7 +957,7 @@
      "call": "widget(how)",
      "gives": "bool",
      "since": "1.0",
-     "text": "`\"shown\"`, `\"hidden\"` (only with `hide_widget`) or `\"locked\"`: no next song and no turning. The volume and \"Take back\" always work."
+     "text": "`\"shown\"`, `\"hidden\"` (only with `hide_widget`) or `\"locked\"`: no next song and no turning. The volume and \"Take back\" always work. Without it, a player who turns the knob takes the radio back, and `answer()` is `\"no\"`."
     },
     {
      "call": "change_list(list_name, list)",

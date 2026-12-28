@@ -357,7 +357,7 @@ What you get when you connect, one for each mod. **Keep it in a variable of your
   - `title` (a text): Needed. What the player reads in the question, such as the mission's name.
   - `lists` (a Dictionary): Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs".
   - `music` (true or false; usual true): false: only the widget is meant, not the music.
-  - `hide_widget` (true or false; usual false): Asks to hide the radio on the screen, too. The player's key J brings it back at any time.
+  - `hide_widget` (true or false; usual false): Asks to hide the radio on the screen, too. The player's key (J, if they haven't changed it) brings it back at any time.
   - `own_question` (true or false; usual false): You show the question in your own window, such as a briefing, and pass the answer on with `reply`. Then Radio doesn't ask as well.
 - `add_station(options)` → station: A station of your own on the player's dial. It asks for nothing, because nobody has to tune in. At most 10 for each mod. Without any code: see "A station without code".
   - `name` (a text): Needed. What stands on the dial.
@@ -366,7 +366,7 @@ What you get when you connect, one for each mod. **Keep it in a variable of your
   - `mission` (a text): The title of the mission it belongs to. Then the player sees that it goes away with it.
   - `shuffle` (true or false; usual false): In another order each time.
 - `rest(on)`: The player's own music waits, for a film or while somebody listens to something in your window. Say `rest(false)` afterwards. The player can go on with their music at any time.
-- `make_room(what)` → bool: The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key J brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
+- `make_room(what)` → bool: The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
 
 ### A sound
 
@@ -418,7 +418,7 @@ From `take_over`. **Call everything at once, without asking for the answer first
   - options as for `next`
 - `lend(on = true, options = {})` → bool: The player's own radio plays for a while, your music goes on unheard. `false`: you are back. Meanwhile a `play` with `back` is heard once, and then the player's radio goes on.
   - `after` (true or false; usual false): Only at the end of the song that plays.
-- `widget(how)` → bool: `"shown"`, `"hidden"` (only with `hide_widget`) or `"locked"`: no next song and no turning. The volume and "Take back" always work.
+- `widget(how)` → bool: `"shown"`, `"hidden"` (only with `hide_widget`) or `"locked"`: no next song and no turning. The volume and "Take back" always work. Without it, a player who turns the knob takes the radio back, and `answer()` is `"no"`.
 - `change_list(list_name, list)` → bool: Puts another list in the place of one, or adds one. If it plays, it goes on where it is. For editors.
 - `near_end(song, seconds = 4.0)` → bool: To the last seconds of a song of the list that plays, to hear how it goes on. `song` is its `place` in `playing()`. For editors.
 - `playing(pauses = false)` → Dictionary: `{"list", "song", "place", "title", "at", "seconds", "since", "rests"}`, also while it isn't heard. `song` counts from 0 in your list, `place` in the order they play now, and `since` is how long the list has played. `{}` is silence. With `true` you also get it in a pause between two songs: then it is about the song that comes, and `rests` says in how many seconds.
