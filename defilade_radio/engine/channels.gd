@@ -140,6 +140,7 @@ func _set_loud(name_: String, to: float) -> void:
 
 
 func _process(seconds: float) -> void:
+	seconds = minf(seconds / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 1.0 / 60.0     # as long as it takes, however fast the battle runs
 	_since = 0.0 if not _speak.is_empty() else _since + seconds
 	var wanted: float = _speak.values().max() if not _speak.is_empty() else _quiet if _since < STAYS_DOWN else 0.0
 	var before := [_quiet, _back]
