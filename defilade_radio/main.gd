@@ -79,6 +79,8 @@ func _mod_init(the_api: Object) -> void:
 	missions.say.connect(func(m: Dictionary) -> void: api.emit("defilade_radio", m))
 	missions.changed.connect(_mission_changed)
 	hands = _add("hands")
+	hands.is_asked = func() -> bool: return missions.asks()
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
@@ -115,11 +117,12 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"tune", "forward", "back", "next", "station":
+		"tune", "turn_to", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
 				"tune": tuner.turn(value)
+				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"next": tuner.next_song()

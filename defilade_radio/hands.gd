@@ -1,5 +1,6 @@
 extends Node
-## The radio's key. Tapped it opens the window. Held: the wheel is the volume, left and right turn the dial. With Shift: the next song.
+## The radio's key. Tapped it opens the window. Held: the wheel, up and down are the volume, left and right the station. With Shift: the
+## next song. While a mission asks for the radio, held with 1 it says yes and with 2 no.
 ## It hears before the game's camera and commands do, and keeps from them only what was meant for the radio.
 
 signal tapped
@@ -7,17 +8,22 @@ signal next_song
 signal louder(steps: int)
 signal tuned(steps: int)
 signal held(yes: bool)
+signal answered(yes: bool)           # to a mission's question
 
 const TAP := 0.25
 
-var key := KEY_J
+## Which key it is right now, 0 while it belongs to somebody else. The player can move it, so it is asked for at each press.
+var key_now := func() -> int: return KEY_J
 var is_typing := Callable()
+var is_asked := Callable()           # whether a mission waits for an answer
 var window: CanvasLayer              # window.gd
 
 var _down := false
+var _held_key := 0                   # the one that went down: only letting go of that one counts
 var _since := 0
 var _used := false                   # something was done meanwhile, so letting go isn't a tap
 var _is_held := false
+var _answered := 0                   # 1 or 2, until that key is up again
 var _drag := false                   # a button went down beside our window
 
 
@@ -34,19 +40,16 @@ func _process(_seconds: float) -> void:
 func _notification(what: int) -> void:
 	# Whoever goes to another window lets go of the key there, and we never hear of it.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_answered = 0
 		_let_go(true)
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and (e.physical_keycode == key or e.physical_keycode == 0 and e.keycode == key):
+	if _down and e is InputEventKey and _is(e, _held_key):
 		if not e.pressed:
-			if _down:
-				_let_go(false)
-				_take()
-			return
-		if _down:
-			_take()                          # it repeats itself while it is held
-			return
+			_let_go(false)
+		_take()                              # or it repeats itself while it is held
+	elif not _down and e is InputEventKey and e.pressed and _is(e, key_now.call()):
 		if e.echo or e.ctrl_pressed or e.alt_pressed or e.meta_pressed or is_typing.is_valid() and is_typing.call():
 			return
 		_take()
@@ -54,6 +57,7 @@ func _input(e: InputEvent) -> void:
 			next_song.emit()
 			return
 		_down = true
+		_held_key = key_now.call()
 		_used = false
 		_since = Time.get_ticks_msec()
 	elif _down and e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -66,6 +70,23 @@ func _input(e: InputEvent) -> void:
 		_take()
 		if e.pressed and not e.echo:
 			tuned.emit(1 if e.keycode == KEY_RIGHT else -1)
+	elif _down and e is InputEventKey and e.keycode in [KEY_UP, KEY_DOWN]:
+		_used = true
+		_take()
+		if e.pressed:
+			louder.emit(1 if e.keycode == KEY_UP else -1)
+	elif _answered > 0 and e is InputEventKey and _digit(e) == _answered and (e.echo or not e.pressed):
+		_take()                              # the rest of that press, although nobody asks any more
+		if not e.pressed:
+			_answered = 0
+	elif _down and e is InputEventKey and _digit(e) > 0:
+		_used = true                         # also a moment too late for an answer, that wasn't a tap
+		if not is_asked.is_valid() or not is_asked.call():
+			return                           # the game's
+		_take()
+		if e.pressed and not e.echo:
+			_answered = _digit(e)
+			answered.emit(_answered == 1)
 	elif e is InputEventMouseButton and window.visible and e.button_index <= MOUSE_BUTTON_MIDDLE:
 		# A frame drawn around soldiers mustn't get stuck on our window: while a button is down that went down beside it, it isn't there.
 		if e.pressed and not window.rect().has_point(e.position):
@@ -73,6 +94,19 @@ func _input(e: InputEvent) -> void:
 		elif not e.pressed:
 			_drag = false
 		window.set_through(_drag)
+
+
+# By what is written on the key, like the game and DefiladeSE. Where that is no Latin letter, by its place on the keyboard.
+static func _is(e: InputEventKey, key: int) -> bool:
+	return key != 0 and (e.keycode == key or e.physical_keycode == key and (e.keycode == 0 or e.keycode > 127 and e.keycode < KEY_SPECIAL))
+
+
+# 1 or 2, else 0. By its place: a French keyboard has other signs there.
+static func _digit(e: InputEventKey) -> int:
+	for i in [1, 2]:
+		if e.physical_keycode == KEY_0 + i or e.physical_keycode == 0 and e.keycode == KEY_0 + i or e.keycode == KEY_KP_0 + i:
+			return i
+	return 0
 
 
 func _take() -> void:
