@@ -20,7 +20,7 @@ var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
 var _at := Vector2.INF               # where the radio stands, for this size and screen
-var _for := [Vector2.ZERO, Vector2.ZERO]
+var _for := []
 
 
 func setup(the_api: Object) -> void:
@@ -129,33 +129,29 @@ func _tell(what: String) -> void:
 
 # --- The place -------------------------------------------------------------------------------------------
 
-## Where a window of this size stands: at the bottom right, or at the free place nearest to it if the game's panels or something of another mod is
-## there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something else. Without a free place it
-## stands where it covers least.
-func place(size: Vector2, screen: Vector2, game: Variant = null) -> Vector2:
+## Where a window of this size stands: on the lower edge at the right, or at the free place on that edge nearest to it if the game's panels or
+## something of another mod is there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something
+## else. Without a free place it stands where it covers least. The open radio's size counts for the hidden one too, so that it slides straight down.
+func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vector2(MARGIN, MARGIN)) -> Vector2:
 	var taken := _panels(game)
 	if kept_free.is_valid():
 		taken.append_array(kept_free.call())
-	if _for[0] == size and _for[1] == screen and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
+	if _for == [size, screen, margin] and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
 		return _at
-	_for = [size, screen]
-	var corner := (screen - size - Vector2(MARGIN, MARGIN)).max(Vector2.ZERO)
-	var xs := [corner.x]
-	var ys := [corner.y]
-	for r in taken:
-		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
-		ys.append_array([r.position.y - GAP - size.y, r.end.y + GAP])
+	_for = [size, screen, margin]
+	var corner := (screen - size - margin).max(Vector2.ZERO)
 	var least := INF
 	_at = corner
+	var xs := [corner.x]
+	for r in taken:
+		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
 	for x: float in xs:
-		for y: float in ys:
-			var at := Vector2(x, y)
-			if at != corner and (x < GAP or y < GAP or x > corner.x or y > corner.y):
-				continue
-			var worth := _covered(Rect2(at, size), taken) * 1000.0 + at.distance_to(corner)
-			if worth < least:
-				least = worth
-				_at = at
+		if x != corner.x and (x < GAP or x > corner.x):
+			continue
+		var worth := _covered(Rect2(Vector2(x, corner.y), size), taken) * 1000.0 + corner.x - x
+		if worth < least:
+			least = worth
+			_at = Vector2(x, corner.y)
 	return _at
 
 
