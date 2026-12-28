@@ -18,6 +18,8 @@ const NOISES := {"kind": ["a text", "", ["blip", "soft", "mumble", "gruff", "squ
 	"seconds": ["a number", 0.0, 0.0, 600.0]}
 const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_widget": ["true or false", false], "own_question": ["true or false", false]}
 const STATION := {"name": ["a text", ""], "mission": ["a text", ""], "dial": ["a number", 0.0, 30.0, 87.5], "shuffle": ["true or false", false]}
+const TEXTS := [TYPE_STRING, TYPE_STRING_NAME]
+const NUMBERS := [TYPE_FLOAT, TYPE_INT]
 const MOST_PLAYING := 120             # as many as around.gd takes
 const MOST_LISTS := 10
 const MOST_SONGS := 100              # in one playlist
@@ -25,6 +27,7 @@ const MOST_SONGS := 100              # in one playlist
 var _door                            # door.gd. May be gone
 var _n := 0
 var _problem := ""
+var _station_call := "add_station"     # what the log calls it: the name of the file, for a station without a script
 
 
 ## False once Radio or your mod is gone. Then ask Radio again when `defilade_radio_here` comes.
@@ -38,8 +41,8 @@ func info() -> Dictionary:
 
 
 ## Whether this Radio has a part, such as "music". Ask for parts that came after version 1.0.
-func has(part: String) -> bool:
-	return not _one().is_empty() and part in _door.PARTS
+func has(part: Variant) -> bool:
+	return _takes("has", part, TEXTS, "a text") and str(part) in _door.PARTS
 
 
 ## Why the last call did nothing, as a code, or "". A call that worked empties it.
@@ -48,19 +51,19 @@ func last_problem() -> String:
 
 
 ## What the player has set for "music", "voices", "noises", "sounds" or "signals", 0 to 1. Radio applies it by itself.
-func volume(kind: String) -> float:
-	if not _may("volume"):
+func volume(kind: Variant) -> float:
+	if not _takes("volume", kind, TEXTS, "a text"):
 		return 0.0
-	if not kind in KINDS:
-		return _wrong("volume: \"%s\" is none of %s." % [kind.left(40), ", ".join(KINDS)], 0.0)
+	if not str(kind) in KINDS:
+		return _wrong("volume: \"%s\" is none of %s." % [str(kind).left(40), ", ".join(KINDS)], 0.0)
 	return _door.channels.volumes[kind] / 100.0
 
 
 # --- Sounds -------------------------------------------------------------------------------------------
 
 ## A file inside of your mod's folder, such as "sounds/rain.ogg". Always gives a sound; ask its `why()` if nothing is heard.
-func load_sound(file: String, options: Variant = null) -> RefCounted:
-	return _load("load_sound", file, null, options)
+func load_sound(file: Variant, options: Variant = null) -> RefCounted:
+	return _load("load_sound", str(file), null, options) if _takes("load_sound", file, TEXTS, "the name of a file as a text") else null
 
 
 ## The same from the bytes of a file, for one that lies elsewhere. Better than the bytes: a function that reads and gives them. It runs
@@ -73,8 +76,8 @@ func load_bytes(bytes: Variant, options: Variant = null) -> RefCounted:
 
 ## Looks through the bytes of a sound file: {"why", "kind", "seconds", "rate", "channels"}. `why` is "" for one that can be played, else a sentence.
 ## Takes a moment with a large file, and works on a thread of your own, too.
-func check_bytes(bytes: PackedByteArray) -> Dictionary:
-	if not _may("check_bytes"):
+func check_bytes(bytes: Variant) -> Dictionary:
+	if not _takes("check_bytes", bytes, [TYPE_PACKED_BYTE_ARRAY], "a PackedByteArray"):
 		return {}
 	var x: Dictionary = _door.scripts.media.look_through(bytes)
 	return {"why": x.why, "kind": x.get("kind", ""), "seconds": x.get("seconds", 0.0), "rate": x.get("rate", 0), "channels": x.get("channels", 0)}
@@ -111,20 +114,20 @@ func play(sounds: Variant, options: Variant = null) -> RefCounted:
 
 
 ## A short tone of Radio's own: "new", "done", "failed" or "ask". Never two within a second, except with `urgent`.
-func chime(kind: String, urgent := false) -> bool:
-	if not _may("chime"):
+func chime(kind: Variant, urgent: Variant = false) -> bool:
+	if not _takes("chime", kind, TEXTS, "a text"):
 		return false
-	var stream: AudioStream = _door.chime.of(kind)
+	var stream: AudioStream = _door.chime.of(str(kind))
 	if stream == null:
-		return _wrong("chime: \"%s\" is none of %s." % [kind.left(40), ", ".join(_door.chime.NOTES.keys())], false)
-	_one().deck.signal_with(stream, urgent)
+		return _wrong("chime: \"%s\" is none of %s." % [str(kind).left(40), ", ".join(_door.chime.NOTES.keys())], false)
+	_one().deck.signal_with(stream, is_same(urgent, true))
 	return true
 
 
 ## Only for a mod with a battle time of its own: what it says, in seconds, in every step. Whatever has "pauses" then waits while this
 ## stands still, and "starts" counts by it. Without any call, "pauses" follows the pause of the game.
-func clock(seconds: float) -> void:
-	if _may("clock") and is_finite(seconds):
+func clock(seconds: Variant) -> void:
+	if _takes("clock", seconds, NUMBERS, "a number") and is_finite(seconds):
 		_one().own_clock = true
 		_one().deck.step(seconds)
 		_one().around.step(seconds)
@@ -132,14 +135,14 @@ func clock(seconds: float) -> void:
 
 ## From where sounds with a place are heard, if not from the game's camera: a function that gives {"at": Vector3, "high": metres above
 ## it}, or null for nowhere. Then no side is heard. Without an argument the camera counts again.
-func listen_from(where := Callable()) -> void:
-	if _may("listen_from"):
+func listen_from(where: Variant = Callable()) -> void:
+	if _takes("listen_from", where, [TYPE_CALLABLE], "a function"):
 		_one().around.ear = where
 
 
 ## Ends all voices and sounds that your mod began. Not the music of `take_over`.
-func stop_all(fade := 0.0) -> void:
-	if _may("stop_all"):
+func stop_all(fade: Variant = 0.0) -> void:
+	if _takes("stop_all", fade, NUMBERS, "a number"):
 		for playing in _one().playing.duplicate():
 			playing.stop(fade)
 
@@ -153,9 +156,10 @@ func close() -> void:
 # --- Talking noises -----------------------------------------------------------------------------------
 
 ## A sound that talks this text in short noises, as in an old game, for `say`. Null for a text without a letter.
-func noises(text: String, options: Variant = null) -> RefCounted:
-	if not _may("noises"):
+func noises(text: Variant, options: Variant = null) -> RefCounted:
+	if not _takes("noises", text, TEXTS, "a text"):
 		return null
+	text = str(text)
 	var o := _read("noises", options, NOISES)
 	if text.length() > 2000:
 		return _wrong("noises: the text is longer than 2000 letters.", null, "too_large")
@@ -169,8 +173,10 @@ func noises(text: String, options: Variant = null) -> RefCounted:
 
 
 ## When each letter of the text should appear, in seconds, so that text and noises go together.
-func noise_times(text: String, seconds := 0.0) -> PackedFloat32Array:
-	return _door.scripts.noises.times(text.left(2000), seconds if seconds > 0.0 and is_finite(seconds) else INF) if _may("noise_times") else PackedFloat32Array()
+func noise_times(text: Variant, seconds: Variant = 0.0) -> PackedFloat32Array:
+	if not _takes("noise_times", text, TEXTS, "a text") or not _takes("noise_times", seconds, NUMBERS, "a number as its second"):
+		return PackedFloat32Array()
+	return _door.scripts.noises.times(str(text).left(2000), seconds if seconds > 0.0 and is_finite(seconds) else INF)
 
 
 ## These noises will be needed soon. They are then made bit by bit, or the first line of a voice makes one picture late.
@@ -181,8 +187,8 @@ func prepare_noises(options: Variant = null) -> void:
 
 
 ## Voices for several people, so that no two sound alike: {"anna": {"kind", "pitch"}}. `people`: name -> {} or what you have chosen for them.
-func noise_voices(people: Dictionary) -> Dictionary:
-	if not _may("noise_voices"):
+func noise_voices(people: Variant) -> Dictionary:
+	if not _takes("noise_voices", people, [TYPE_DICTIONARY], "a Dictionary"):
 		return {}
 	var asked := {}
 	for who in people:
@@ -198,26 +204,29 @@ func noise_voices(people: Dictionary) -> Dictionary:
 func take_over(options: Variant = null) -> RefCounted:
 	if not _may("take_over"):
 		return null
-	var o := _read("take_over", _without(options, "lists"), TAKE)
+	var o := _read("take_over", _without(options, "lists"), TAKE, ["lists"])
 	if o.title == "":
 		return _wrong("take_over: it needs a \"title\", which the player reads.", null, "wrong_request")
 	if not o.music and not o.hide_widget:
 		return _wrong("take_over: neither music nor the widget is asked for.", null, "wrong_request")
 	var made: RefCounted = _door.scripts.takeover.new()
-	made._begin(self, o, options.get("lists") if options is Dictionary else null)
+	if not made._begin(self, o, options.get("lists") if options is Dictionary else null):
+		return _wrong("take_over: \"lists\" has no song that can be played, so nobody was asked. It needs {\"quiet\": [\"music/quiet.ogg\"]}, or \"music\": false.", null, "wrong_request")
 	_door.desk.add(made)
 	return made
 
 
 ## A station of your own that the player finds on the dial while your mod wants it. It asks for nothing, because nobody has to tune in.
 ## {"name", "songs"}: each song a sound or a file. A file is only read once somebody listens.
-func add_station(options: Dictionary) -> RefCounted:
-	if not _may("add_station"):
+func add_station(options: Variant) -> RefCounted:
+	if not _takes(_station_call, options, [TYPE_DICTIONARY], "a Dictionary"):
 		return null
-	var o := _read("add_station", _without(options, "songs"), STATION)
-	var songs := _songs_of("add_station", options.get("songs"), true)
-	if o.name == "" or songs.is_empty():
-		return _wrong("add_station: it needs a \"name\" and \"songs\" with at least one song.", null, "wrong_request")
+	var o := _read(_station_call, _without(options, "songs"), STATION, ["songs"])
+	var songs := _songs_of(_station_call, options.get("songs"), true)
+	if o.name == "":
+		return _wrong("%s: it needs a \"name\"." % _station_call, null, "wrong_request")
+	if songs.is_empty():
+		return _wrong("%s: it needs \"songs\" with at least one song." % _station_call, null, "wrong_request")
 	if _one().lists.size() >= MOST_LISTS:
 		return _wrong("add_station: there are %d already." % MOST_LISTS, null, "too_many")
 	var made: RefCounted = _door.scripts.playlist.new()
@@ -234,8 +243,8 @@ func add_station(options: Dictionary) -> RefCounted:
 
 
 ## The player's music waits, for a film or while somebody listens to something in your window. The player can go on with it at any time.
-func rest(on: bool) -> void:
-	if _may("rest"):
+func rest(on: Variant) -> void:
+	if _takes("rest", on, [TYPE_BOOL], "true or false"):
 		var one := _one()
 		if not on:
 			one.rests_refused = false      # the player has gone on with their music: only a new wish counts
@@ -277,6 +286,15 @@ func _may(_call: String) -> bool:
 	return _problem == ""
 
 
+# Whether the call may go on with this value. A type in the call itself would let Godot refuse it before we could say a word.
+func _takes(call_: String, value: Variant, kinds: Array, what: String) -> bool:
+	if not _may(call_):
+		return false
+	if typeof(value) in kinds:
+		return true
+	return _wrong("%s: it needs %s, not %s." % [call_, what, "null" if value == null else type_string(typeof(value))], false)
+
+
 func _wrong(text: String, out: Variant, code := "wrong_value") -> Variant:
 	_problem = code
 	if text != "":
@@ -284,8 +302,8 @@ func _wrong(text: String, out: Variant, code := "wrong_value") -> Variant:
 	return out
 
 
-func _read(call_: String, options: Variant, known: Dictionary) -> Dictionary:
-	return _door.options.read(call_, options, known, func(text: String) -> void: _wrong(text, null))
+func _read(call_: String, options: Variant, known: Dictionary, also := []) -> Dictionary:
+	return _door.options.read(call_, options, known, func(text: String) -> void: _wrong(text, null), also)
 
 
 static func _without(options: Variant, name_: String) -> Variant:
@@ -322,6 +340,7 @@ func _load(call_: String, file: String, bytes: Variant, options: Variant, later 
 		sound._bytes = bytes
 	sound._title = o.title if o.title != "" else _door.options.plain(file.get_file().get_basename())
 	sound._artist = o.artist
+	sound._given = file.left(200) if file != "" else sound._title
 	sound._seconds = o.seconds
 	sound._clip = {"gain": o.gain, "from": o.from}
 	if o.to > 0.0:
@@ -358,16 +377,30 @@ func _sounds_of(call_: String, given: Variant) -> Array:
 # Songs may be sounds or files, or {"file", "title", ...}. `later`: a file is read once somebody asks for its stream.
 func _songs_of(call_: String, given: Variant, later := false) -> Array:
 	var out := []
+	var problem := _problem              # the first thing that was wrong is what `last_problem` says in the end
+	if given != null and not given is Array:
+		_wrong("%s: \"songs\" has to be an Array." % call_, null)
 	for song in given if given is Array else []:
 		if song is String or song is Dictionary and song.get("file") is String:
 			song = _load("load_sound", song if song is String else song.file, null, null if song is String else _without(song, "file"), later)
 		if _is_sound(song):
 			out.append(song)
+			if later and song.is_loading() and not _is_there(song):
+				_wrong("%s: %s isn't there." % [call_, song._given], null, "no_file")
 		else:
 			_wrong("%s: a song has to be a file or a sound from load_sound." % call_, null)
+		if problem == "":
+			problem = _problem
 		if out.size() >= MOST_SONGS:
 			break
+	if problem != "":
+		_problem = problem
 	return out
+
+
+# False if we know already that nothing will come of it. A path that was refused is never looked at.
+func _is_there(sound: RefCounted) -> bool:
+	return sound.is_ready() or sound.is_loading() and (sound._file == "" or FileAccess.file_exists(sound._file))
 
 
 func _voice(o: Dictionary) -> Dictionary:

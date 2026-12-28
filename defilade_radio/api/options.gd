@@ -8,8 +8,8 @@ const PLACE := "a Vector3"
 const OFTEN := "a number or true"
 
 
-## `known`: name -> [kind, usual, least, most] or [TEXT, usual, [allowed]]. `tell`: (text). Always gives all names.
-func read(call_: String, given: Variant, known: Dictionary, tell: Callable) -> Dictionary:
+## `known`: name -> [kind, usual, least, most] or [TEXT, usual, [allowed]]. `tell`: (text). Always gives all names. `also`: names that the call looks at itself.
+func read(call_: String, given: Variant, known: Dictionary, tell: Callable, also := []) -> Dictionary:
 	var out := {}
 	for name_ in known:
 		out[name_] = known[name_][1]
@@ -19,7 +19,7 @@ func read(call_: String, given: Variant, known: Dictionary, tell: Callable) -> D
 		return out
 	for name_ in given:
 		if not known.has(name_):
-			tell.call("%s: there is no option \"%s\". It knows: %s." % [call_, str(name_).left(40), ", ".join(known.keys())])
+			tell.call("%s: there is no option \"%s\". It knows: %s." % [call_, str(name_).left(40), ", ".join(also + known.keys())])
 			continue
 		var kind: Array = known[name_]
 		var value: Variant = given[name_]

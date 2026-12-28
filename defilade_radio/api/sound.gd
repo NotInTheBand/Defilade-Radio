@@ -17,6 +17,7 @@ var _bytes := PackedByteArray()
 var _reader := Callable()            # gives the bytes, if the mod reads them itself
 var _clip := {}                      # gain, from, to
 var _title := ""
+var _given := ""                     # what the log calls it: the file as the mod wrote it
 var _artist := ""
 var _n := 0                          # of the mod
 

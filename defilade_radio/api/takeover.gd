@@ -55,16 +55,22 @@ func hides_widget() -> bool:
 
 ## Only after `own_question`: what the player pressed in your own window. Once for each takeover, while `answer()` is "asking". Never your own
 ## idea: whoever has said no has said no. False if there is nothing to answer.
-func reply(yes: bool) -> bool:
-	return _open("reply") != null and _door.desk.reply(self, yes)
+func reply(yes: Variant) -> bool:
+	var radio := _open("reply")
+	if radio == null or not radio._takes("reply", yes, [TYPE_BOOL], "true or false"):
+		return false
+	if not _asks_itself:
+		return radio._wrong("reply: only after take_over with \"own_question\": true. Now Radio asks the player.", false, "wrong_request")
+	return _door.desk.reply(self, yes)
 
 
 ## Plays one of your `lists` in place of what played before.
 ## A list that plays already goes on, also with another "seed": call `stop` first to begin it anew.
-func play(list: String, options: Variant = null) -> bool:
+func play(list: Variant, options: Variant = null) -> bool:
 	var radio := _open("play")
-	if radio == null:
+	if radio == null or not radio._takes("play", list, radio.TEXTS, "the name of a list"):
 		return false
+	list = str(list)
 	if not _songs.has(list):
 		return radio._wrong("play: there is no list \"%s\", only: %s." % [list.left(40), ", ".join(_songs.keys())], false)
 	var o: Dictionary = radio._read("play", options, PLAY)
@@ -84,18 +90,18 @@ func stop(options: Variant = null) -> bool:
 
 
 ## 0 to 1, of what the player has set. Never louder than that.
-func set_loudness(value: float, options: Variant = null) -> bool:
+func set_loudness(value: Variant, options: Variant = null) -> bool:
 	var radio := _open("set_loudness")
-	if radio == null or not is_finite(value):
+	if radio == null or not radio._takes("set_loudness", value, radio.NUMBERS, "a number") or not is_finite(value):
 		return false
 	return _how("set_loudness", options, {"m": "music_loudness", "loudness": clampf(value, 0.0, 1.0) * 100.0})
 
 
 ## True: the player's own radio plays for a while. Your music goes on without being heard. False: you are back.
 ## Meanwhile `play` with "back" is heard once, and then the player's radio goes on.
-func lend(on := true, options: Variant = null) -> bool:
+func lend(on: Variant = true, options: Variant = null) -> bool:
 	var radio := _open("lend")
-	if radio == null:
+	if radio == null or not radio._takes("lend", on, [TYPE_BOOL], "true or false"):
 		return false
 	var o: Dictionary = radio._read("lend", options, LEND)
 	_piece = {}
@@ -107,10 +113,11 @@ func lend(on := true, options: Variant = null) -> bool:
 
 
 ## "shown", "hidden" (only if you asked with "hide_widget") or "locked" (no next and no choosing). Volume and taking the radio back always work.
-func widget(how: String) -> bool:
+func widget(how: Variant) -> bool:
 	var radio := _open("widget")
-	if radio == null:
+	if radio == null or not radio._takes("widget", how, radio.TEXTS, "a text"):
 		return false
+	how = str(how)
 	if not how in ["shown", "hidden", "locked"]:
 		return radio._wrong("widget: \"%s\" is none of shown, hidden, locked." % how.left(40), false)
 	if how == "hidden" and not _wants_hidden:
@@ -121,10 +128,11 @@ func widget(how: String) -> bool:
 
 
 ## Puts another list in the place of one, or adds one. If it plays, it goes on where it is, for an editor.
-func change_list(list_name: String, list: Variant) -> bool:
+func change_list(list_name: Variant, list: Variant) -> bool:
 	var radio := _open("change_list")
-	if radio == null:
+	if radio == null or not radio._takes("change_list", list_name, radio.TEXTS, "the name of a list"):
 		return false
+	list_name = str(list_name)
 	var entry := _entry_of(radio, list_name, list)
 	if entry.is_empty():
 		return false
@@ -137,10 +145,11 @@ func change_list(list_name: String, list: Variant) -> bool:
 
 
 ## To the last seconds of a song of the list that plays, for whoever wants to hear how it goes on. `song` counts in the order they play now.
-func near_end(song: int, seconds := 4.0) -> bool:
-	if _open("near_end") == null or playing(true).is_empty():
+func near_end(song: Variant, seconds: Variant = 4.0) -> bool:
+	var radio := _open("near_end")
+	if radio == null or not radio._takes("near_end", song, radio.NUMBERS, "a number") or not radio._takes("near_end", seconds, radio.NUMBERS, "a number as its second") or playing(true).is_empty():
 		return false
-	_one().music.to_the_change(song, clampf(seconds, 0.0, 60.0) if is_finite(seconds) else 4.0)
+	_one().music.to_the_change(int(song), clampf(seconds, 0.0, 60.0) if is_finite(seconds) else 4.0)
 	_begins = _one().music.queue.now.at
 	return true
 
@@ -172,7 +181,8 @@ func end() -> void:
 
 # --- For Radio itself ---------------------------------------------------------------------------------
 
-func _begin(radio: RefCounted, o: Dictionary, lists: Variant) -> void:
+# False if it asks for the music and has none that could be played. A list without a song is silence, and that may be all it wants.
+func _begin(radio: RefCounted, o: Dictionary, lists: Variant) -> bool:
 	_radio = weakref(radio)
 	_door = radio._door
 	_n = radio._n
@@ -188,10 +198,16 @@ func _begin(radio: RefCounted, o: Dictionary, lists: Variant) -> void:
 		var entry := _entry_of(radio, name_, lists[name_])
 		if not entry.is_empty():
 			entries[name_] = entry
+	var all := []
+	for name_ in entries:
+		all.append_array(_songs[name_])
+	if _wants_music and (entries.is_empty() or not all.is_empty() and not all.any(radio._is_there)):
+		return false
 	var one := _one()
 	one.music.begin(entries, func(file: String) -> AudioStream: return _door.loader.stream_of(_by_file[file]) if _by_file.has(file) and _by_file[file].is_ready() else null,
 		func(file: String) -> float: return _by_file[file].seconds() if _by_file.has(file) else 0.0)
 	one.music.is_coming = func(file: String) -> bool: return _by_file.has(file) and _by_file[file].why() == "" and _door.loader.stream_of(_by_file[file]) == null
+	return true
 
 
 # A list as the queue wants it, {} if it is none.

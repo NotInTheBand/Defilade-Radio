@@ -31,6 +31,7 @@ var _all := {}                       # number -> {"ref", "mod", "owner", "deck",
 var _last := 0
 var _look := 0.0
 var _open := false
+var _refused := ""                   # why the last connection was refused, as a sentence for the log
 var _screen := true
 
 
@@ -79,6 +80,8 @@ func _connect_mod(ask: Variant) -> void:
 	ask["minor_there"] = MINOR
 	ask["why"] = _why_not(ask)
 	if ask.why != "":
+		if _refused != "":
+			_write(ask.api.mod_id if _is_known(ask.get("api")) else "A mod", "%s: %s" % [CONNECT, _refused], is_same(ask.get("debug"), true))
 		return
 	var mod: String = ask.api.mod_id
 	var owner_ = _owner(mod)
@@ -115,18 +118,28 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 
 
 func _why_not(ask: Dictionary) -> String:
-	if not _is_known(ask.get("api")) or not ask.get("version") is int and not ask.get("version") is float:
+	_refused = ""
+	var version: Variant = ask.get("version")
+	if not _is_known(ask.get("api")):
+		_refused = "\"api\" has to be the object that DefiladeSE gave to the mod in _mod_init."
+		return "wrong_request"
+	if not (version is int or version is float) or not is_finite(version) or version < 1:
+		_refused = "\"version\" has to be a number, %d for now." % VERSION
 		return "wrong_request"
 	if not _screen:
 		return "no_screen"
-	if int(ask.version) > VERSION:
+	if version >= VERSION + 1:
+		_refused = "it asks for version %d, and this Radio has %d." % [version, VERSION]
 		return "radio_too_old"
-	if int(ask.version) < 1:
-		return "wrong_request"
 	var needs: Variant = ask.get("needs", [])
 	if not needs is Array:
+		_refused = "\"needs\" has to be an Array, such as [\"music\"]."
 		return "wrong_request"
-	return "" if needs.all(func(part: Variant) -> bool: return part in PARTS) else "radio_too_old"
+	for part in needs:
+		if not part in PARTS:
+			_refused = "\"needs\" names \"%s\", which this Radio doesn't have. It has: %s." % [str(part).left(40), ", ".join(PARTS)]
+			return "radio_too_old"
+	return ""
 
 
 # Whether this is the `api` that DefiladeSE gave to the mod with that name. So nobody passes for another mod.
@@ -230,17 +243,20 @@ func _is_gone(one: Dictionary) -> bool:
 ## One line in the log about a mistake of a mod. The first twenty, or all of them with `debug`.
 func tell(n: int, text: String) -> void:
 	var one: Dictionary = _all.get(n, {})
-	if one.is_empty():
-		return
+	if not one.is_empty():
+		_write(one.mod, text, one.debug)
+
+
+func _write(mod: String, text: String, all: bool) -> void:
 	var now := Time.get_ticks_msec()
-	if now - _lines.get(one.mod, [0, -60000])[1] >= 60000:
-		_lines[one.mod] = [0, now]
-	_lines[one.mod][0] += 1
-	var lines: int = _lines[one.mod][0]
-	if one.debug or lines <= MOST_LINES:
-		api.log_warn("%s: %s" % [one.mod, text])
+	if now - _lines.get(mod, [0, -60000])[1] >= 60000:
+		_lines[mod] = [0, now]
+	_lines[mod][0] += 1
+	var lines: int = _lines[mod][0]
+	if all or lines <= MOST_LINES:
+		api.log_warn("%s: %s" % [mod, text])
 	elif lines == MOST_LINES + 1:
-		api.log_warn("%s: more of these aren't written down. Connect with \"debug\": true to see all." % one.mod)
+		api.log_warn("%s: more of these aren't written down. Connect with \"debug\": true to see all." % mod)
 
 
 func _volumes_changed() -> void:

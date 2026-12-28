@@ -202,7 +202,12 @@ func add(take: RefCounted) -> void:
 	for other in _line.duplicate():
 		if other._n == take._n:
 			other.end()                    # one for each mod
-	_line.append(take)
+	# Its page with the question is in front of the player right now. The one that asked in our window asks again afterwards.
+	if take._asks_itself and asks():
+		_line[0]._is("waiting", false)
+		_line.push_front(take)
+	else:
+		_line.append(take)
 	look()
 
 
