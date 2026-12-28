@@ -155,7 +155,7 @@ func _step_back(seconds: float) -> void:
 	var speaking := 0.0
 	for name_: String in game_voices:
 		var i := AudioServer.get_bus_index(name_)
-		if i > 0 and not AudioServer.is_bus_mute(i) and maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)) > HEARD:
+		if i > 0 and not AudioServer.is_bus_mute(i) and _peak(i) > HEARD:
 			speaking = minf(speaking, game_voices[name_])
 	_since_game = 0.0 if speaking < 0.0 else _since_game + seconds
 	if speaking < 0.0:
@@ -163,6 +163,14 @@ func _step_back(seconds: float) -> void:
 	elif _since_game > STAYS_DOWN:
 		_back_to = 0.0
 	_back = move_toward(_back, _back_to, seconds * (DOWN if _back_to < _back else UP))
+
+
+# How loud a channel is right now, over all pairs of loudspeakers: in surround a sound from behind isn't in the first one.
+static func _peak(i: int) -> float:
+	var out := -200.0
+	for pair in AudioServer.get_bus_channels(i):
+		out = maxf(out, maxf(AudioServer.get_bus_peak_volume_left_db(i, pair), AudioServer.get_bus_peak_volume_right_db(i, pair)))
+	return out
 
 
 func _set_volumes() -> void:
