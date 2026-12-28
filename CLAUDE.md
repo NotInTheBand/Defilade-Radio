@@ -35,6 +35,18 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
 
+## Checks
+
+`python3 dev/check.py` runs all of them in under a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
+
+- `dev/tests/*.gd`: a file begins with `extends "res://help.gd"`, and each function `test_...` in it runs in a program of its own, with a folder of its own for the player's files. `help.gd` says what a test can do: start Radio, write what the manager writes, press keys, wait. A file with `extends SceneTree` brings everything itself.
+- `dev/stand_in/`: the made-up game and a made-up DefiladeSE. When a part starts to use something new of the game, add the name there with our own simple behaviour.
+- `dev/tones/`: test tones. In a check they stand where the songs of Ambience and the static will be.
+- `examples/`: small mods that use Radio's API. The checks copy them beside Radio: `se.start(mods.path_join("<folder>"))`.
+- `pack.py` makes the download in `build/`, with `--songs <folder>` the one with Ambience.
+
+What passes there worked in a made-up game. Say so, and never that it works in Defilade.
+
 ## Rules
 
 - **The radio plays the station it is tuned to. Only Auto follows the match.** The knob turns freely, with static between the stations. Forward and back go to the nearest station in that direction.
