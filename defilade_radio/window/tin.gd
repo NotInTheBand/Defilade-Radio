@@ -85,14 +85,14 @@ func refresh() -> void:
 	size = frame() * k
 	_find_names()
 	var rests := _is_locked()
-	_show("body", [k, pixels, look.is_plain, _names, _places, _on, view.tuned, view.at if view.tuned != _on else 0.0])
+	_show("body", [k, pixels, look.is_plain, _names, _places, _on, view.tuned, view.at if view.tuned != _on else 0.0, view.has_auto])
 	_show("strips", [k, look.is_plain, pressed == "stations", hover == "stations"])
 	_show("keys", [k, view.paused, pressed, rests, hover if hover in ["back", "pause", "forward"] else ""])
 	_show("knob", [k, view.volumes[which] if glass_mode == "volumes" else view.volumes.music])
 	_show("cap", [k, snappedf(needle, 0.05)])
 	_show("glass", [k, _glass_text(), glass_mode, which, hover == "next", _has_song(), hiss_step if _hiss() > 0.0 else 0])
 	_lay_paper()
-	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, _on])
+	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, _on, view.has_auto])
 	_show("tip", [k, tip])
 	_show("tag", [k, look.is_plain, is_open, view.key, hover in ["tag", "handle"], pressed in ["tag", "handle"]])
 	_show("slip", [k, slip])
@@ -256,11 +256,11 @@ func _find_names() -> void:
 		if _on == "":
 			_on = "mission"
 			_places = _places + [{"id": _on, "name": view.mission.title, "dial": view.mission.at, "from": "mission"}]
-	var now := [_places, _on, look.is_plain, k]
-	if now == _names_for or _on == "" and _names_for.size() == 4 and _names_for[0] == _places and _names_for[2] == look.is_plain and _names_for[3] == k:
+	var now := [_places, _on, look.is_plain, k, view.has_auto]
+	if now == _names_for or _on == "" and _names_for.size() == 5 and _names_for[0] == _places and _names_for[2] == look.is_plain and _names_for[3] == k and _names_for[4] == view.has_auto:
 		return
 	_names_for = now.duplicate(true)
-	dial.use(view.places)
+	dial.use(view.places, view.has_auto)
 	_names = dial.names(_places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), _on, say.call("auto"), func(name_: String) -> float:
 		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0)     # as wide as it is drawn, and a little air
 
@@ -274,7 +274,7 @@ func _draw_body(c: Control) -> void:
 	if _has_game_mark(dial):
 		for piece in 3:
 			_ray(c, middle, dial.angle(dial.GAME), 75.0 - piece * 3.6, 73.2 - piece * 3.6, 1.6, Color(INK, 0.8))
-	var all := [{"id": "auto", "dial": dial.AUTO_AT, "from": ""}]
+	var all := [{"id": "auto", "dial": dial.AUTO_AT, "from": ""}] if dial.has_auto else []
 	all.append_array(_places)
 	if view.tuned != _on:                    # a pencil mark where the player was, and will be again
 		var mine: float = dial.angle(view.at)
@@ -473,7 +473,7 @@ func _neighbour(way: int) -> String:
 	for place in view.places:
 		if (place.dial - view.at) * way > 0.0 and (best.is_empty() or absf(place.dial - view.at) < absf(best.dial - view.at)):
 			best = place
-	return best.get("name", say.call("auto") if way < 0 else "")
+	return best.get("name", say.call("auto") if way < 0 and view.has_auto else "")
 
 
 func _draw_glass(c: Control) -> void:
@@ -532,7 +532,7 @@ func _draw_glass(c: Control) -> void:
 
 ## The rows of the card: Auto first, then by frequency.
 func rows() -> Array:
-	var out_ := [{"id": "auto", "name": say.call("auto").capitalize(), "dial": 0.0, "from": ""}]
+	var out_ := [{"id": "auto", "name": say.call("auto").capitalize(), "dial": 0.0, "from": ""}] if view.has_auto else []
 	out_.append_array(view.places)
 	return out_
 

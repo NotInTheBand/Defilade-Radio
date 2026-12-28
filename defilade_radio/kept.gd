@@ -7,8 +7,8 @@ const MOST_LEFT := 300               # a longer list is mixed anew after a resta
 const LONGEST := 200                 # letters of a name
 
 var tuned := "auto"
-var chosen := "auto"                 # the station that the player tuned in by hand. Without Auto the needle may stand on another one by itself
 var dial := 29.0
+var by_itself := false               # nobody chose that station
 var heard := 0                       # the last wish from the manager's page that was done
 var lines := {}                      # line -> {"song", "at"}
 var left := {}                       # line -> songs still to come
@@ -21,9 +21,10 @@ func read(got: Variant) -> void:
 		return
 	if got.get("tuned") is String and got.tuned.length() <= LONGEST:
 		tuned = got.tuned
-		chosen = got.chosen if got.get("chosen") is String and got.chosen.length() <= LONGEST else tuned
 	if _is_number(got.get("dial")):
 		dial = got.dial
+	if got.get("by_itself") is bool:
+		by_itself = got.by_itself
 	if _is_number(got.get("heard")):
 		heard = int(got.heard)
 	for id in _some(got.get("lines"), MOST_LINES):
@@ -41,7 +42,7 @@ func read(got: Variant) -> void:
 
 ## A copy that another core may write.
 func to_write() -> Dictionary:
-	return {"format": 1, "tuned": tuned, "chosen": chosen, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
+	return {"format": 1, "tuned": tuned, "dial": dial, "by_itself": by_itself, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
 
 
 static func _some(from: Variant, most: int) -> Array:

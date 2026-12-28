@@ -78,7 +78,7 @@ func anew(language := "") -> void:
 		push_error(problem)
 	heard.clear()
 	battle.clear()
-	player = {"part": "battle", "at": 49.5, "tuned": "winter", "strength": 1.0, "on": "winter", "paused": false, "has_manager": true, "key": "J",
+	player = {"part": "battle", "at": 49.5, "tuned": "winter", "strength": 1.0, "on": "winter", "paused": false, "has_manager": true, "key": "J", "has_auto": true,
 		"places": [_place("ambience", "Ambience", 47.2), _place("winter", "Winter road", 49.5), _place("waiting", "Waiting for shells", 55.4), _place("trench", "Trench songs", 57.7)],
 		"song": {"title": "First frost", "at": 74.0, "seconds": 231.0}, "volumes": {"music": 65.0, "voices": 100.0, "sounds": 80.0}, "mission": {}}
 

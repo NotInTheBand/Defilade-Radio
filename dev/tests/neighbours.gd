@@ -71,7 +71,8 @@ func test_music_of_others() -> void:
 	await until(func() -> bool: return radio.player.song != "")
 	var theirs := AudioStreamPlayer.new()
 	theirs.name = "MenuMusic"
-	theirs.stream = AudioStreamGenerator.new()
+	theirs.stream = AudioStreamOggVorbis.load_from_file(tones.path_join("noise.ogg"))     # an AudioStreamGenerator can crash when it is deleted while it plays
+	theirs.stream.loop = true
 	add_child(theirs)
 	theirs.play()
 	se.mods["another"] = {"manifest": {"name": "Another mod"}, "nodes": [theirs], "instance": null}

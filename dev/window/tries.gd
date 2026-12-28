@@ -521,3 +521,26 @@ func _do_turn(by: float) -> void:
 	_button(MOUSE_BUTTON_LEFT, true, _at)
 	_move(_dial(150.0 + by, 40.0))
 	_button(MOUSE_BUTTON_LEFT, false, _at)
+
+
+func test_without_auto() -> void:
+	m.window.open()
+	m.show_({"has_auto": false})
+	await _wait(0.05)
+	var named := func() -> bool: return m.window.tin._names.any(func(one: Dictionary) -> bool: return one.id == "auto")
+	same([named.call(), m.window.tin.rows().size()], [false, 4], "switched off, Auto is neither on the dial nor in the list")
+	m.heard.clear()
+	_move(_dial(0.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	for i in 12:
+		_move(_dial(-15.0 * (i + 1), 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(is_equal_approx(m.heard[-1][1], m.window.dial.low), true, "all the way to the left the band ends, at %s" % m.heard[-1][1])
+	m.show_({"has_auto": false, "at": 42.6, "tuned": "", "on": ""})
+	m.heard.clear()
+	_roll(_dial(150.0, 40.0), -1, true)
+	same(m.heard[-1][1] >= m.window.dial.low, true, "and the wheel doesn't go further")
+	same(m.window.tin._glass_text().get("left", ""), "", "on the glass, nothing is named to the left")
+	m.show_({"has_auto": true})
+	await _wait(0.05)
+	same(named.call(), true, "switched on again, it is back")

@@ -177,7 +177,7 @@ func _do(what: String, value: Variant) -> void:
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"station": tuner.tune(value)
-			_chosen()
+			_hear_others()
 		"next":
 			if desk.has_music():
 				desk.next()              # nothing, while the mission has locked it
@@ -210,13 +210,6 @@ func _gets_it_back() -> bool:
 	if desk.has_music():
 		desk.take_back()
 	return true
-
-
-# The needle stands where the player wants it. Wherever else it goes by itself, another mod's music for the main menu goes first.
-func _chosen() -> void:
-	if not stations.is_mission(stations.tuned):      # nothing of a mission is remembered
-		kept.chosen = stations.tuned
-	_hear_others()
 
 
 var _to_write := false                # something has changed since state and memory were written
@@ -331,7 +324,7 @@ func _silence() -> void:
 # went by itself. Whoever tunes in a station hears the radio.
 func _hear_others() -> void:
 	var now := ""
-	if (stations.tuned == stations.AUTO or stations.tuned != kept.chosen) and moments.now == "menu":
+	if stations.is_unchosen() and moments.now == "menu":
 		now = beside.other_music()
 	if now == _plays_too:
 		return
@@ -473,11 +466,11 @@ func _hear(ask: Dictionary) -> void:
 		"play":
 			if _gets_it_back():
 				tuner.play(ask.song if ask.get("song") is String else "", ask.playlist if ask.get("playlist") is String else "")
-				_chosen()
+				_hear_others()
 		"tune":
 			if ask.get("playlist") is String and (ask.playlist != stations.AUTO or stations.has_auto) and _gets_it_back():
 				tuner.tune(ask.playlist)
-				_chosen()
+				_hear_others()
 		"pause": player.pause(true)
 		"resume": player.pause(false)
 		"next": _do("next", null)

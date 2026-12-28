@@ -16,9 +16,21 @@
 - **Your music instead of the game's.** It takes the place of the music in the main menu and goes on playing in battle.
 - **A radio on the screen.** See what's playing, turn to another station, pause and set the volume without leaving the battle.
 - **Every playlist is a station.** Each has its own frequency on the dial, and the radio stays where you tuned it.
-- **One station changes its music by itself: AUTO,** all the way left on the dial. It has one part for the main menu, one before your first shot, one for the battle and one for after it. Every other station just plays on until you change it.
+- **One station changes its music by itself: AUTO,** all the way left on the dial. It has one part for the main menu, one before your first shot, one for the battle and one for after it. Every other station just plays on until you change it. If you don't want it, one switch in the settings takes it off the dial.
 - **Music from the start.** The station Ambience comes with the mod, with about 20 songs. They were made with Suno, an AI music program.
 - **Works with The Scenario Box,** our mod for missions. A mission can bring a station of its own. If it wants to take over the radio, it asks you first. You can say no, or take the radio back at any time.
+
+## Which file to take
+
+This is how the downloads are planned:
+
+| File | What it is |
+|---|---|
+| **Defilade - Radio** | **Start here. It's all you need:** the radio with the station Ambience. |
+| A single station | More music of ours, in one style. It needs the radio. |
+| Everything | The radio and all of our stations in one download, instead of the other files. |
+
+Each station is a mod of its own. So you can add one later, switch it off or remove it, and the rest plays on.
 
 ## What needs the manager
 

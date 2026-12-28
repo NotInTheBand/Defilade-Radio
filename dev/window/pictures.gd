@@ -32,6 +32,8 @@ func run(main: Control, to: String) -> void:
 	await _one("steers-no-station", {"mission": asks.merged({"state": "steers", "at": 53.5}, true)})
 	await _one("given", {"mission": asks.merged({"state": "given"}, true)})
 	await _one("note", {}, func() -> void: m.window.note(m.words.say("note.key_mod", {"key": "J"}), m.words.say("note.key_mod.about", {"mod": "Another Mod"})))
+	await _one("no-auto", {"has_auto": false})
+	await _one("no-auto-stations", {"has_auto": false}, func() -> void: m.window._do("stations"))
 	await _one("tip", {}, func() -> void: _tip("volume"))
 	await _one("away", {}, func() -> void: m.window.set_open(false))
 	await _one("away-song", {}, func() -> void:
