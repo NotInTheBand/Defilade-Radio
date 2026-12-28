@@ -32,7 +32,7 @@ func setup(the_api: Object) -> void:
 	# that is held means something, too.
 	if api.has_method("register_hotkey"):
 		api.register_hotkey(ACTION, KEY_J, "Radio", Callable())
-	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": KEYS.keys(), "default": "J"})))
+	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "F5", "Insert"], "default": "J"})))
 
 
 # --- The key --------------------------------------------------------------------------------------------
