@@ -1,5 +1,5 @@
 extends "res://help.gd"
-## Stations of other mods and of missions on the dial, with the real API, tuner and player.
+## Stations of other mods and of missions on the dial, as other mods hand them over.
 
 var door: Node
 var guests: RefCounted
@@ -12,21 +12,12 @@ class Guest extends Node:
 
 func begin() -> void:
 	start_radio()
-	door = radio.api.load_script("api/door.gd").new()
-	add_child(door)
-	door.without_screen_too = true
-	door.setup(radio.api)
-	guests = radio.api.load_script("guests.gd").new()
-	guests.setup(door.desk, radio.tuner)
-	door.open()
-	get_tree().process_frame.connect(guests.tick)
+	door = radio.door
+	guests = radio.guests
 	await until(func() -> bool: return radio.player.song != "")
 
 
 func end() -> void:
-	get_tree().process_frame.disconnect(guests.tick)
-	door.let_go()
-	door.free()
 	stop_radio()
 
 
@@ -81,6 +72,40 @@ func test_guests() -> void:
 	door.close(a._n)
 	check(await until(func() -> bool: return s.tuned == s.AUTO and radio.player.song.begins_with("amb") or radio.player.song != "" and not radio.player.song.begins_with("other")), "the mod is switched off: Auto")
 	check(s.dial().size() == 2, "and the dial is as before")
+	await end()
+
+
+## A mod says where in a sound its song begins and ends, and how loud it is.
+func test_part() -> void:
+	await begin()
+	radio.player.fade = 0.5
+	radio.player.rises = 0.01
+	var a := guest("other")
+	var how := {"title": "A piece of it", "from": 5.0, "to": 9.0, "gain": -6.0}
+	var piece: RefCounted = a.load_bytes(tone("low-sun.ogg"), how)
+	var other: RefCounted = a.load_bytes(tone("first-frost.ogg"))
+	a.add_station({"name": "Pieces", "dial": 60.0, "songs": [piece, other]})
+	await wait(0.3)
+	radio.tuner.tune("other/Pieces")
+	check(await until(func() -> bool: return radio.player.song == "other/Pieces/0"), "tuned in, its first song plays")
+	var p: Node = radio.player
+	await wait(1.0)
+	check(is_equal_approx(p.length, 4.0) and p.at() < 2.0 and p._now.get_playback_position() > 5.0, "it begins at second 5 of the sound and counts from 0: %.1f of %.1f" % [p.at(), p.length])
+	check(absf(p._now.volume_linear - db_to_linear(-6.0)) < 0.02, "and is 6 dB softer: %.2f" % p._now.volume_linear)
+	var was: AudioStreamPlayer = p._now
+	var furthest := 0.0
+	var end_ := Time.get_ticks_msec() + 5000
+	while is_instance_valid(was) and Time.get_ticks_msec() < end_:
+		if was.volume_linear > 0.01: furthest = was.get_playback_position()
+		await get_tree().process_frame
+	check(p.song == "other/Pieces/1" and furthest > 8.3 and furthest < 9.1, "at second 9 it is over, and the next one plays (heard up to %.1f)" % furthest)
+	# Music of a mission turns round and round. The same sound on a station doesn't
+	var take: RefCounted = a.take_over({"title": "Rough", "lists": {"a": [other]}})
+	radio.desk.decide(true)
+	take.play("a")
+	await wait(0.5)
+	check(p._now.stream.loop == false, "a mission plays the same sound round and round, and the station's still ends")
+	take.end()
 	await end()
 
 
