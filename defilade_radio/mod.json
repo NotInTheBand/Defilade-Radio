@@ -1,0 +1,9 @@
+{
+	"id": "defilade_radio",
+	"name": "Defilade - Radio",
+	"version": "0.1.0",
+	"author": "NotInTheBand",
+	"description": "A radio on your screen in place of the game's music. Every playlist is a station.",
+	"priority": 50,
+	"entry": "main.gd"
+}

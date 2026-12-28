@@ -1,0 +1,15 @@
+__pycache__/
+.godot/
+*.uid
+*.import
+# Never commit anything from the game
+*.pck
+*.exe
+*.dll
+*.dylib
+*.so
+# Songs and test tones go only into downloads and tries
+defilade_radio/ambience/*.ogg
+defilade_radio/ambience/*.mp3
+# Made by pack.py
+build/
