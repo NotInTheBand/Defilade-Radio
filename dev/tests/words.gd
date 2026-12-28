@@ -3,7 +3,7 @@ extends SceneTree
 ## It needs nothing from the game. The last line has to say that nothing is wrong.
 
 const TEXT := "res://defilade_radio/text"
-const MOST := {"glass.": 18, "volume.": 18, "label.": 12, "mission.yes": 14, "mission.no": 24, "mission.take_back": 16}      # letters that have room
+const MOST := {"glass.": 18, "volume.": 18, "part.": 22, "label.": 12, "mission.yes": 14, "mission.no": 24, "mission.take_back": 16}      # letters that have room
 
 var _wrong := 0
 

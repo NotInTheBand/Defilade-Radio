@@ -9,14 +9,15 @@
 >
 > **Without it, the radio still works.** You get the station Ambience and the radio on your screen, and missions of The Scenario Box have their sound.
 
-> **In the making.** The mod is being designed. There is no download yet, and nothing here has been tried in the real game. This page describes what the first version is planned to do.
+> **In the making.** The mod is being built. There is no download yet, and nothing here has been tried in the real game. This page describes what the first version is planned to do.
 
 ## What it is planned to do
 
 - **Your music instead of the game's.** It takes the place of the music in the main menu and goes on playing in battle.
 - **A radio on the screen.** See what's playing, turn to another station, pause and set the volume without leaving the battle.
 - **Every playlist is a station.** Each has its own frequency on the dial, and the radio stays where you tuned it.
-- **Music from the start.** The station Ambience comes with the mod, with about 20 songs.
+- **One station changes its music by itself: AUTO,** all the way left on the dial. It has one part for the main menu, one before your first shot, one for the battle and one for after it. Every other station just plays on until you change it.
+- **Music from the start.** The station Ambience comes with the mod, with about 20 songs. They were made with Suno, an AI music program.
 - **Works with The Scenario Box,** our mod for missions. A mission can bring a station of its own. If it wants to take over the radio, it asks you first. You can say no, or take the radio back at any time.
 
 ## What needs the manager
