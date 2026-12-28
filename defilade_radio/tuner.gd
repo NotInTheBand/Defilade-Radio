@@ -5,7 +5,7 @@ extends RefCounted
 signal changed                       # another station, song or place on the dial: to show, and to write down
 
 const PATIENCE := 10.0               # seconds until a guest's song has to be there
-const RESTS := 0.12                  # seconds the needle stands before a station's song is fetched
+const RESTS := 0.12                  # seconds a station has to stay in reach before its song is fetched. The hand may go on turning
 
 var stations: RefCounted
 var kept: RefCounted
@@ -26,10 +26,13 @@ var _waiting := {}                   # a guest's song that isn't ready yet
 var _is_turning := false
 var _since_turned := 0.0
 var _is_over := false                # the song ended while the needle was moving
+var _takes := 0.0                    # seconds for the change that comes, 0 for what the player thinks fits
+var _ahead := {}                     # {"song", "got"}: the next song, fetched while this one still plays
 
 
 func begin() -> void:
 	player.over.connect(_song_over)
+	player.soon.connect(_look_ahead)
 
 
 func remember(got: Variant) -> void:
@@ -43,10 +46,13 @@ func remember(got: Variant) -> void:
 
 func turn(by: float) -> void:
 	player.pause(false)
+	var before: String = stations.tuned
 	stations.turn(by)
 	player.turned(stations.strength)
-	_since_turned = 0.0                  # the song is only fetched once the needle has rested for a moment
+	if not _is_turning or stations.tuned != before:
+		_since_turned = 0.0              # whoever turns quickly over the whole dial fetches nothing
 	_is_turning = true
+	_takes = player.BY_KNOB
 	changed.emit()
 
 
@@ -67,6 +73,7 @@ func tune(id: String) -> void:
 func next_song() -> void:
 	player.pause(false)
 	_settle()
+	_takes = player.BY_BUTTON
 	_play(stations.next(player.song, true))
 
 
@@ -74,6 +81,7 @@ func song_before() -> void:
 	var id: String = stations.before()
 	if id != "":
 		player.pause(false)
+		_takes = player.BY_BUTTON
 		_play(id)
 
 
@@ -84,6 +92,7 @@ func play(song: String, on := "") -> void:
 		player.turned(1.0)
 		_settle(false)
 	player.pause(false)
+	_takes = player.BY_BUTTON
 	if stations.songs.has(song):
 		_play(song)
 	else:
@@ -93,6 +102,8 @@ func play(song: String, on := "") -> void:
 func _landed() -> void:
 	player.pause(false)
 	player.turned(stations.strength)
+	player.crackle()
+	_takes = player.BY_BUTTON
 	_settle()
 	changed.emit()
 
@@ -106,6 +117,7 @@ func moment(now: String, is_new_match: bool) -> void:
 		if _song_line.begins_with("auto ") and _song_line != "auto menu":
 			_song_line = ""              # the last match's song isn't kept for this one
 	stations.moment = now
+	_takes = 0.0
 	_settle()
 	changed.emit()
 
@@ -114,6 +126,7 @@ func use(what: Dictionary) -> void:
 	if not _is_known:
 		remember(null)
 	bad.clear()
+	_ahead = {}
 	_keep()
 	stations.use(what)
 	if not _is_ready:
@@ -150,6 +163,7 @@ func go_home() -> void:
 func _look_again() -> void:
 	if not _is_ready:
 		return
+	_takes = 0.0
 	if player.strength != stations.strength:
 		player.turned(stations.strength)
 	_settle()
@@ -209,7 +223,23 @@ func _song_over() -> void:
 	_is_over = false
 	stations.kept.erase(_song_line)
 	_song_line = ""
+	_takes = 0.0
 	_play(stations.next(player.song))
+
+
+# So that nobody waits for a slow disk between two songs.
+func _look_ahead() -> void:
+	var ids: Array = stations.coming(player.song, 1)
+	if ids.is_empty() or _fetching != "":
+		return
+	var song: Dictionary = stations.songs[ids[0]]
+	if song.get("stream") is Callable:
+		if song.stream.is_valid():
+			song.stream.call()           # the API begins to read it
+		return
+	var mine := {"song": song.id, "got": null}
+	_ahead = mine
+	jobs.run(prepare.bind(song, 0.0), func(got: Variant) -> void: mine.got = got)
 
 
 ## Notes where the song is that plays now.
@@ -222,7 +252,8 @@ func _stop() -> void:
 	_asked += 1
 	_fetching = ""
 	_song_line = ""
-	player.stop()
+	_ahead = {}
+	player.stop(_takes)
 
 
 func _play(id: String, from := 0.0, keep := false) -> void:
@@ -232,7 +263,9 @@ func _play(id: String, from := 0.0, keep := false) -> void:
 		return
 	_asked += 1
 	_fetching = ""
-	if keep and player.go_on(id, true):
+	var ahead := _ahead
+	_ahead = {}
+	if keep and player.go_on(id, true, _takes):
 		_song_line = _line
 		changed.emit()
 		return
@@ -241,6 +274,9 @@ func _play(id: String, from := 0.0, keep := false) -> void:
 	if song.get("stream") is Callable:
 		_waiting = {"song": song, "from": from, "keep": keep, "asked": _asked, "for": 0.0}
 		_ask_the_guest(0.0)
+		return
+	if from == 0.0 and ahead.get("song") == id and ahead.got is Dictionary and not ahead.got.has("why"):
+		_got(ahead.got, _asked, song, keep)
 		return
 	jobs.run(prepare.bind(song, from), _got.bind(_asked, song, keep))
 
@@ -272,7 +308,7 @@ func _got(got: Variant, asked: int, song: Dictionary, keep: bool) -> void:
 		stations.songs.erase(song.id)
 		_play(stations.next(song.id, true), 0.0, keep)
 		return
-	player.play(song.id, got.stream, song.gain, got.from, got.cut, got.length, keep)
+	player.play(song.id, got.stream, song.gain, got.from, got.cut, got.length, keep, _takes)
 	_song_line = _line
 	stations.played(_line, song.id)
 	changed.emit()
