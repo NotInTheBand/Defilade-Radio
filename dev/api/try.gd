@@ -581,8 +581,12 @@ func test_make_room() -> void:
 	check(desk().hides() and not desk().has_music(), "out of the way, and nothing else")
 	desk().show_again()
 	check(not desk().hides(), "the player brings it back")
+	same([r.make_room([Rect2(10, 10, 50, 20), Rect2(), 3]), desk().room(), desk().hides()], [true, [Rect2(10, 10, 50, 20)], false], "only some places")
+	same([r.make_room("all"), r.last_problem()], [false, "wrong_value"], "nonsense")
 	r.make_room(true)
+	same(desk().room(), true, "all of it")
 	r.close()
+	same(desk().room(), [], "over")
 	check(not desk().hides(), "and nobody forgets it")
 
 
