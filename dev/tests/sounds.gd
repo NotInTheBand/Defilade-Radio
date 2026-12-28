@@ -44,7 +44,8 @@ func _tables() -> void:
 func _channels() -> void:
 	var channels: Object = load(MOD + "engine/channels.gd").new()
 	channels.open()
-	for name_ in channels.NAMES.values():
+	for what in ["music", "voices", "radio", "sounds"]:          # the others only carry what is made here
+		var name_: String = channels.NAMES[what]
 		var i := AudioServer.get_bus_index(name_)
 		var last := AudioServer.get_bus_effect_count(i) - 1
 		if AudioServer.get_bus_effect(i, last) is AudioEffectAmplify:     # the player's volume, which only makes it softer
