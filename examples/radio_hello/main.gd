@@ -33,3 +33,8 @@ func _connect_radio(_about = null) -> void:
 func _say_hello() -> void:
 	if radio != null:
 		radio.say(hello, {"by": "radio"})
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
