@@ -16,6 +16,8 @@
   "glass.silence": "Auf Stille gestellt",
 
   "label.volume": "Lautstärke",
+  "tag.hide": "weg",
+  "tag.show": "Radio",
   "label.stations": "Sender",
 
   "tip.knob": "Drehen wechselt den Sender. Tasten: {key} halten und ← oder → drücken.",
@@ -49,6 +51,8 @@
   "note.gone.about": "Die Datei fehlt. Der Rest läuft weiter.",
   "note.library": "Deine Sender lassen sich nicht lesen",
   "note.library.about": "Solange läuft Ambience. Öffne die Seite des Radios in Defilade Mod Management, um sie zu reparieren.",
+  "note.others": "{mod} spielt eigene Musik",
+  "note.others.about": "Stell einen Sender ein, um das Radio zu hören.",
   "note.no_music": "Ambience fehlt",
   "note.no_music.about": "Lade Defilade - Radio noch einmal herunter und füge es neu hinzu. Deine eigenen Lieder bleiben.",
   "note.game_changed": "Das Radio ist aus",

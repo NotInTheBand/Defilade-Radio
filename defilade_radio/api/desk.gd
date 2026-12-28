@@ -167,6 +167,15 @@ func stream_of(list_id: int, song: int) -> AudioStream:
 	return null
 
 
+## Why that song can't be played, or "" as long as it can or is still being read.
+func why_not(list_id: int, song: int) -> String:
+	for one in door._all.values():
+		for list in one.lists:
+			if list.get_instance_id() == list_id and song >= 0 and song < list._songs.size():
+				return list._songs[song].why()
+	return "gone"
+
+
 func let_go() -> void:
 	_line.clear()
 	speaks = false
