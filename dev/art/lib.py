@@ -3,7 +3,7 @@ import bpy,math,bmesh,sys
 from mathutils import Vector
 def reset(W,H,scale):
     bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene
-    s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=int(next((a[2:] for a in sys.argv if a.startswith('-s')),64)); s.cycles.use_denoising=True; s.cycles.max_bounces=5
+    s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=int(next((a[2:] for a in sys.argv if a.startswith('-s') and a[2:].isdigit()),64)); s.cycles.use_denoising=True; s.cycles.max_bounces=5
     s.render.film_transparent=True; s.render.resolution_x=int(W*scale); s.render.resolution_y=int(H*scale); s.render.image_settings.color_mode='RGBA'
     s.view_settings.view_transform='AgX'; s.view_settings.look='AgX - Medium High Contrast'
     w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.62,.70,.80,1); w.node_tree.nodes['Background'].inputs[1].default_value=.42

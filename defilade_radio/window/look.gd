@@ -2,7 +2,7 @@ extends RefCounted
 ## What the tin is made of: the pictures in art/, the fonts, and where on the picture everything lies (art/tin.json).
 ## Other pictures under the same names replace these, whatever their size: only the shares of the frame in tin.json count.
 
-const PICTURES := ["body", "glass", "cap", "knob", "key_back", "key_pause", "key_forward"]
+const PICTURES := ["body", "cap", "knob", "key_back", "key_pause", "key_forward", "tag"]
 const BIGGEST := 4096                # pixels on a side
 
 var spots := {}                      # tin.json
@@ -34,11 +34,12 @@ func load_from(folder: String) -> void:
 			solid = _solid(image)
 		# Only the part with something on it, and where in the frame that is.
 		var used := image.get_used_rect()
-		var share := Vector2(spots.frame[0], spots.frame[1]) / Vector2(image.get_size())
+		var all := rect("tag_frame") if name_ == "tag" else Rect2(0, 0, spots.frame[0], spots.frame[1])
+		var share := all.size / Vector2(image.get_size())
 		var part := image.get_region(used)
 		part.generate_mipmaps()
 		pictures[name_] = ImageTexture.create_from_image(part)
-		where[name_] = Rect2(Vector2(used.position) * share, Vector2(used.size) * share)
+		where[name_] = Rect2(all.position + Vector2(used.position) * share, Vector2(used.size) * share)
 	for name_ in spots.fonts:
 		var files: Array = spots.fonts[name_]
 		var font: FontFile

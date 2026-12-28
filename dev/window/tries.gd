@@ -120,7 +120,7 @@ func test_let_go_beside() -> void:
 
 func test_battle_gets_its_own() -> void:
 	var tin: Control = m.window.tin
-	for at in [Vector2(300, 300), tin.position + Vector2(-3, 100), tin.position + Vector2(150, 23) * tin.k, tin.position + Vector2(2, 2)]:
+	for at in [Vector2(300, 300), tin.position + Vector2(-3, 100), tin.position + Vector2(150, 30) * tin.k, tin.position + Vector2(2, 2)]:
 		m.battle.clear()
 		_click(at)
 		same(_reached(), 2, "a click at %s belongs to the battle" % at)
