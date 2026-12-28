@@ -2,11 +2,13 @@ extends RefCounted
 ## The radio beside others: whose key it is, where on the screen there is room, and whether another mod already plays music in the main menu.
 ## It only looks and answers. It never changes another mod or a setting of the game.
 
-const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "F5": KEY_F5, "Insert": KEY_INSERT}     # what a player can choose, all free as the game comes
+const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "Insert": KEY_INSERT}     # what a player can choose. All are free as the game comes
 const ACTION := "radio"
 const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
-const MARGIN := 24.0
+const MARGIN := 24.0                 # to the edge of the screen: at the very edge the mouse moves the camera
+const GAP := 12.0                    # to what others have there
+const MOST_PLACES := 8               # of one mod
 const MOST := 3000                   # nodes of other mods in one look for their music
 const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has it as it is
 
@@ -17,9 +19,10 @@ var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
-var _aside := {}                     # who has asked the radio to make room
-var _left := false                   # the radio had to go left of the game's panel, and stays there
-var _screen := Vector2.ZERO
+var _aside := {}                     # mod -> the places it wants to keep free
+var _all_of_it := {}                 # mods that fill the screen
+var _at := Vector2.INF               # where the radio stands, for this size and screen
+var _for := [Vector2.ZERO, Vector2.ZERO]
 
 
 func setup(the_api: Object) -> void:
@@ -32,7 +35,7 @@ func setup(the_api: Object) -> void:
 	# that is held means something, too.
 	if api.has_method("register_hotkey"):
 		api.register_hotkey(ACTION, KEY_J, "Radio", Callable())
-	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "F5", "Insert"], "default": "J"})))
+	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "Insert"], "default": "J"})))
 
 
 # --- The key --------------------------------------------------------------------------------------------
@@ -128,26 +131,46 @@ func _tell(what: String) -> void:
 
 # --- The place -------------------------------------------------------------------------------------------
 
-## Where a window of this size stands: at the bottom right, or left of the game's panel if that reaches down there. Once it had to go left it
-## stays there for the battle, so that it doesn't jump each time the panel shows something else.
+## Where a window of this size stands: at the bottom right, or at the free place nearest to it if the game's panels or something of another mod is
+## there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something else. Without a free place it
+## stands where it covers least.
 func place(size: Vector2, screen: Vector2, game: Variant = null) -> Vector2:
-	var at := screen - size - Vector2(MARGIN, MARGIN)
-	if screen != _screen:
-		_screen = screen
-		_left = false
-	var edge := at.x + size.x
-	for r in _panels(game):
-		if r.end.x < screen.x * 0.75 or r.position.x < screen.x * 0.5:
-			continue                 # not the one at the right
-		if _left or r.intersects(Rect2(at, size)):
-			_left = true
-			edge = minf(edge, r.position.x - MARGIN * 0.5)
-	return Vector2(maxf(edge - size.x, 0.0), maxf(at.y, 0.0))
+	var taken := _panels(game)
+	for places in _aside.values():
+		taken.append_array(places)
+	if _for[0] == size and _for[1] == screen and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
+		return _at
+	_for = [size, screen]
+	var corner := (screen - size - Vector2(MARGIN, MARGIN)).max(Vector2.ZERO)
+	var xs := [corner.x]
+	var ys := [corner.y]
+	for r in taken:
+		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
+		ys.append_array([r.position.y - GAP - size.y, r.end.y + GAP])
+	var least := INF
+	_at = corner
+	for x: float in xs:
+		for y: float in ys:
+			var at := Vector2(x, y)
+			if at != corner and (x < GAP or y < GAP or x > corner.x or y > corner.y):
+				continue
+			var worth := _covered(Rect2(at, size), taken) * 1000.0 + at.distance_to(corner)
+			if worth < least:
+				least = worth
+				_at = at
+	return _at
 
 
 ## A new battle: the corner may be free again.
 func new_battle() -> void:
-	_left = false
+	_at = Vector2.INF
+
+
+static func _covered(mine: Rect2, taken: Array[Rect2]) -> float:
+	var all := 0.0
+	for r in taken:
+		all += mine.intersection(r).get_area()
+	return all
 
 
 static func _panels(game: Variant) -> Array[Rect2]:
@@ -165,16 +188,32 @@ static func _panels(game: Variant) -> Array[Rect2]:
 	return out
 
 
-## Another mod fills the screen (Gods Eye View, an editor) and asks for room. The music goes on.
-func make_room(who: String, yes: bool) -> void:
-	if yes:
-		_aside[who] = true
-	else:
-		_aside.erase(who)
+## Another mod needs the screen: true for all of it (Gods Eye View, an editor), or a list of Rect2 that it wants to keep free, such as its list of
+## goals. false or [] when it is over. The music goes on. False if `what` is none of these.
+func make_room(who: String, what: Variant) -> bool:
+	if what is bool:
+		if what:
+			_all_of_it[who] = true
+		else:
+			_all_of_it.erase(who)
+			_aside.erase(who)
+		return true
+	if not what is Array:
+		return false
+	var places: Array[Rect2] = []
+	for r in what.slice(0, MOST_PLACES):
+		if r is Rect2 and r.is_finite() and r.has_area():
+			places.append(r)
+	_all_of_it.erase(who)
+	_aside.erase(who)
+	if not places.is_empty():
+		_aside[who] = places
+	return places.size() == what.size()
 
 
+## Whether the radio puts itself away for now.
 func has_to_make_room() -> bool:
-	return not _aside.is_empty()
+	return not _all_of_it.is_empty()
 
 
 ## So that mods which restyle every window leave ours as it is.

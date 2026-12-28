@@ -86,7 +86,8 @@ func _mod_init(the_api: Object) -> void:
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
-		kept.open[_where()] = window.visible
+		if not _has_made_room:
+			kept.open[_where()] = window.visible
 		_show()
 		_to_write = true)
 	hands.next_song.connect(func() -> void: _do("next", null))
@@ -193,6 +194,7 @@ func _hear_others() -> void:
 
 
 var _others := ""
+var _has_made_room := false
 
 
 # --- The game --------------------------------------------------------------------------------------------
@@ -247,6 +249,12 @@ var _game_fits := false
 
 func _look(g: Variant) -> void:
 	missions.look()
+	if beside.has_to_make_room() != _has_made_room:
+		_has_made_room = not _has_made_room
+		if _has_made_room:
+			window.visible = false           # another mod fills the screen. The key brings the radio back all the same
+		else:
+			_open_as_left()
 	if window.visible:
 		window.place()
 	var ground: Array = game.battle(g) if g != null else []
@@ -265,6 +273,8 @@ func _look(g: Variant) -> void:
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
 func _open_as_left() -> void:
+	if _has_made_room:
+		return
 	window.visible = kept.open[_where()]
 	_show()
 

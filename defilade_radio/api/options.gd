@@ -23,7 +23,9 @@ func read(call_: String, given: Variant, known: Dictionary, tell: Callable) -> D
 			continue
 		var kind: Array = known[name_]
 		var value: Variant = given[name_]
-		if kind[0] == OFTEN and value is bool and value:
+		if (value is float or value is int) and (kind[1] is float) and float(value) == kind[1]:
+			out[name_] = kind[1]           # the usual one may lie outside of the range, such as -1 for "chance"
+		elif kind[0] == OFTEN and value is bool and value:
 			out[name_] = true
 		elif kind[0] in [NUMBER, OFTEN] and (value is float or value is int) and is_finite(value):
 			out[name_] = clampf(float(value), kind[2], kind[3])
