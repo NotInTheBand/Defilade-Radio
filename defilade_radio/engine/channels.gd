@@ -66,12 +66,9 @@ func open() -> void:
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
 			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
-	# Nothing is louder than the player's volume.
-	for name_ in NAMES.values():
-		for k in 3:                         # one alone doesn't hold back everything
-			AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
-	for what in volumes:
-		_can_glide(AudioServer.get_bus_index(NAMES[what]))
+	# Nothing is louder than the player's volume. Noises and signals are made here and stay as they are.
+	for name_ in [NAMES.music, NAMES.voices, NAMES.radio, NAMES.sounds]:
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
 	AudioServer.unlock()
 	_set_volumes()
 
@@ -84,7 +81,6 @@ func own(name_: String) -> String:
 		var i := _add(name_)
 		AudioServer.set_bus_send(i, NAMES.music)
 		AudioServer.set_bus_mute(i, true)
-		_can_glide(i)
 		AudioServer.unlock()
 	return name_
 
@@ -92,7 +88,7 @@ func own(name_: String) -> String:
 func set_own(name_: String, loud: float) -> void:
 	var i := AudioServer.get_bus_index(own(name_))
 	AudioServer.set_bus_mute(i, loud <= 0.0)
-	_set_loud(i, loud)
+	AudioServer.set_bus_volume_linear(i, maxf(loud, SILENT))
 
 
 func drop_own(name_: String) -> void:
@@ -117,19 +113,6 @@ func _add(name_: String) -> int:
 	return i
 
 
-# The volume of a channel itself jumps, and each jump is a click. An effect glides from one to the next. It has to come after the
-# limiter, or that would work against it.
-func _can_glide(i: int) -> void:
-	var loud := AudioEffectAmplify.new()
-	loud.volume_linear = SILENT
-	AudioServer.add_bus_effect(i, loud)
-
-
-func _set_loud(i: int, to: float) -> void:
-	var loud: AudioEffectAmplify = AudioServer.get_bus_effect(i, AudioServer.get_bus_effect_count(i) - 1)
-	loud.volume_linear = maxf(to, SILENT)
-
-
 func _process(seconds: float) -> void:
 	_since = 0.0 if not _speak.is_empty() else _since + seconds
 	var wanted: float = _speak.values().max() if not _speak.is_empty() else _quiet if _since < STAYS_DOWN else 0.0
@@ -144,4 +127,4 @@ func _set_volumes() -> void:
 		if i > 0:
 			var now: float = volumes[what] / 100.0 * lerpf(1.0, UNDER_VOICES.get(what, 1.0), _quiet)
 			AudioServer.set_bus_mute(i, now <= 0.0)
-			_set_loud(i, now)
+			AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))

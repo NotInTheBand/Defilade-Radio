@@ -19,6 +19,7 @@ const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_
 const STATION := {"name": ["a text", ""], "mission": ["a text", ""], "dial": ["a number", 0.0, 30.0, 87.5], "shuffle": ["true or false", false]}
 const MOST_PLAYING := 120             # as many as around.gd takes
 const MOST_LISTS := 10
+const MOST_PLACES := 8
 const MOST_SONGS := 100              # in one playlist
 
 var _door                            # door.gd. May be gone
@@ -242,12 +243,18 @@ func rest(on: bool) -> void:
 		_door.desk.look()
 
 
-## A window of your own fills the screen, and the radio is in its way. It stays away until `false`, and the music goes on. The player's key
-## brings it back all the same.
-func make_room(on: bool) -> void:
-	if _may("make_room"):
-		_one().room = on
-		_door.desk.look()
+## The radio is in the way of your own window. `true`: your window fills the screen, so the radio stays away until `false`. Or an Array of up
+## to 8 Rect2 in pixels of the screen that you need, and it stands somewhere else. The music goes on, and the player's key brings it back.
+func make_room(what: Variant) -> bool:
+	if not _may("make_room"):
+		return false
+	if what is Array:
+		what = what.filter(func(r: Variant) -> bool: return r is Rect2 and r.is_finite() and r.has_area()).slice(0, MOST_PLACES) if what.size() <= MOST_PLACES * 10 else []
+	elif not what is bool:
+		return _wrong("make_room: it needs true, false or an Array of Rect2.", false)
+	_one().room = what
+	_door.desk.look()
+	return true
 
 
 # --- For Radio itself ---------------------------------------------------------------------------------
