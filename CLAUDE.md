@@ -33,7 +33,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `window/window.gd` | the radio on the screen, an ammunition tin: what is open, what the mouse does, where it stands. Its top says what it gets to show (`show_`) and what it says (`said`) |
 | `window/view.gd` | the only one that puts together what the window shows, from the parts of the radio |
 | `window/tin.gd`, `look.gd`, `dial.gd` | draws it and says what lies under the mouse; pictures, fonts and measures; numbers of the dial. No logic knows the size of a picture |
-| `art/` | one picture for each piece, all in one frame, and `tin.json` with the places. `dev/art` makes them |
+| `art/` | one picture for each piece, all in one frame, and `tin.json` with the places. `dev/art` draws them; the body was painted over that drawing by an image program and keeps its outline and places |
 | `text/`, `words.gd` | every word that players read in the game |
 | `beside.gd` | the radio beside others: whose key J is, where on the screen there is room, whether another mod already plays music in the main menu. Only looks, changes nothing of others |
 | `jobs.gd` | work beside the picture, one job after another |
