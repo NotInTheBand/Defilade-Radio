@@ -515,7 +515,7 @@ func _draw_glass(c: Control) -> void:
 			_text(c, "glass", _cut("glass", t.why, 11.0, wide - 12.0), Vector2(x, g.position.y + 39.3), 11.0, ink)
 		if t.time != "":
 			if t.why == "":
-				_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.5, soft)
+				_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.6, soft)
 				var from: float = x + look.fonts.glass.get_string_size(t.time, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10.5)).x / k + 5.0
 				var bar := Rect2(from, g.position.y + 34.8, g.end.x - 20.0 - from, 2.0)
 				c.draw_rect(Rect2(bar.position * k, bar.size * k), Color(ink, 0.25))
