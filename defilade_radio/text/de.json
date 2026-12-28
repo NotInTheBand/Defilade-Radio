@@ -56,6 +56,8 @@
   "note.missing.about": "Solange läuft Ambience. Ist der Sender wieder da, spielt Auto ihn wieder.",
   "note.others": "{mod} spielt eigene Musik",
   "note.others.about": "Stell einen Sender ein, um das Radio zu hören.",
+  "note.no_station": "{station} ist nicht da",
+  "note.no_station.about": "Auto spielt dafür {other}.",
   "note.no_music": "Ambience fehlt",
   "note.no_music.about": "Lade Defilade - Radio noch einmal herunter und füge es neu hinzu. Deine eigenen Lieder bleiben.",
 

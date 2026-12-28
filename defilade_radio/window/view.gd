@@ -25,7 +25,14 @@ func of(radio: Node, others := "") -> Dictionary:
 		song = {"title": stations.songs[player.song].title, "at": player.at(), "seconds": player.length}
 	return {"part": radio.moments.now, "at": stations.at, "tuned": stations.tuned, "strength": stations.strength, "places": places, "on": radio.tuner.station(),
 		"song": song, "paused": player.is_paused(), "volumes": radio.volumes(), "mission": mission,
-		"has_manager": radio.has_manager or places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others, "has_auto": stations.has_auto}
+		"has_manager": radio.has_manager or places.any(func(one: Dictionary) -> bool: return one.id != stations.AMBIENCE and one.from == ""), "key": radio.beside.key_name(), "others": others, "has_auto": stations.has_auto,
+		"missing": _missing(stations)}
+
+
+# The station that Auto should play now and that isn't there, by its name. Only one from a mod: its id ends with the name.
+func _missing(stations: RefCounted) -> String:
+	var id: String = stations.missing()
+	return id.get_slice("/", 1) if "/" in id else ""
 
 
 # "mission", the mod as the player knows it, or "" for a station of their own.

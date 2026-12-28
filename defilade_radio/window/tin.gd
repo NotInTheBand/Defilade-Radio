@@ -18,7 +18,9 @@ const GOLD_GLASS := Color("e6b64a")
 const GOLD_INK := Color("3d2900")
 const LAYERS := ["body", "keys", "knob", "strips", "cap", "glass", "paper", "tag", "slip", "tip"]
 const ROW := 21.0                    # of the card with the stations
-const MOST_ROWS := 5
+const MOST_ROWS := 4                 # so the card leaves the three keys free, and pausing goes on as before
+const RIM := 63.0                    # further out than this lie the marks of the stations, inside of it their names
+const MARK := 5.0                    # degrees beside a mark that still count as it
 const NEAR := 1.0                      # so close to a station the needle asks for its name
 const LONGEST := 84.0                # a name on the dial, or it would go around to Auto
 
@@ -152,6 +154,10 @@ func part_at(at: Vector2) -> String:
 	var middle: Vector2 = look.point("dial")
 	var away := p.distance_to(middle)
 	if away < look.spots.dial[2]:
+		if away > RIM:
+			var there := _mark_at(_degrees(p))
+			if there != "":
+				return "name " + there
 		if away > look.spots.cap[2] + 12.0:
 			for one in _names:
 				if absf(wrapf(_degrees(p) - one.angle, -180.0, 180.0)) < one.half:
@@ -162,6 +168,23 @@ func part_at(at: Vector2) -> String:
 	if not look.is_body(p):
 		return ""
 	return "tin"
+
+
+## Whether a point is on the paper that lies over the radio.
+func is_on_paper(at: Vector2) -> bool:
+	return _paper_is_there() and _paper_rect.has_point(Vector2(at.x / k, at.y / k - (1.0 - out) * drop))
+
+
+# The station whose mark is nearest, also one whose name has no room on the dial.
+func _mark_at(degrees_: float) -> String:
+	var out_ := ""
+	var least := MARK
+	for one in rows():
+		var away := absf(wrapf(dial.angle(one.dial) - degrees_, -180.0, 180.0))
+		if away < least:
+			least = away
+			out_ = one.id
+	return out_
 
 
 # The wire of the handle is thin, so a few steps beside it count, too.
