@@ -42,7 +42,9 @@ func test_names_that_lead_out() -> void:
 	var bad := []
 	for id in radio.stations.songs:
 		var path: String = radio.stations.songs[id].get("path", "")
-		if path != "" and path.simplify_path() != path or path != "" and not path.begins_with(folder) and not path.contains("ambience"):
+		# On Windows the folder for the test itself is written with backslashes, which simplify_path turns round.
+		var written := path.replace("\\", "/")
+		if path != "" and written.simplify_path() != written or path != "" and not path.begins_with(folder) and not path.contains("ambience"):
 			bad.append(path.left(80))
 	check(bad.is_empty(), "no song lies outside of its folder: %s" % [bad.slice(0, 4)])
 	radio._do("station", "11111111")
