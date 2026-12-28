@@ -4,8 +4,8 @@ extends Node
 signal over                          # the song has reached its end, or is about to: the next one may begin
 signal soon                          # the song ends in a while: time to fetch the next one, so that no silence comes between
 
-const CHANNEL := "ModRadio"
-const TUNER := "ModRadioTuner"       # the songs alone, without the static: a station that isn't quite in reach sounds dull
+const CHANNEL := "DefiladeRadioPlayer"
+const TUNER := "DefiladeRadioTuner"       # the songs alone, without the static: a station that isn't quite in reach sounds dull
 const SILENT := 0.0001
 const HEARD := -45.0                 # dB on a channel of voices that count as speaking
 const RESTS := 2                     # songs that wait in memory to go on
@@ -28,7 +28,7 @@ const WAITS := 1.2                   # seconds of silence before it comes back
 var volume := 0.7                    # the player's, 0 to 1
 var fade := 2.5                      # seconds, when a song has ended or the match has gone on to another line of Auto
 var voices := {}                     # channel -> dB that we step back while something is heard there
-var others_speak := false            # somebody says so (The Scenario Box)
+var others_speak := false            # another mod lets somebody speak through the radio
 var is_open := false                 # while the radio is open, the static stays
 
 ## How clearly the station is heard, 0 to 1. The rest is static.
@@ -159,7 +159,7 @@ func _set_loudness(seconds: float) -> void:
 	_clear = move_toward(_clear, strength, seconds * 10.0)
 	for player: AudioStreamPlayer in _ways.keys():
 		var way: Array = _ways[player]
-		if player.stream_paused and way[0] == way[1]:
+		if player.stream_paused and way[0] == way[1] and not way[3].is_valid():
 			continue
 		way[0] = move_toward(way[0], way[1], seconds / way[2])
 		# As one goes down along a quarter of a circle, the other comes up along it. So both together stay about as loud.
@@ -250,6 +250,8 @@ func _process(seconds: float) -> void:
 		_back_to = 0.0
 	_back = move_toward(_back, _back_to, seconds * (DOWN if _back_to < _back else UP))
 	_mute = move_toward(_mute, mute_to, seconds)
+	if _now != null and _now.stream_paused != (_held or _mute >= 1.0):
+		_now.stream_paused = _held or _mute >= 1.0       # it goes on where it was
 	_set_loudness(seconds)
 
 
