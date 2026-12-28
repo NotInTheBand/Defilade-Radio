@@ -145,25 +145,27 @@ func crackle() -> void:
 	_crackles = CRACKLE
 
 
-# All loudness is on the players and not on the channel: the engine glides from one value to the next there, on a channel it jumps, and that clicks.
+# Fades are on the players. What counts for all of them is in the last effect of the channel. Both glide from one value to the next,
+# while the channel's own volume jumps, and that clicks.
 func _set_loudness(seconds: float) -> void:
 	_since_turned += seconds
 	_crackles -= seconds
 	_clear = move_toward(_clear, strength, seconds * 10.0)
-	var all := loudness()
 	for player: AudioStreamPlayer in _ways.keys():
 		var way: Array = _ways[player]
 		if player.stream_paused and way[0] == way[1]:
 			continue
 		way[0] = move_toward(way[0], way[1], seconds / way[2])
 		# As one goes down along a quarter of a circle, the other comes up along it. So both together stay about as loud.
-		player.volume_linear = maxf(sin(way[0] * PI / 2.0) * player.get_meta("loud") * _clear * all, SILENT)
+		player.volume_linear = maxf(sin(way[0] * PI / 2.0) * player.get_meta("loud") * _clear, SILENT)
 		if way[0] == way[1] and way[3].is_valid():
 			var then: Callable = way[3]
 			way[3] = Callable()
 			then.call()
 	_dull()
-	_set_static(seconds, all)
+	_set_static(seconds)
+	var i := AudioServer.get_bus_index(CHANNEL)
+	AudioServer.get_bus_effect(i, AudioServer.get_bus_effect_count(i) - 1).volume_linear = maxf(loudness(), SILENT)
 
 
 # The closer to the station, the clearer: from the sound of a telephone to everything. The filter is never switched off: that clicks.
@@ -174,7 +176,7 @@ func _dull() -> void:
 		AudioServer.get_bus_effect(i, 0).cutoff_hz = minf(900.0 * pow(OPEN / 900.0, _clear), AudioServer.get_mix_rate() * 0.45)
 
 
-func _set_static(seconds: float, all: float) -> void:
+func _set_static(seconds: float) -> void:
 	var stays := is_open or _since_turned < STATIC_LASTS
 	var to := sqrt(1.0 - _clear) if stays else 0.0
 	if _crackles > 0.0:
@@ -191,8 +193,8 @@ func _set_static(seconds: float, all: float) -> void:
 		_static.play(randf() * _static.stream.get_length())
 	if _static == null:
 		return
-	_static_now = move_toward(_static_now, to, seconds * (8.0 if stays or to > 0.0 else 0.5))
-	_static.volume_linear = maxf(_static_now * STATIC_LOUD * all, SILENT)
+	_static_now = move_toward(_static_now, to, seconds * (8.0 if stays or to > 0.0 else 0.8))
+	_static.volume_linear = maxf(_static_now * STATIC_LOUD, SILENT)
 	if to == 0.0 and _static_now == 0.0:
 		_remove(_static)
 		_static = null
@@ -275,6 +277,12 @@ func _channel() -> void:
 	clear.cutoff_hz = minf(OPEN, AudioServer.get_mix_rate() * 0.45)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(TUNER), clear)
 	_dulled = 1.0
+	# First nothing is louder than a sound can be, whatever a file says about itself. Only then comes how loud the player wants it.
+	var i := AudioServer.get_bus_index(CHANNEL)
+	AudioServer.add_bus_effect(i, AudioEffectHardLimiter.new())
+	var loud := AudioEffectAmplify.new()
+	loud.volume_linear = maxf(loudness(), SILENT)
+	AudioServer.add_bus_effect(i, loud)
 	AudioServer.set_bus_send(AudioServer.get_bus_index(TUNER), CHANNEL)
 	AudioServer.unlock()
 
