@@ -79,15 +79,16 @@ func caught(degrees: float, places: Array) -> float:
 
 
 ## Which names there is room for: [{id, name, dial, angle: where the name stands}]. The station that is on comes first, then Auto, then
-## whatever is near it. `wide` says how many degrees a name takes. `places` are the stations, `tuned` the id of the one that is on.
-func names(places: Array, tuned: String, auto_name: String, wide: Callable) -> Array:
+## whatever is near it. `wide` says how many degrees a name takes. `places` are the stations, `tuned` the id of the one that is on,
+## `own` the one the player had before a mission came.
+func names(places: Array, tuned: String, auto_name: String, wide: Callable, own := "") -> Array:
 	var all := [{"id": AUTO, "name": auto_name, "dial": AUTO_AT}] if has_auto else []
 	all.append_array(places)
 	var middle := LOW
 	for one in all:
 		if one.id == tuned:
 			middle = one.dial
-	var rank := func(one: Dictionary) -> float: return -2.0 if one.id == tuned else -1.0 if one.id == AUTO else absf(one.dial - middle)
+	var rank := func(one: Dictionary) -> float: return -2.0 if one.id == tuned else -1.5 if one.id == own else -1.0 if one.id == AUTO else absf(one.dial - middle)
 	var order := all.duplicate()
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank.call(a) < rank.call(b))
 	var out := []

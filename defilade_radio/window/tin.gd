@@ -6,7 +6,6 @@ extends Control
 
 const INK := Color("1d2a4a")         # handwriting
 const RED := Color("a81f14")
-const GOLD := Color("734100")
 const PENCIL := Color("55514a")
 const PAPER := Color("ece3cd")
 const LINE := Color("cbc1a6")
@@ -87,11 +86,11 @@ func refresh() -> void:
 	size = frame() * k
 	_find_names()
 	var rests := _is_locked()
-	_show("body", [k, pixels, look.is_plain, _names, _places, _on, view.tuned, view.at if view.tuned != _on else 0.0, view.has_auto])
+	_show("body", [k, pixels, look.is_plain, _names, _places, _on, view.has_auto])
 	_show("strips", [k, look.is_plain, pressed == "stations", hover == "stations"])
 	_show("keys", [k, view.paused, pressed, rests, hover if hover in ["back", "pause", "forward"] else ""])
 	_show("knob", [k, view.volumes[which] if glass_mode == "volumes" else view.volumes.music])
-	_show("cap", [k, snappedf(needle, 0.05)])
+	_show("cap", [k, snappedf(needle, 0.05), view.at if view.tuned != _on else 0.0, dial.low, dial.high])
 	_show("glass", [k, _glass_text(), glass_mode, which, hover == "next", _has_song(), hiss_step if _hiss() > 0.0 else 0])
 	_lay_paper()
 	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, _on, view.has_auto])
@@ -266,7 +265,7 @@ func _find_names() -> void:
 	_names_first = first
 	dial.use(view.places, view.has_auto)
 	_names = dial.names(_places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), first, say.call("auto"), func(name_: String) -> float:
-		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0)     # as wide as it is drawn, and a little air
+		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0, view.tuned)     # as wide as it is drawn, and a little air
 
 
 # The station that the needle is about to reach or has just left.
@@ -283,30 +282,22 @@ func _near() -> String:
 func _draw_body(c: Control) -> void:
 	_picture(c, "body")
 	var middle: Vector2 = look.point("dial")
-	for half in int((dial.high - ceilf(dial.low)) * 2.0) + 1:
-		var f: float = ceilf(dial.low) + half * 0.5
-		_ray(c, middle, dial.angle(f), 75.0, 70.5 if half % 2 == 0 else 72.5, 0.9, Color(INK, 0.38))
+	var step := 0.5 if dial.high - dial.low < 30.0 else 1.0
+	for i in int((dial.high - ceilf(dial.low)) / step) + 1:
+		var f: float = ceilf(dial.low) + i * step
+		_ray(c, middle, dial.angle(f), 75.0, 70.5 if fmod(f, step * (2.0 if step < 1.0 else 5.0)) == 0.0 else 72.5, 0.9, Color(INK, 0.38))
 	if _has_game_mark(dial):
 		for piece in 3:
 			_ray(c, middle, dial.angle(dial.GAME), 75.0 - piece * 3.6, 73.2 - piece * 3.6, 1.6, Color(INK, 0.8))
-	var all := [{"id": "auto", "dial": dial.AUTO_AT, "from": ""}] if dial.has_auto else []
+	var all := [{"id": "auto", "dial": dial.AUTO_AT}] if dial.has_auto else []
 	all.append_array(_places)
-	if view.tuned != _on:                    # a pencil mark where the player was, and will be again
-		var mine: float = dial.angle(view.at)
-		_ray(c, middle, mine, 65.0, 58.0, 1.4, Color(PENCIL, 0.9))
-		for side in [-1.0, 1.0]:
-			c.draw_line((middle + Vector2.from_angle(deg_to_rad(mine - 90.0)) * 65.0) * k, (middle + Vector2.from_angle(deg_to_rad(mine + side * 3.0 - 90.0)) * 61.5) * k, Color(PENCIL, 0.9), 1.4 * k, true)
 	for one in all:
 		var on: bool = one.id == _on
-		_ray(c, middle, dial.angle(one.dial), 76.0, 66.0, 3.0 if on else 2.4, RED if on else GOLD if one.from == "mission" else INK)
+		_ray(c, middle, dial.angle(one.dial), 76.0, 66.0, 3.0 if on else 2.4, RED if on else INK)
 	for one in _names:
-		var from: String = ""
-		for place in _places:
-			if place.id == one.id:
-				from = place.from
-		_around(c, one.name, one.angle, 56.0, 12.8, GOLD if from == "mission" else INK)
+		_around(c, one.name, one.angle, 56.0, 12.8, INK)
 		if one.id == _on:                    # not by its colour alone
-			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, GOLD if from == "mission" else INK)
+			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, INK)
 			var half := rad_to_deg(_wide("hand", one.name, 12.8) / 2.0 / 56.0) + 1.0
 			c.draw_arc(middle * k, (66.0 if _is_below(one.angle) else 53.0) * k, deg_to_rad(one.angle - half - 90.0), deg_to_rad(one.angle + half - 90.0), 24, RED, 1.8 * k, true)
 		if one.id != "auto" and 11.5 * k * pixels >= 12.0:     # on a small screen nobody could read them, and the glass has the number
@@ -327,8 +318,21 @@ func _strip(c: Control, name_: String, turn: float, size_: float, by := Vector2.
 	_sheet(c, Rect2(-half_size, half_size * 2.0), Color("e6dfc6") if over else Color("d6cfb4"))
 	var word: String = say.call("label." + name_)
 	size_ = minf(size_, size_ * (strip.size.x - 5.0) / maxf(_wide("hand", word, size_), 1.0))     # a longer word is written smaller
+	if name_ == "volume" and size_ * k * pixels < 11.0:              # nobody could read it any more
+		_loudspeaker(c)
+		c.draw_set_transform(Vector2.ZERO)
+		return
 	_text(c, "hand", word, Vector2(-half_size.x / k, size_ * 0.3), size_, INK, strip.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	c.draw_set_transform(Vector2.ZERO)
+
+
+func _loudspeaker(c: Control) -> void:
+	var body := PackedVector2Array()
+	for one in [[-7.0, -1.8], [-4.0, -1.8], [-0.5, -4.8], [-0.5, 4.8], [-4.0, 1.8], [-7.0, 1.8]]:
+		body.append(Vector2(one[0], one[1]) * k)
+	_shape(c, body, INK)
+	for r in [3.0, 6.0]:
+		c.draw_arc(Vector2(0.5, 0) * k, r * k, -0.8, 0.8, 10, INK, 1.3 * k, true)
 
 
 static func _has_game_mark(d: RefCounted) -> bool:
@@ -373,12 +377,19 @@ func _draw_cap(c: Control) -> void:
 	_turned(c, "cap", "cap", fposmod(needle, 360.0 / look.spots.cap_teeth))
 	var middle: Vector2 = look.point("cap")
 	_ray(c, middle, needle, 8.0, 23.0, 3.4, Color("fff4dc"))
-	var tip_ := PackedVector2Array()
-	for one in [[37.0, 0.0], [28.0, -8.0], [28.0, 8.0]]:
-		tip_.append((middle + Vector2.from_angle(deg_to_rad(needle + one[1] - 90.0)) * one[0]) * k)
-	_shape(c, tip_, RED)
-	tip_.append(tip_[0])
-	c.draw_polyline(tip_, RED, 0.8 * k, true)
+	if view.tuned != _on:                    # in pencil, where the player was and will be again
+		c.draw_polyline(_arrow(middle, dial.angle(view.at)), PENCIL, 1.3 * k, true)
+	var red := _arrow(middle, needle)
+	_shape(c, red.slice(0, 3), RED)
+	c.draw_polyline(red, RED, 0.8 * k, true)
+
+
+# The tip on the cap, as a closed line.
+func _arrow(middle: Vector2, degrees_: float) -> PackedVector2Array:
+	var out_ := PackedVector2Array()
+	for one in [[37.0, 0.0], [28.0, -8.0], [28.0, 8.0], [37.0, 0.0]]:
+		out_.append((middle + Vector2.from_angle(deg_to_rad(degrees_ + one[1] - 90.0)) * one[0]) * k)
+	return out_
 
 
 func _draw_knob(c: Control) -> void:
@@ -593,9 +604,9 @@ func _lay_paper() -> void:
 			_paper_parts.append({"id": "keep my music", "rect": Rect2(x + 13.0 + yes, y, inner - yes - 4.0, 24.0) if beside else Rect2(x + 9.0, y + 24.0, inner, 22.0)})
 			_paper_parts.append({"id": "every", "rect": Rect2(x + 5.0, y + buttons + 2.0, wide - 10.0, tick)})
 		"steers":
-			# Narrow, so that the volume knob beside it stays free.
-			_paper_rect = Rect2(x, bottom - 82.0, 100.0, 82.0)
-			_paper_parts.append({"id": "take back", "rect": Rect2(x + 8.0, bottom - 32.0, 84.0, 24.0)})
+			# As wide as the strip below it, and the volume knob beside it stays free.
+			_paper_rect = Rect2(x, bottom - 82.0, 117.0, 82.0)
+			_paper_parts.append({"id": "take back", "rect": Rect2(x + 8.0, bottom - 32.0, 101.0, 24.0)})
 		"given":
 			var body := _high(text, say.call("mission.taken_back.about"), 11.0, inner)
 			var top := bottom - (8.0 + 15.0 + body + 6.0 + 24.0 + 8.0)
