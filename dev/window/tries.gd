@@ -679,3 +679,18 @@ func test_catching_a_station_by_hand() -> void:
 	var places: Array = many.map(func(one: Dictionary) -> float: return one.dial)
 	var clean := places.filter(func(place: float) -> bool: return m.heard.any(func(one: Array) -> bool: return one[1] == place))
 	same(clean.size() >= 5, true, "turned slowly by hand, every station on the way is heard clean (%s)" % clean.size())
+
+
+# However long its name is, the question leaves the glass alone and both sentences stay whole.
+func test_long_mission_name() -> void:
+	var glass: Rect2 = m.window.look.rect("glass")
+	for title in ["The Long Way Home Across the Frozen River at the Edge of the Map", "Donaudampfschifffahrtsgesellschaftskapitänswitwenrente", "Д".repeat(60)]:
+		for state in ["asks", "steers"]:
+			m.show_({"mission": {"state": state, "title": title, "locked": false, "hides": false}})
+			await _frames(2)
+			var tin: Control = m.window.tin
+			same(tin._paper_rect.position.y >= glass.end.y, true, "%s, %s: the glass stays free (%.0f)" % [state, title.left(12), tin._paper_rect.position.y])
+			var text: String = tin._with_mission("mission." + state, 12.0 if state == "asks" else 11.0, 103.0, 3)
+			same(["…" in text, text.ends_with("music.") or text.begins_with("Steered by")], [true, true], "dots where the name is cut: " + text)
+	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
+	same(m.window.tin._with_mission("mission.asks", 12.0, 152.0, 2), "The Last Truck has its own music.", "a short one stays whole")

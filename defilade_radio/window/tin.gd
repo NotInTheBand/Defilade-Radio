@@ -57,6 +57,7 @@ var _places := []                    # what stands on the dial
 var _on := ""                        # which of them is on
 var _paper_parts := []               # [{id, rect}], from the last time the paper was laid out
 var _paper_rect := Rect2()
+var _fitted := {}                    # the last sentence with a mission's name that was made to fit
 var _through := false
 
 
@@ -473,7 +474,7 @@ func _sign(c: Control, points: Array, middle: Vector2, way: float, color: Color)
 
 # What stands on it, also to notice whether anything has changed.
 func _glass_text() -> Dictionary:
-	var out_ := {"gold": false, "top": "", "big": "", "time": "", "share": 0.0, "left": "", "right": "", "faint": 1.0, "why": "", "hiss": snappedf(_hiss(), 0.05), "rows": []}
+	var out_ := {"gold": false, "top": "", "number": "", "big": "", "time": "", "share": 0.0, "left": "", "right": "", "faint": 1.0, "why": "", "hiss": snappedf(_hiss(), 0.05), "rows": []}
 	if glass_mode == "volumes":
 		for one in _volumes():
 			out_.rows.append([say.call("volume." + one), roundi(view.volumes[one])])
@@ -500,7 +501,9 @@ func _glass_text() -> Dictionary:
 		out_.faint = 0.35 + view.strength * 0.5
 		return out_
 	else:
-		out_.top = say.call("list.mission") if on.get("from") == "mission" else "%s %.1f" % [on.get("name", ""), on.get("dial", view.at)]
+		out_.top = say.call("list.mission") if on.get("from") == "mission" else on.get("name", "")
+		if on.get("from") != "mission":
+			out_.number = " %.1f" % on.get("dial", view.at)
 	if view.song.has("title") and (view.tuned != "auto" or view.get("others", "") == ""):
 		out_.big = view.song.title
 		out_.time = "%d:%02d" % [int(view.song.at) / 60, int(view.song.at) % 60]
@@ -556,7 +559,7 @@ func _draw_glass(c: Control) -> void:
 		if t.right != "":
 			_text(c, "glass", _cut("glass", t.right + " ›", 10.8, wide), Vector2(x, g.position.y + 39.5), 10.8, ink, wide, HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
-		_text(c, "glass", _cut("glass", t.top, 10.8, wide), Vector2(x, g.position.y + 11.0), 10.8, ink)
+		_text(c, "glass", _cut("glass", t.top, 10.8, wide - _wide("glass", t.number, 10.8)) + t.number, Vector2(x, g.position.y + 11.0), 10.8, ink)
 		var soft := Color(ink, t.faint)
 		var size_ := 15.0 if look.fonts.glass.get_string_size(t.big, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(15.0)).x <= wide * k else 13.0
 		_text(c, "glass", _cut("glass", t.big, size_, wide), Vector2(x, g.position.y + 26.0), size_, soft)
@@ -613,7 +616,7 @@ func _lay_paper() -> void:
 			for i in shown:
 				_paper_parts.append({"id": "row " + all[first_row + i].id, "rect": Rect2(x, top + 4.0 + i * ROW, wide, ROW)})
 		"ask":
-			var head := _high(bold, say.call("mission.asks", {"mission": view.mission.title}), 12.0, inner)
+			var head := _high(bold, _with_mission("mission.asks", 12.0, inner, 2), 12.0, inner)
 			var body := _high(text, say.call("mission.asks.about"), 11.0, inner)
 			var yes := _wide("bold", say.call("mission.yes"), 11.0) + 14.0
 			var no := _wide("bold", say.call("mission.no"), 11.0) + 10.0
@@ -628,7 +631,7 @@ func _lay_paper() -> void:
 			_paper_parts.append({"id": "every", "rect": Rect2(x + 5.0, y + buttons + 2.0, wide - 10.0, tick)})
 		"steers":
 			# As wide as the strip below it, and the volume knob beside it stays free.
-			var high := maxf(82.0, 8.0 + minf(_high(bold, say.call("mission.steers", {"mission": view.mission.title}), 11.0, 103.0), 45.0) + 6.0 + 32.0)
+			var high := maxf(82.0, 8.0 + minf(_high(bold, _with_mission("mission.steers", 11.0, 103.0, 3), 11.0, 103.0), 45.0) + 6.0 + 32.0)
 			_paper_rect = Rect2(x, bottom - high, 117.0, high)
 			_paper_parts.append({"id": "take back", "rect": Rect2(x + 8.0, bottom - 32.0, 101.0, 24.0)})
 		"given":
@@ -674,7 +677,7 @@ func _draw_paper(c: Control) -> void:
 				_lines(c, "text", say.call("list.own"), Vector2(x, y), 10.8, SOFT, inner)
 		"ask":
 			var y := r.position.y + 8.0
-			y += _lines(c, "bold", say.call("mission.asks", {"mission": view.mission.title}), Vector2(x, y), 12.0, DARK, inner) + 1.0
+			y += _lines(c, "bold", _with_mission("mission.asks", 12.0, inner, 2), Vector2(x, y), 12.0, DARK, inner) + 1.0
 			_lines(c, "text", say.call("mission.asks.about"), Vector2(x, y), 11.0, SOFT, inner)
 			_button(c, "let it", say.call("mission.yes"), true)
 			_button(c, "keep my music", say.call("mission.no"), false)
@@ -687,7 +690,7 @@ func _draw_paper(c: Control) -> void:
 			_lines(c, "text", say.call("mission.every"), Vector2(x + 17.0, tick.position.y + 2.0), 11.0, DARK, inner - 17.0)
 		"steers":
 			c.draw_rect(Rect2(r.position * k, Vector2(r.size.x, 3.0) * k), Color("d9a93f"))
-			_lines(c, "bold", say.call("mission.steers", {"mission": view.mission.title}), Vector2(x - 1.0, r.position.y + 8.0), 11.0, Color("7d5a10"), r.size.x - 14.0, 3)
+			_lines(c, "bold", _with_mission("mission.steers", 11.0, r.size.x - 14.0, 3), Vector2(x - 1.0, r.position.y + 8.0), 11.0, Color("7d5a10"), r.size.x - 14.0, 3)
 			_button(c, "take back", say.call("mission.take_back"), true)
 		"given":
 			_text(c, "bold", _cut("bold", say.call("mission.taken_back"), 12.0, inner), Vector2(x, r.position.y + 19.0), 12.0, DARK)
@@ -840,6 +843,23 @@ func _shape(c: Control, points: PackedVector2Array, color: Color) -> void:
 
 func _sheet(c: Control, r: Rect2, color: Color) -> void:
 	_shape(c, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), color)
+
+
+# A sentence with the mission's name in it. A long name is cut, so that the rest of the sentence stays and the paper doesn't grow.
+func _with_mission(key: String, size_: float, width: float, most: int) -> String:
+	var title: String = view.mission.title
+	var asked := [key, title, size_, width, most, k]
+	if _fitted.get("asked") == asked:
+		return _fitted.text                  # measuring it letter by letter once is enough
+	var font: Font = look.fonts.bold
+	var room := most * _high(font, "A", size_, width) + 0.5
+	var all: String = say.call(key, {"mission": title})
+	var kept := title.length()
+	while kept > 1 and (_high(font, all, size_, width) > room or Array(all.split(" ")).any(func(word: String) -> bool: return _wide("bold", word, size_) > width)):
+		kept -= 1
+		all = say.call(key, {"mission": title.left(kept).strip_edges() + "…"})
+	_fitted = {"asked": asked, "text": all}
+	return all
 
 
 func _wide(font: String, text: String, size_: float) -> float:
