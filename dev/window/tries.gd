@@ -391,3 +391,45 @@ func test_sizes() -> void:
 			m.heard.clear()
 			_click(_on("pause"))
 			same(_said(), ["pause"], "and it can be pressed")
+
+
+func test_rough() -> void:
+	# Anything at any moment: what is shown changes in the middle of a press, too. A mistake in a script fails the check.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	m.window.is_calm = false
+	var down := false
+	for i in 1500:
+		match dice.randi() % 12:
+			0: m.window.toggle()
+			1: m.window.note("Note %d" % i, "with a line below it that is long enough for two")
+			2: m.show_({"mission": [{}, {"state": ["asks", "steers", "given", "no"][dice.randi() % 4], "title": "Mission", "locked": dice.randf() < 0.3, "hides": dice.randf() < 0.2}][dice.randi() % 2]})
+			3:
+				var places := []
+				for n in dice.randi() % 9:
+					places.append(m._place("p%d" % n, "Station %d" % n, 31.0 + n * 7.0 * dice.randf(), ["", "mission", "Another mod"][dice.randi() % 3]))
+				m.show_({"places": places, "tuned": ["auto", "", "p0"][dice.randi() % 3] if places.size() > 0 else "auto", "on": "p1", "strength": dice.randf()})
+			4: m.show_({"song": [{}, {"title": "Song %d" % i, "at": dice.randf() * 100.0, "seconds": dice.randf() * 100.0}][dice.randi() % 2], "paused": dice.randf() < 0.5, "volumes": [{"music": 0.0}, {"music": 40.0, "voices": 90.0, "sounds": 10.0}][dice.randi() % 2]})
+			5: m.window.set_through(dice.randf() < 0.3)
+			6: m.window.close_paper()
+			7: m.window.volume_changed()
+			_:
+				var to: Vector2 = m.window.tin.position + Vector2(dice.randf_range(-20, 320), dice.randf_range(-10, 300)) * m.window.tin.k
+				if dice.randf() < 0.3:
+					_roll(to, 1 if dice.randf() < 0.5 else -1)
+				else:
+					_move(to)
+					if dice.randf() < 0.7:
+						down = not down
+						_button(MOUSE_BUTTON_LEFT, down, to)
+		if i % 6 == 0:
+			await _frames()
+	m.window.set_through(false)
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	m.window.make_room(false)
+	m.show_({"mission": {}, "volumes": {"music": 50.0}})
+	m.window.set_open(true)
+	await _wait(0.4)
+	m.heard.clear()
+	_click(_on("pause"))
+	same(_said(), ["pause"], "after 1500 random things the keys still work")

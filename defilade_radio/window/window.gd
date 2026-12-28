@@ -95,6 +95,8 @@ func show_(view: Dictionary) -> void:
 		_rest_from = 0.0
 	tin.view = view.duplicate()
 	tin.view.song = view.song.duplicate()
+	if not view.volumes.has(tin.which):
+		tin.which = "music"
 	dial.use(view.places)
 	if first:
 		tin.needle = _wanted_needle()

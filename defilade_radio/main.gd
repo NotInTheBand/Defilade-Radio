@@ -135,11 +135,10 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"tune", "turn_to", "forward", "back", "next", "station":
+		"turn_to", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
-				"tune": tuner.turn(value)
 				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)

@@ -307,7 +307,7 @@ func test_dial() -> void:
 		await get_tree().process_frame
 		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
 	check(heard, "turning slowly over a station, one hears it without letting go")
-	s.turn_to(88.0); radio._do("tune", 0.0); await wait(0.3)
+	s.turn_to(88.0); radio._do("turn_to", radio.stations.at + 0.0); await wait(0.3)
 	radio.window.set_open(true)
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
