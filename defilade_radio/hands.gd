@@ -22,8 +22,8 @@ var _held_key := KEY_NONE            # which one it was: letting go counts, whoe
 var _since := 0
 var _used := false                   # something was done meanwhile, so letting go isn't a tap
 var _is_held := false
-var _answered := 0                   # 1 or 2, until that key is up again
 var _esc := false                    # this press of Esc was ours, so letting go is, too
+var _answered := 0                   # 1 or 2, until that key is up again
 var _drag := false                   # a button went down beside our window
 
 

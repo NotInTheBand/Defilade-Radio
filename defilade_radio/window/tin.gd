@@ -19,6 +19,7 @@ const GOLD_INK := Color("3d2900")
 const LAYERS := ["body", "keys", "knob", "cap", "glass", "paper", "tag", "slip", "tip"]
 const ROW := 21.0                    # of the card with the stations
 const MOST_ROWS := 5
+const LONGEST := 84.0                # a name on the dial, or it would go around to Auto
 
 var look: RefCounted                 # look.gd
 var dial: RefCounted                 # dial.gd
@@ -240,7 +241,7 @@ func _find_names() -> void:
 	_names_for = now.duplicate(true)
 	dial.use(view.places)
 	var font: Font = look.fonts.hand
-	_names = dial.names(view.places, view.tuned, say.call("auto"), func(name_: String) -> float:
+	_names = dial.names(view.places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), view.tuned, say.call("auto"), func(name_: String) -> float:
 		return rad_to_deg(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 0.132 / 56.0) + 9.0)     # as wide as it is drawn, and a little air
 
 
@@ -271,7 +272,7 @@ func _draw_body(c: Control) -> void:
 	c.draw_set_transform(strip.get_center() * k + (Vector2(0, k) if pressed == "stations" else Vector2.ZERO), deg_to_rad(-1.5))
 	var half_size := strip.size * k / 2.0
 	c.draw_rect(Rect2(-half_size + Vector2(k, 1.6 * k), half_size * 2.0), Color(0, 0, 0, 0.35))
-	c.draw_rect(Rect2(-half_size, half_size * 2.0), Color("e6dfc6") if hover == "stations" else Color("d6cfb4"))
+	_sheet(c, Rect2(-half_size, half_size * 2.0), Color("e6dfc6") if hover == "stations" else Color("d6cfb4"))
 	var word: String = look.cut(look.fonts.hand, say.call("label.stations"), _px(14.5), strip.size.x * k - 6.0 * k)
 	_text(c, "hand", word, Vector2(-half_size.x / k, 4.4), 14.5, INK, strip.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	c.draw_set_transform(Vector2.ZERO)
@@ -317,7 +318,7 @@ func _draw_cap(c: Control) -> void:
 	var tip_ := PackedVector2Array()
 	for one in [[37.0, 0.0], [28.0, -8.0], [28.0, 8.0]]:
 		tip_.append((middle + Vector2.from_angle(deg_to_rad(needle + one[1] - 90.0)) * one[0]) * k)
-	c.draw_colored_polygon(tip_, RED)
+	_shape(c, tip_, RED)
 	tip_.append(tip_[0])
 	c.draw_polyline(tip_, RED, 0.8 * k, true)
 
@@ -373,7 +374,7 @@ func _sign(c: Control, points: Array, middle: Vector2, way: float, color: Color)
 	var all := PackedVector2Array()
 	for one in points:
 		all.append((middle + Vector2(one[0] * way, one[1])) * k)
-	c.draw_colored_polygon(all, color)
+	_shape(c, all, color)
 
 
 # --- The glass ---------------------------------------------------------------------------------------------------
@@ -661,8 +662,8 @@ func _draw_tag(c: Control) -> void:
 	var shadow := PackedVector2Array()
 	for one in shape:
 		shadow.append(one + Vector2(0.8, 2.0) * k)
-	c.draw_colored_polygon(shadow, Color(0, 0, 0, 0.35))
-	c.draw_colored_polygon(shape, Color("fff8e4") if over else Color("e8dec3"))
+	_shape(c, shadow, Color(0, 0, 0, 0.35))
+	_shape(c, shape, Color("fff8e4") if over else Color("e8dec3"))
 	c.draw_circle(Vector2(-h.x + 8.0, 0.5) * k, 2.5 * k, Color("3a3427"), true, -1.0, true)
 	var x := -h.x + 17.0
 	var word_wide := size_.x - 17.0 - 5.0 - 11.0 - 5.0 - _key_wide() - 6.0
@@ -690,7 +691,7 @@ func _draw_slip(c: Control) -> void:
 	var middle := Vector2(look.spots.handle[0] - 6.0 - wide / 2.0, look.spots.tag[2] + 12.0)
 	c.draw_set_transform(middle * k, deg_to_rad(-0.6))
 	c.draw_rect(Rect2(Vector2(-wide / 2.0 + 0.8, -9.0) * k, Vector2(wide, 21.0) * k), Color(0, 0, 0, 0.35))
-	c.draw_rect(Rect2(Vector2(-wide / 2.0, -11.0) * k, Vector2(wide, 21.0) * k), PAPER)
+	_sheet(c, Rect2(Vector2(-wide / 2.0, -11.0) * k, Vector2(wide, 21.0) * k), PAPER)
 	_text(c, "bold", text, Vector2(-wide / 2.0 + 9.0, 3.5), 11.5, DARK)
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -726,6 +727,19 @@ func _cut(font: String, text: String, size_: float, width: float) -> String:
 
 func _text(c: Control, font: String, text: String, at: Vector2, size_: float, color: Color, width := -1.0, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	c.draw_string(look.fonts[font], at * k, text, side, width * k if width > 0.0 else -1.0, _px(size_), color)
+
+
+# Filled, with a soft edge: Godot smooths only lines.
+func _shape(c: Control, points: PackedVector2Array, color: Color) -> void:
+	c.draw_colored_polygon(points, color)
+	if color.a == 1.0:
+		var edge := points.duplicate()
+		edge.append(points[0])
+		c.draw_polyline(edge, color, 1.0, true)
+
+
+func _sheet(c: Control, r: Rect2, color: Color) -> void:
+	_shape(c, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), color)
 
 
 func _wide(font: String, text: String, size_: float) -> float:
