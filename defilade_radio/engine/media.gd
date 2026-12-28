@@ -543,10 +543,11 @@ static func loudness_over_time(stream: AudioStream, step := 0.01, about := {}) -
 	return out
 
 
-## Whether a sound is far louder than an ordinary one. Listens to all of it, so not in a picture: about a tenth of a second for each minute.
+## Whether a sound is much louder than an ordinary one can be. Listens to all of it, so not in a picture: about a tenth of a second for
+## each minute.
 static func is_far_too_loud(stream: AudioStream) -> bool:
 	const FAR := 100.0
-	const STEP := 32.0                   # not each sample: nothing is loud for a moment only
+	const STEP := 32.0                   # not each sample: nothing is that loud for a moment only
 	var player := stream.instantiate_playback() if stream != null else null
 	if player == null:
 		return true

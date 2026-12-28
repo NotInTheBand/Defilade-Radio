@@ -1,0 +1,9 @@
+{
+	"id": "radio_places",
+	"name": "Radio example: places",
+	"version": "0.1.0",
+	"author": "you",
+	"description": "Rain everywhere, a siren at one place and distant guns, in every battle.",
+	"requires": ["defilade_radio"],
+	"entry": "main.gd"
+}

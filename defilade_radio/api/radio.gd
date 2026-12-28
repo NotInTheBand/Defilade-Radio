@@ -17,7 +17,7 @@ const NOISES := {"kind": ["a text", "", ["blip", "soft", "mumble", "gruff", "squ
 	"seconds": ["a number", 0.0, 0.0, 600.0]}
 const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_widget": ["true or false", false], "own_question": ["true or false", false]}
 const STATION := {"name": ["a text", ""], "mission": ["a text", ""], "dial": ["a number", 0.0, 30.0, 87.5], "shuffle": ["true or false", false]}
-const MOST_PLAYING := 100
+const MOST_PLAYING := 120             # as many as around.gd takes
 const MOST_LISTS := 10
 const MOST_SONGS := 100              # in one playlist
 
@@ -99,7 +99,7 @@ func play(sounds: Variant, options: Variant = null) -> RefCounted:
 	var given := _sounds_of("play", sounds)
 	if given.is_empty():
 		return null
-	if one.playing.size() >= MOST_PLAYING:
+	if one.playing.filter(func(p: RefCounted) -> bool: return p._id > 0).size() >= MOST_PLAYING:
 		return _wrong("play: %d are playing already. Is this called in every frame?" % MOST_PLAYING, null, "too_many")
 	var o := _read("play", options, PLAY)
 	one.next += 1
@@ -210,15 +210,15 @@ func take_over(options: Variant = null) -> RefCounted:
 
 ## A station of your own that the player finds on the dial while your mod wants it. It asks for nothing, because nobody has to tune in.
 ## {"name", "songs"}: each song a sound or a file. A file is only read once somebody listens.
-func add_playlist(options: Dictionary) -> RefCounted:
-	if not _may("add_playlist"):
+func add_station(options: Dictionary) -> RefCounted:
+	if not _may("add_station"):
 		return null
-	var o := _read("add_playlist", _without(options, "songs"), STATION)
-	var songs := _songs_of("add_playlist", options.get("songs"), true)
+	var o := _read("add_station", _without(options, "songs"), STATION)
+	var songs := _songs_of("add_station", options.get("songs"), true)
 	if o.name == "" or songs.is_empty():
-		return _wrong("add_playlist: it needs a \"name\" and \"songs\" with at least one song.", null, "wrong_request")
+		return _wrong("add_station: it needs a \"name\" and \"songs\" with at least one song.", null, "wrong_request")
 	if _one().lists.size() >= MOST_LISTS:
-		return _wrong("add_playlist: there are %d already." % MOST_LISTS, null, "too_many")
+		return _wrong("add_station: there are %d already." % MOST_LISTS, null, "too_many")
 	var made: RefCounted = _door.scripts.playlist.new()
 	made._door = _door
 	made._n = _n
@@ -235,7 +235,18 @@ func add_playlist(options: Dictionary) -> RefCounted:
 ## The player's music waits, for a film or while somebody listens to something in your window. The player can go on with it at any time.
 func rest(on: bool) -> void:
 	if _may("rest"):
-		_one().rests = on
+		var one := _one()
+		if not on:
+			one.rests_refused = false      # the player has gone on with their music: only a new wish counts
+		one.rests = on and not one.rests_refused
+		_door.desk.look()
+
+
+## A window of your own fills the screen, and the radio is in its way. It stays away until `false`, and the music goes on. The player's key
+## brings it back all the same.
+func make_room(on: bool) -> void:
+	if _may("make_room"):
+		_one().room = on
 		_door.desk.look()
 
 
@@ -303,6 +314,8 @@ func _load(call_: String, file: String, bytes: Variant, options: Variant, later 
 	if o.to > 0.0:
 		sound._clip["to"] = o.to
 	var why: String = _door.loader.why_no_path(file) if call_ == "load_sound" else ""
+	if why == "" and call_ == "load_sound" and _folder() == "":
+		why = "bad_path"
 	if why != "":
 		sound._why = why
 		sound._state = sound.BAD

@@ -55,6 +55,7 @@ func speaks(who: Object, how_much: float) -> void:
 func open() -> void:
 	if AudioServer.get_bus_index(NAMES.signals) > 0:
 		return
+	AudioServer.lock()                 # nothing is mixed while channels come or go
 	for what in ["music", "voices", "noises", "sounds", "radio", "signals"]:
 		var i := _add(NAMES[what])
 		if what == "radio":
@@ -65,6 +66,10 @@ func open() -> void:
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
 			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
+	# Nothing is louder than the player's volume.
+	for name_ in NAMES.values():
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
+	AudioServer.unlock()
 	_set_volumes()
 
 
@@ -72,9 +77,11 @@ func open() -> void:
 func own(name_: String) -> String:
 	open()
 	if AudioServer.get_bus_index(name_) < 0:
+		AudioServer.lock()
 		var i := _add(name_)
 		AudioServer.set_bus_send(i, NAMES.music)
 		AudioServer.set_bus_mute(i, true)
+		AudioServer.unlock()
 	return name_
 
 
@@ -87,7 +94,9 @@ func set_own(name_: String, loud: float) -> void:
 func drop_own(name_: String) -> void:
 	var i := AudioServer.get_bus_index(name_)
 	if i > 0:
+		AudioServer.lock()
 		AudioServer.remove_bus(i)
+		AudioServer.unlock()
 
 
 func let_go() -> void:

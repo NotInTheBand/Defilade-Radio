@@ -31,6 +31,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `hands.gd`, `knob.gd` | the key J, the wheel, the tuning knob |
 | `window.gd` | a plain window until the real one is there |
 | `words.gd` | the texts, by language |
+| `beside.gd` | the radio beside others: whose key J is, where on the screen there is room, whether another mod already plays music in the main menu. Only looks, changes nothing of others |
 | `jobs.gd` | work beside the picture, one job after another |
 | `engine/` | plays what missions and other mods hand over. `engine/media.gd` looks through every sound before the engine gets it, the player's songs too |
 
@@ -61,6 +62,7 @@ What passes there worked in a made-up game. Say so, and never that it works in D
 - The game's own music is held back in every picture and given back in `_mod_unload`, at once. Channels of ours stand behind all of the game's.
 - Use our own dice (`_dice`), never the game's shared random numbers.
 - `"battle_process": "works"` goes into `mod.json` only after a try in the real game.
+- The key goes through `is_ours` in `beside.gd`: an order that the player has put on it in the game, or a mod that had it first, goes before the radio. A window of ours lies on layer 50 and gets its place from `place` there.
 - Texts say only what was tried, and where. Plain words, no long dashes.
 - Version: 0.1.0 until it is published, then the smallest step each time.
 - Licence: GPL 3.0 only. `defilade_radio/LICENSE` is a copy of `LICENSE`.

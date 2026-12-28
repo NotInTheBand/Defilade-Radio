@@ -1,0 +1,9 @@
+{
+	"id": "radio_hello",
+	"name": "Radio example: hello",
+	"version": "0.1.0",
+	"author": "you",
+	"description": "Says hello through Radio when you press F8.",
+	"requires": ["defilade_radio"],
+	"entry": "main.gd"
+}

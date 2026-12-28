@@ -363,7 +363,7 @@ func test_mission() -> void:
 	check(radio.player.loudness() < 0.001, "silent while another mod asks for silence")
 	there.rest(false); await wait(0.2)
 	# A playlist of its own
-	var list: RefCounted = there.add_playlist({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
+	var list: RefCounted = there.add_station({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
 	var id := "scenario_box/Cold Engine soundtrack"
 	await get_tree().process_frame
 	check(radio.stations.dial().back() == id and radio.stations.stations[id].dial == 54.5, "its station stands at 54.5: %s" % [radio.stations.dial()])
@@ -413,7 +413,7 @@ func test_rough() -> void:
 						1:
 							if taken != null:
 								taken.end()
-						2: guest.add_playlist({"name": "Rough %d" % (randi() % 3), "songs": [guest.load_bytes(bytes)]})
+						2: guest.add_station({"name": "Rough %d" % (randi() % 3), "songs": [guest.load_bytes(bytes)]})
 						3: guest = null
 						4: guest.rest(randf() < 0.3)
 		if randf() < 0.3: await get_tree().process_frame
