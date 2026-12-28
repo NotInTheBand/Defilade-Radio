@@ -68,7 +68,8 @@ func open() -> void:
 			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
 	# Nothing is louder than the player's volume.
 	for name_ in NAMES.values():
-		AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
+		for k in 3:                         # one alone doesn't hold back everything
+			AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
 	for what in volumes:
 		_can_glide(AudioServer.get_bus_index(NAMES[what]))
 	AudioServer.unlock()
