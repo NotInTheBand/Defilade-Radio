@@ -819,7 +819,7 @@
      "call": "play(list, options = {})",
      "gives": "bool",
      "since": "1.0",
-     "text": "Plays one of your `lists` in place of what played before.",
+     "text": "Plays one of your `lists` in place of what played before. A list that plays already goes on, also with another `seed`: call `stop` first to begin it anew.",
      "options": [
       {
        "name": "fade",
