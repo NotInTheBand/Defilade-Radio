@@ -31,6 +31,7 @@ var is_open := true
 var out := 1.0                       # 0: only the handle and its tag look out, 1: the whole tin
 var drop := 0.0                      # how far it sinks when it is put away, in units of the frame
 var is_quiet := false                # nobody answered the question for a while, so it waits for the tin to come up
+var room := 1000.0                   # to its left on the screen. What doesn't fit there stands on the right
 var slip := ""                       # beside the handle while it is put away: the new song
 var needle := -130.0                 # degrees, where the pointer is drawn
 var glass_mode := ""                 # "" or "volumes"
@@ -179,6 +180,15 @@ func let_through(yes: bool) -> void:
 ## The angle of a point around the middle of the dial, clockwise from the top.
 func degrees(at: Vector2) -> float:
 	return _degrees(at / k)
+
+
+func is_at_middle(at: Vector2) -> bool:
+	return (at / k).distance_to(look.point("dial")) < 6.0
+
+
+## The dotted mark for the game's own radio, at the edge of the cardboard.
+func is_at_game_mark(at: Vector2) -> bool:
+	return _has_game_mark(dial) and (at / k).distance_to(look.point("dial")) > 58.0 and absf(wrapf(degrees(at) - dial.angle(dial.GAME), -180.0, 180.0)) < 4.0
 
 
 func _degrees(p: Vector2) -> float:
@@ -514,7 +524,7 @@ func _lay_paper() -> void:
 	var wide: float = look.spots.paper[1]
 	var bottom: float = look.spots.paper[2]
 	if not is_open:                      # beside the handle, with nothing but the battle behind it
-		x = look.spots.handle[0] - wide - 6.0
+		x = _beside(look.spots.handle[0], wide)
 		bottom = look.spots.looks_out - 7.0
 	_paper_parts = []
 	var text: Font = look.fonts.text
@@ -699,7 +709,7 @@ func _draw_slip(c: Control) -> void:
 		return
 	var text := _cut("bold", slip, 11.5, 300.0)
 	var wide := _wide("bold", text, 11.5) + 18.0
-	var middle := Vector2(look.spots.handle[0] - 6.0 - wide / 2.0, look.spots.looks_out - 16.0)
+	var middle := Vector2(_beside(look.spots.handle[0], wide) + wide / 2.0, look.spots.looks_out - 16.0)
 	c.draw_set_transform(middle * k, deg_to_rad(-0.6))
 	c.draw_rect(Rect2(Vector2(-wide / 2.0 + 0.8, -9.0) * k, Vector2(wide, 21.0) * k), Color(0, 0, 0, 0.35))
 	_sheet(c, Rect2(Vector2(-wide / 2.0, -11.0) * k, Vector2(wide, 21.0) * k), PAPER)
@@ -719,11 +729,16 @@ func _draw_tip(c: Control) -> void:
 	var high := font.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, wide, px).y
 	var box := Vector2(wide + 16.0 * k, high + 10.0 * k)
 	var by := rect_of(hover)
-	# To the left of the radio, so that it never hides what it speaks of.
-	var at := Vector2(-box.x - 6.0 * k, clampf(by.get_center().y - box.y / 2.0, 0.0, size.y - box.y))
+	# Beside the radio, so that it never hides what it speaks of.
+	var at := Vector2(_beside(0.0, box.x / k) * k, clampf(by.get_center().y - box.y / 2.0, 0.0, size.y - box.y))
 	c.draw_rect(Rect2(at, box), Color(0.027, 0.039, 0.059, 0.92))
 	c.draw_rect(Rect2(at, Vector2(24.0 * k, 1.6 * k)), Color("6fb0ff"))
 	c.draw_multiline_string(font, at + Vector2(8.0 * k, 5.0 * k + font.get_ascent(px)), tip, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, Color("f0f2f5"))
+
+
+# Where something so wide begins: left of `edge`, or right of the whole tin if the screen ends before that.
+func _beside(edge: float, wide: float) -> float:
+	return edge - wide - 6.0 if room + edge >= wide + 6.0 else frame().x + 6.0
 
 
 # --- Small helpers ------------------------------------------------------------------------------------------------------

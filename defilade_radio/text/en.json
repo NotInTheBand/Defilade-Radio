@@ -21,6 +21,7 @@
   "label.stations": "stations",
 
   "tip.knob": "Turn to change the station. Keys: hold {key} and press ← or →.",
+  "tip.game": "Defilade's own radio for spoken orders. It has no music, so the buttons pass it.",
   "tip.back": "Station before",
   "tip.forward": "Next station",
   "tip.next": "Next song (Shift and {key})",

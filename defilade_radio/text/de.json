@@ -21,6 +21,7 @@
   "label.stations": "Sender",
 
   "tip.knob": "Drehen wechselt den Sender. Tasten: {key} halten und ← oder → drücken.",
+  "tip.game": "Defilades eigener Funk für gesprochene Befehle. Er hat keine Musik, deshalb gehen die Tasten daran vorbei.",
   "tip.back": "Voriger Sender",
   "tip.forward": "Nächster Sender",
   "tip.next": "Nächstes Lied (Umschalt und {key})",

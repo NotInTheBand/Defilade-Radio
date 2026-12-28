@@ -446,3 +446,36 @@ func test_few_stations_all_have_names() -> void:
 		m.show_({"places": places, "tuned": on, "on": "a"})
 		await _frames()
 		same(m.window.tin._names.size(), 4, "with %s on, Auto and three stations all stand on the dial" % on)
+
+
+func test_middle_of_the_cap() -> void:
+	var middle: Vector2 = m.window.tin.position + m.window.look.point("dial") * m.window.tin.k
+	var from: float = m.window.tin.needle
+	_move(_dial(90.0, 30.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	for x in [20.0, 10.0, 3.0, 1.0]:
+		_move(middle + Vector2(x, 0) * m.window.tin.k)
+	for y in [1.0, 3.0, 5.0]:
+		_move(middle + Vector2(-2.0, y) * m.window.tin.k)
+	_move(middle + Vector2(-20.0, 0) * m.window.tin.k)
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	same(absf(m.window.tin.needle - from) < 1.0, true, "straight across the middle turns nothing")
+
+
+func test_at_the_left_edge() -> void:
+	m.window.place_of = func(_size: Vector2, screen: Vector2, _edge: Vector2) -> Vector2: return Vector2(4, screen.y - _size.y - 2)
+	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
+	m.window.place()
+	m.window.set_open(false)
+	await _wait(0.4)
+	var yes := _on("let it")
+	same(yes.x > m.window.tin.position.x + 300.0 * m.window.tin.k, true, "with no room on the left, the question stands on the right")
+	m.heard.clear()
+	_click(yes)
+	same(_said(), ["let it"], "and can be answered")
+
+
+func test_mark_of_the_game() -> void:
+	var tin: Control = m.window.tin
+	var mark: float = tin.dial.angle(tin.dial.GAME)
+	same([tin.is_at_game_mark(_dial(mark, 70.0) - tin.position), tin.is_at_game_mark(_dial(mark + 10.0, 70.0) - tin.position)], [true, false], "the dotted mark says what it is")
