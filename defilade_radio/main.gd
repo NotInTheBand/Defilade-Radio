@@ -324,7 +324,7 @@ func _silence() -> void:
 # went by itself. Whoever tunes in a station hears the radio.
 func _hear_others() -> void:
 	var now := ""
-	if (stations.tuned == stations.AUTO or stations.by_itself) and moments.now == "menu":
+	if stations.is_unchosen() and moments.now == "menu":
 		now = beside.other_music()
 	if now == _plays_too:
 		return
