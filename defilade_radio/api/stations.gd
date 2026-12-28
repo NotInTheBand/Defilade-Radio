@@ -63,4 +63,5 @@ func _take_in(mod: String, file: String) -> void:
 		radio._wrong("%s is made for a newer Radio." % FILE, null)
 		return
 	read.erase("format")
+	radio._station_call = FILE
 	radio.add_station(read)

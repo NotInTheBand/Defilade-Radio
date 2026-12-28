@@ -24,7 +24,7 @@ Ask the person for the names of their sound files if you don't know them, and ne
 8. Tell the player about a missing Radio in `_mod_ready`, once, with `api.notify`. Not in `_mod_init`: Radio may load later.
 9. If `why` is `"no_screen"`, do nothing and say nothing: the mod is running in a process without a window.
 10. Never wait for a sound or for the player's answer. Use a sound at once after `load_sound`, and steer the music at once after `take_over`.
-11. No part of a mission may depend on a sound being heard. The player can say no, turn the volume down, or have no Radio.
+11. No part of a mission may depend on a sound being heard. The player can say no, turn the volume down, or have no Radio. Music is heard at the volume they gave their radio, 40 of 100 at first.
 12. Don't call `say`, `play`, `load_sound` or `take_over` in `_process` without a condition. Load once, play once.
 13. Only call `reply` from a button that the player has pressed. Never answer for them.
 14. Call `radio.close()` in `_mod_unload`.
@@ -37,7 +37,8 @@ Ask the person for the names of their sound files if you don't know them, and ne
 
 ```json
 { "id": "my_station", "name": "My station", "version": "0.1.0", "author": "you",
-  "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"] }
+  "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"],
+  "battle_process": "works" }
 ```
 
 `radio_station.json` beside it:
@@ -53,6 +54,8 @@ Ask the person for the names of their sound files if you don't know them, and ne
   ]
 }
 ```
+
+`"battle_process": "works"` tells DefiladeSE that your mod works with solo battles in a program of their own. A mod without code always does. With code it is a promise: write it only after a try.
 
 A mod with code may have this file, too, and then needs no `add_station`. `format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
 
@@ -275,7 +278,7 @@ func _mod_unload() -> void:
 
 ## The question in a window of your own
 
-Only if the mod shows a briefing before the mission. Otherwise leave `own_question` out, and Radio asks.
+Only if the mod shows a briefing before the mission. Otherwise leave `own_question` out, and Radio asks. A page like this goes before another mod that Radio is just asking about.
 
 ```gdscript
 extends Node
@@ -334,7 +337,7 @@ music.play("quiet", {"seed": number, "gone": 40.0})
 ```
 
 - Without `seed` every computer mixes in an order of its own.
-- For somebody who joins late, repeat every call since the last `play` without `after`, in the same order, each with its own `gone`.
+- For somebody who joins late, repeat every call since the last `play` without `after` that began another list, in the same order, each with its own `gone`. Leave out a `play` of the list that was playing already, because it changed nothing. If that list shares a song with the one before it, begin one `play` earlier: a song that plays already goes on.
 - Two computers may be a tenth of a second apart. So `next` close to the end of a song can lead to different songs. `stop()` and then `play` with a new `seed` brings everybody to the same one again. `play` alone changes nothing if that list plays already.
 - The answer, the volume and "Take back" belong to each player alone. Never send them, and never wait for them.
 
@@ -423,7 +426,7 @@ What you get when you connect, one for each mod. **Keep it in a variable of your
 - `noise_voices(people)` → Dictionary: Voices for several people, so that no two sound alike. Give `{"anna": {}, "ben": {"kind": "robot"}}`, get `{"anna": {"kind", "pitch"}, ...}`.
 - `take_over(options)` → takeover: Asks the player whether your music may play in place of theirs. For a mission. Don't wait for the answer: steer at once, and your music goes on unheard until there is a yes.
   - `title` (a text): Needed. What the player reads in the question, such as the mission's name.
-  - `lists` (a Dictionary): Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs".
+  - `lists` (a Dictionary): Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs". Without a song that can be played nobody is asked, and `take_over` gives null. A list without any, `{"none": []}`, is silence.
   - `music` (true or false; usual true): false: only the widget is meant, not the music.
   - `hide_widget` (true or false; usual false): Asks to hide the radio on the screen, too. The player's key (J, if they haven't changed it) brings it back at any time.
   - `own_question` (true or false; usual false): You show the question in your own window, such as a briefing, and pass the answer on with `reply`. Then Radio doesn't ask as well.
@@ -514,8 +517,8 @@ An Array of songs, or a Dictionary with `"songs"` and these. A song is a file, a
 
 - `closed`: Radio or your mod's connection is gone. Connect again when `defilade_radio_here` comes.
 - `wrong_value`: Something you gave has the wrong kind, or a name that doesn't exist. The log says which.
-- `wrong_request`: `connect` without your own `api` or a version, or a call without something it needs, such as a title.
-- `radio_too_old`: Only for `why`: this Radio doesn't know the version or a part in `needs`.
+- `wrong_request`: `connect` without your own `api` or a version, or a call without something it needs, such as a title or, for `take_over`, a song that can be played. The log says what.
+- `radio_too_old`: Only for `why`: this Radio doesn't know the version or a part in `needs`. The log names it, in case it is only misspelled.
 - `no_screen`: Only for `why`: this process has no window, such as the one that works out a battle. Nobody would hear anything.
 - `bad_path`: The file isn't named as one inside of your mod's folder.
 - `wrong_kind`: Neither .ogg, .mp3, .wav nor .qoa, by its name or by what is in it.

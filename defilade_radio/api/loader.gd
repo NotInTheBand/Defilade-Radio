@@ -154,7 +154,7 @@ func _take(sound: RefCounted, out: Dictionary) -> void:
 		sound._state = sound.BAD
 		sound._seconds = 0.0
 		_kept.erase(sound.get_instance_id())
-		door.tell(sound._n, "%s can't be played: %s." % [sound._title if sound._title != "" else "A sound", sound._why])
+		door.tell(sound._n, "%s can't be played: %s." % [sound._given if sound._given != "" else "A sound", sound._why])
 		sound.ready.emit()
 		return
 	var stream: AudioStream = out.stream

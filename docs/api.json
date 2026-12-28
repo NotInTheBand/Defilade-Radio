@@ -65,11 +65,11 @@
   ],
   [
    "wrong_request",
-   "`connect` without your own `api` or a version, or a call without something it needs, such as a title."
+   "`connect` without your own `api` or a version, or a call without something it needs, such as a title or, for `take_over`, a song that can be played. The log says what."
   ],
   [
    "radio_too_old",
-   "Only for `why`: this Radio doesn't know the version or a part in `needs`."
+   "Only for `why`: this Radio doesn't know the version or a part in `needs`. The log names it, in case it is only misspelled."
   ],
   [
    "no_screen",
@@ -600,7 +600,7 @@
       {
        "name": "lists",
        "kind": "a Dictionary",
-       "text": "Your music: `{\"quiet\": [\"music/a.ogg\", sound], \"fight\": {\"songs\": [...], \"shuffle\": true}}`. See \"A list of songs\"."
+       "text": "Your music: `{\"quiet\": [\"music/a.ogg\", sound], \"fight\": {\"songs\": [...], \"shuffle\": true}}`. See \"A list of songs\". Without a song that can be played nobody is asked, and `take_over` gives null. A list without any, `{\"none\": []}`, is silence."
       },
       {
        "name": "music",
