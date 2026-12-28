@@ -1,5 +1,46 @@
 # Defilade - Radio
 
-Play your own music in Defilade, with a radio on the game's screen.
+**Play your own music in Defilade, with a radio on the game's screen.** A mod for the Steam game Defilade.
 
-The mod is being designed. There is no download yet.
+> [!IMPORTANT]
+> **To add your own songs, you need Defilade Mod Management.**
+> Adding songs and making stations is done in our free mod manager: https://www.nexusmods.com/defilade/mods/208
+> The version that can do it isn't out yet. Its number will stand here.
+>
+> **Without it, the radio still works.** You get the station Ambience and the radio on your screen, and missions of The Scenario Box have their sound.
+
+> **In the making.** The mod is being designed. There is no download yet, and nothing here has been tried in the real game. This page describes what the first version is planned to do.
+
+## What it is planned to do
+
+- **Your music instead of the game's.** It takes the place of the music in the main menu and goes on playing in battle.
+- **A radio on the screen.** See what's playing, change the station, skip a song and set the volume without leaving the battle.
+- **Every playlist is a station.** Each has its own frequency on the dial, and the radio stays where you tuned it.
+- **Music from the start.** The station Ambience comes with the mod, with about 20 songs.
+- **Works with The Scenario Box,** our mod for missions. A mission can bring a station of its own. If it wants to take over the radio, it asks you first. You can say no, or take the radio back at any time.
+
+## What needs the manager
+
+| | Without the manager | With Defilade Mod Management |
+|---|---|---|
+| The radio on your screen | Yes | Yes |
+| The station Ambience | Yes | Yes |
+| Sound of missions in The Scenario Box | Yes | Yes |
+| Adding your own songs | No | Yes |
+| Making your own stations | No | Yes |
+
+Your songs stay on your PC in a folder of their own, so updating or removing the mod won't touch them.
+
+## Online
+
+Only you hear your radio. Nothing about your music is sent to others, and nobody else in the match needs the mod.
+
+## What you need
+
+- Defilade on Steam.
+- [Defilade Script Extender (DefiladeSE)](https://www.nexusmods.com/defilade/mods/3), which loads mods.
+- For your own songs and stations: [Defilade Mod Management](https://www.nexusmods.com/defilade/mods/208).
+
+## Licence
+
+GPL 3.0, see [LICENSE](LICENSE).
