@@ -370,6 +370,16 @@ func test_long_list() -> void:
 		_roll(m.window.tin.position + m.window.tin._paper_rect.get_center() * m.window.tin.k, -1)
 	same(m.window.tin.first_row, 12, "nor past the end")
 	same(_reached(), 0, "none of it zooms the battle")
+	# The hint about songs of one's own and "let it again" leave room for two or three.
+	for mission in [{}, {"state": "no", "title": "The Last Truck", "locked": false, "hides": false}]:
+		for id in ["s0", "s7", "s13", "s14"]:
+			m.window._set_paper("")
+			m.show_({"places": many, "tuned": id, "has_manager": false, "mission": mission})
+			await _wait(0.6)                 # a mission that has just answered keeps a hasty press away
+			_click(_on("stations"))
+			await _wait(0.6)
+			same([m.window.tin.paper, m.window.tin._paper_parts.any(func(p: Dictionary) -> bool: return p.id == "row " + id)], ["list", true], "without the manager it shows %s, too" % id)
+	m.show_({"has_manager": true, "mission": {}})
 
 
 func test_put_away() -> void:

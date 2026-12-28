@@ -409,7 +409,7 @@ func _to_tuned() -> void:
 	var all: Array = tin.rows()
 	for i in all.size():
 		if all[i].id == _view.tuned:
-			tin.first_row = i - 2
+			tin.first_row = i - 1           # with the hint and "let it again" only two fit
 
 
 func _turn(at: Vector2) -> void:

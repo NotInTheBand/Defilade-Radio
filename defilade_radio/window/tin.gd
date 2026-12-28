@@ -613,12 +613,11 @@ func _lay_paper() -> void:
 			var all := rows()
 			var above := 1 if _can_give() else 0      # stays there while the stations move
 			var shown := mini(all.size(), MOST_ROWS - above)
-			first_row = clampi(first_row, 0, all.size() - shown)
 			var extra := 0.0
 			if not view.has_manager:
 				extra = _high(text, say.call("list.own"), 10.8, inner) + 9.0
 				shown = mini(shown, 3 - above)
-				first_row = clampi(first_row, 0, all.size() - shown)
+			first_row = clampi(first_row, 0, all.size() - shown)      # once, or the last ones slip below the edge
 			var top := bottom - 8.0 - (shown + above) * ROW - extra
 			_paper_rect = Rect2(x, top, wide, bottom - top)
 			if above > 0:
