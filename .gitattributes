@@ -1,0 +1,2 @@
+# The same line ends on every computer, so that checks and the download come out the same on Windows, too.
+* text=auto eol=lf

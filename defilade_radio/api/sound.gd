@@ -36,7 +36,7 @@ func why() -> String:
 	return _why
 
 
-## How long it is heard. 0 until it is ready.
+## How long it is heard. Until it is ready, what you said with "seconds", or 0.
 func seconds() -> float:
 	return _seconds
 

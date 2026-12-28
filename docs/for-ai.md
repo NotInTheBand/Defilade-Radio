@@ -218,6 +218,55 @@ func _mod_unload() -> void:
 		radio.close()
 ```
 
+## The question in a window of your own
+
+Only if the mod shows a briefing before the mission. Otherwise leave `own_question` out, and Radio asks.
+
+```gdscript
+extends Node
+
+var api
+var radio
+var music
+
+
+func _mod_init(the_api) -> void:
+	api = the_api
+	api.on("defilade_radio_here", _connect_radio)
+	_connect_radio()
+
+
+func _connect_radio(_about = null) -> void:
+	var ask := {"api": api, "version": 1}
+	api.emit("defilade_radio_connect", ask)
+	radio = ask.get("radio")
+	music = null
+
+
+# `row` is the line in the briefing with the two buttons.
+func open_briefing(row: Control, let_it: Button, keep_mine: Button) -> void:
+	row.visible = false
+	if radio == null:
+		return
+	music = radio.take_over({"title": "The Long Night", "own_question": true, "lists": {"quiet": ["music/quiet_1.ogg"]}})
+	if music == null:
+		return
+	music.play("quiet")                          # not heard before a yes
+	row.visible = music.answer() == "asking"     # the player may have decided for every mission already
+	music.changed.connect(func() -> void: row.visible = music.answer() == "asking")
+	let_it.pressed.connect(func() -> void: music.reply(true))
+	keep_mine.pressed.connect(func() -> void: music.reply(false))
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
+```
+
+## What the examples use of DefiladeSE
+
+`api.on(event, function)`, `api.emit(event, Dictionary)`, `api.notify(text, "warn", seconds)` for the player, `api.log_info(text)` and `api.log_warn(text)` for the log, `api.register_hotkey(id, KEY_F8, "What it does", function)`, `api.is_in_match()`. For anything else read DefiladeSE's own guide, don't guess.
+
 ## Common mistakes
 
 | Wrong | What happens | Right |
@@ -256,6 +305,7 @@ What you get when you connect, one for each mod. **Keep it in a variable of your
   - `gain` (a number, -24 to 12; usual 0): Decibels louder or softer.
   - `from` (a number, 0 to 36000; usual 0): Second at which it begins.
   - `to` (a number, 0 to 36000; usual 0): Second at which it ends. 0 is the end of the file.
+  - `seconds` (a number, 0 to 36000; usual 0): How long it is heard, if you know. A list of long songs then begins as soon as its first song is read, not all of them.
   - `now` (true or false; usual false): Read it at once, in this picture. Only for a short sound that has to be there now.
   - `title` (a text): What the player reads when it is music. Usually the file's name.
   - `artist` (a text): Who made it, beside the title.
@@ -319,7 +369,7 @@ From `load_sound`, `load_bytes` and `noises`. Give it to `say`, `play`, `take_ov
 - `is_ready()` → bool: It can be played.
 - `is_loading()` → bool: It is still being read.
 - `why()` → String: Why it can't be played, as a code, or "".
-- `seconds()` → float: How long it is heard. 0 until it is ready.
+- `seconds()` → float: How long it is heard. Until it is ready, what you said with `seconds`, or 0.
 - `kind()` → String: `"ogg"`, `"mp3"`, `"wav"` or `"qoa"`, by what is in it.
 
 ### What plays
@@ -341,6 +391,7 @@ From `take_over`. **Call everything at once, without asking for the answer first
 - signal `changed`: Another answer. Ask `answer()`.
 - signal `song_changed`: Another song, or silence. Ask `playing()`.
 - `answer()` → String: `"waiting"` (another mod has its turn), `"asking"`, `"yes"`, `"no"` or `"over"`. No answer counts as no. The player can change their mind at any time.
+- `by_setting()` → bool: Whether the answer is the player's setting for every mission, so nobody was asked this time. An editor can then say why its maker hears nothing.
 - `is_heard()` → bool: Whether your music can be heard now.
 - `hides_widget()` → bool: Whether the radio is hidden for you now.
 - `reply(yes)` → bool: Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself.
@@ -358,11 +409,12 @@ From `take_over`. **Call everything at once, without asking for the answer first
   - options as for `next`
 - `set_loudness(value, options = {})` → bool: 0 to 1 of what the player has set, never louder.
   - options as for `next`
-- `lend(on = true)` → bool: The player's own radio plays for a while, your music goes on unheard. `false`: you are back.
+- `lend(on = true, options = {})` → bool: The player's own radio plays for a while, your music goes on unheard. `false`: you are back. Meanwhile a `play` with `back` is heard once, and then the player's radio goes on.
+  - `after` (true or false; usual false): Only at the end of the song that plays.
 - `widget(how)` → bool: `"shown"`, `"hidden"` (only with `hide_widget`) or `"locked"`: no next song and no turning. The volume and "Take back" always work.
 - `change_list(list_name, list)` → bool: Puts another list in the place of one, or adds one. If it plays, it goes on where it is. For editors.
-- `near_end(song, seconds = 4.0)` → bool: To the last seconds of a song of the list that plays, to hear how it goes on. For editors.
-- `playing()` → Dictionary: `{"list", "song", "title", "at", "seconds", "since"}`, also while it isn't heard. `song` counts from 0 in your list, `since` is how long the list has played. `{}` is silence.
+- `near_end(song, seconds = 4.0)` → bool: To the last seconds of a song of the list that plays, to hear how it goes on. `song` is its `place` in `playing()`. For editors.
+- `playing(pauses = false)` → Dictionary: `{"list", "song", "place", "title", "at", "seconds", "since", "rests"}`, also while it isn't heard. `song` counts from 0 in your list, `place` in the order they play now, and `since` is how long the list has played. `{}` is silence. With `true` you also get it in a pause between two songs: then it is about the song that comes, and `rests` says in how many seconds.
 - `end()`: The mission is over. The player's radio goes on where it was.
 
 ### A station

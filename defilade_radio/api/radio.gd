@@ -8,7 +8,8 @@ signal closed                        # Radio is gone, or your mod is. Nothing he
 signal volume_changed                # the player moved one of the volumes
 
 const KINDS := ["music", "voices", "noises", "sounds", "signals"]
-const CLIP := {"gain": ["a number", 0.0, -24.0, 12.0], "from": ["a number", 0.0, 0.0, 36000.0], "to": ["a number", 0.0, 0.0, 36000.0], "now": ["true or false", false], "title": ["a text", ""], "artist": ["a text", ""]}
+const MOST_PLACES := 8
+const CLIP := {"gain": ["a number", 0.0, -24.0, 12.0], "from": ["a number", 0.0, 0.0, 36000.0], "to": ["a number", 0.0, 0.0, 36000.0], "seconds": ["a number", 0.0, 0.0, 36000.0], "now": ["true or false", false], "title": ["a text", ""], "artist": ["a text", ""]}
 const SAY := {"by": ["a text", "near", ["near", "radio", "shout", "thought"]], "from": ["a number", 0.0, 0.0, 36000.0], "pauses": ["true or false", false], "loudness": ["a number", 1.0, 0.0, 1.0]}
 const PLAY := {"loudness": ["a number", 1.0, 0.0, 1.0], "fade": ["a number", 0.0, 0.0, 600.0], "at": ["a Vector3", null], "radius": ["a number", 0.0, 0.0, 100000.0], "reach": ["a number", 200.0, 1.0, 100000.0],
 	"repeat": ["a number or true", 1.0, 1.0, 1000.0], "shuffle": ["true or false", false], "one": ["true or false", false], "pause": ["a number", 0.0, 0.0, 36000.0], "pause_up_to": ["a number", 0.0, 0.0, 36000.0],
@@ -19,7 +20,6 @@ const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_
 const STATION := {"name": ["a text", ""], "mission": ["a text", ""], "dial": ["a number", 0.0, 30.0, 87.5], "shuffle": ["true or false", false]}
 const MOST_PLAYING := 120             # as many as around.gd takes
 const MOST_LISTS := 10
-const MOST_PLACES := 8
 const MOST_SONGS := 100              # in one playlist
 
 var _door                            # door.gd. May be gone
@@ -317,6 +317,7 @@ func _load(call_: String, file: String, bytes: Variant, options: Variant, later 
 		sound._bytes = bytes
 	sound._title = o.title if o.title != "" else _door.options.plain(file.get_file().get_basename())
 	sound._artist = o.artist
+	sound._seconds = o.seconds
 	sound._clip = {"gain": o.gain, "from": o.from}
 	if o.to > 0.0:
 		sound._clip["to"] = o.to

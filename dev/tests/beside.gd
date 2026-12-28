@@ -154,6 +154,14 @@ func _places() -> void:
 	b.kept_free = func() -> Array: return kept
 	check(b.place(size, on) == Vector2(168, 596), "two of them: beside both, at %s" % b.place(size, on))
 	check(b.place(size, on, null, Vector2(8, 5)).y == 615.0, "with another distance to the edges")
+	# The corner is taken for good, and in the place beside it a panel comes and goes.
+	b.new_battle()
+	var stood := {}
+	for i in 12:
+		kept = [goals, talk] if i % 2 == 0 else [goals, talk, Rect2(12, 640, 400, 250)]
+		stood[b.place(size, on)] = i
+	check(stood.size() == 1, "a panel that comes and goes: it stays where it is, %s" % stood)
+	b.new_battle()
 	kept = [Rect2(0, 0, 1600, 700)]
 	b.kept_free = func() -> Array: return kept
 	check(b.place(size, on).y == 596.0, "nothing is free: where it covers least")
