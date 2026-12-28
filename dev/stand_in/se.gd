@@ -78,8 +78,8 @@ func start(dir: String) -> Node:
 		return null
 	var made: Node = script.new()
 	mods[manifest.id] = {"dir": dir, "manifest": manifest, "instance": made, "api": api, "status": "loaded"}
-	if "without_sound_too" in made:
-		made.without_sound_too = true    # the checks have no screen, and Radio would rest
+	if "without_screen_too" in made:
+		made.without_screen_too = true    # the checks have no screen, and Radio would rest
 	add_child(made)
 	if made.has_method("_mod_init"):
 		made._mod_init(api)
