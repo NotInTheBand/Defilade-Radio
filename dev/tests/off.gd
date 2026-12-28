@@ -33,6 +33,10 @@ func _take(id: String, yes: bool) -> RefCounted:
 	return take
 
 
+func _plays() -> void:
+	await until(func() -> bool: return radio.player.song != "")
+
+
 func test_in_the_middle() -> void:
 	add_song("mine.mp3"); add_song("short.mp3")
 	write("library.json", {"songs": [{"id": "a1", "file": "mine.mp3", "title": "Mine"}, {"id": "b2", "file": "short.mp3", "title": "Short"}]})
@@ -43,29 +47,29 @@ func test_in_the_middle() -> void:
 	var moments := {
 		NOTHING: func() -> void: pass,
 		READING: func() -> void: await get_tree().process_frame,
-		"while a song fades in": func() -> void: await until(func() -> bool: return radio.player.song != ""),
-		"between two stations": func() -> void: await until(func() -> bool: return radio.player.song != ""); radio._do("turn_to", 47.0); await wait(0.2),
+		"while a song fades in": func() -> void: await _plays(),
+		"between two stations": func() -> void: await _plays(); radio._do("turn_to", 47.0); await wait(0.2),
 		"while the cap is held": func() -> void:
-			await wait(0.3); radio._do("station", "auto")        # it was left between two stations. Put away, it is silent there
-			await until(func() -> bool: return radio.player.song != ""); radio.window.set_open(true)
+			await _plays(); radio.window.set_open(true)
 			mouse(MOUSE_BUTTON_LEFT, true, radio.window.tin.position + radio.window.look.point("dial") * radio.window.tin.k + Vector2(15, 0)); move(Vector2(900, 200)); await wait(0.1),
-		"while J is held": func() -> void: await wait(0.3); key(KEY_J, true); await wait(0.2),
-		"with the list open": func() -> void: await wait(0.3); radio.window.set_open(true); radio._do("stations", null); await wait(0.1),
-		"in a pause": func() -> void: await until(func() -> bool: return radio.player.song != ""); radio._do("pause", null); await wait(0.1),
-		"while two songs change over": func() -> void: await until(func() -> bool: return radio.player.song != ""); radio._do("next", null); await wait(0.15),
-		"while a mission asks": func() -> void: await wait(0.3); held.append(_take("m1", false)); await wait(0.1),
-		"while a mission steers": func() -> void: await wait(0.3); held.append(_take("m2", true)); await wait(0.6),
-		"while its music changes": func() -> void: await wait(0.3); var t := _take("m3", true); held.append(t); await wait(0.6); t.play("b", {"fade": 2.0}); await wait(0.2),
+		"while J is held": func() -> void: await _plays(); key(KEY_J, true); await wait(0.2),
+		"with the list open": func() -> void: await _plays(); radio.window.set_open(true); radio._do("stations", null); await wait(0.1),
+		"in a pause": func() -> void: await _plays(); radio._do("pause", null); await wait(0.1),
+		"while two songs change over": func() -> void: await _plays(); radio._do("next", null); await wait(0.15),
+		"while a mission asks": func() -> void: await _plays(); held.append(_take("m1", false)); await wait(0.1),
+		"while a mission steers": func() -> void: await _plays(); held.append(_take("m2", true)); await wait(0.6),
+		"while its music changes": func() -> void: await _plays(); var t := _take("m3", true); held.append(t); await wait(0.6); t.play("b", {"fade": 2.0}); await wait(0.2),
 		"while a mod's sound plays and one is read": func() -> void:
-			await wait(0.3); var a := _guest("m4"); held.append(a)
+			await _plays(); var a := _guest("m4"); held.append(a)
 			held.append(a.play(a.load_bytes(_tone()), {"loop": true})); await wait(0.2)
 			held.append(a.say(a.load_bytes(func() -> PackedByteArray: OS.delay_msec(400); return _tone()))),
 		"on a mod's station": func() -> void:
-			await wait(0.3); var a := _guest("m5"); held.append(a); held.append(a.add_station({"name": "Night", "dial": 60.0, "songs": [a.load_bytes(_tone())]}))
+			await _plays(); var a := _guest("m5"); held.append(a); held.append(a.add_station({"name": "Night", "dial": 60.0, "songs": [a.load_bytes(_tone())]}))
 			await wait(0.2); radio.tuner.tune("m5/Night"); await wait(0.2),
 		"in a battle": func() -> void: game.begin(true); await wait(0.6),
-		"while the game stands still": func() -> void: await wait(0.3); get_tree().paused = true; await wait(0.2)}
+		"while the game stands still": func() -> void: await _plays(); get_tree().paused = true; await wait(0.2)}
 	for m: String in moments:
+		DirAccess.remove_absolute(folder + "/kept.json")     # each begins on Auto, wherever the one before left the needle
 		start_radio()
 		await moments[m].call()
 		check(radio.is_processing() and (AudioServer.bus_count > _buses or m in [NOTHING, READING]), "%s: Radio is at work" % m)
