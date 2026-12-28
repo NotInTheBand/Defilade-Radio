@@ -188,7 +188,8 @@ func test_online_all_hear_the_same() -> void:
 	for i in 4:
 		await wait(1.3)
 		await together([host, guest, late, later], "all four, %d" % i)
-	await until(func() -> bool: return host.get_meta("take").playing().get("title", "") == "b0" and host.get_meta("take").playing().at < 1.0, 9.0)
+	# All of them, or one that is a hundredth of a second behind skips from the track before
+	await until(func() -> bool: return [host, guest, late, later].all(func(one: RefCounted) -> bool: return one.get_meta("take").playing().get("title", "") == "b0" and one.get_meta("take").playing().at < 1.0), 9.0)
 	tell([host, guest, late, later], "next", "", {"fade": 0.1})
 	await wait(0.6)
 	await together([host, guest, late, later], "after a skip")
