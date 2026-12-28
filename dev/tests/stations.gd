@@ -25,7 +25,7 @@ class Player extends Node:
 	var place := 0.0
 	var began := []                      # every song that began
 	var stops := 0
-	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false, takes := 0.0) -> void:
+	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false, takes := 0.0, _part := Vector2.ZERO) -> void:
 		took = takes
 		song = id
 		place = from

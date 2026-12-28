@@ -145,26 +145,31 @@ func _places() -> void:
 	var on := Vector2(1600, 900)
 	var goals := Rect2(1288, 292, 300, 400)
 	var talk := Rect2(480, 446, 640, 316)
-	var kept := [goals]
+	var kept := []                       # filled anew each time, because a function written in line keeps the list it saw first
 	b.kept_free = func() -> Array: return kept
+	kept.assign([goals])
 	var free: Vector2 = b.place(size, on)
 	check(Rect2(Vector2.ZERO, on).encloses(Rect2(free, size)) and not kept.any(func(r: Rect2) -> bool: return r.intersects(Rect2(free, size))), "another mod keeps a place free: the radio stands beside it, at %s" % free)
 	check(free.y == 596.0, "and still on the lower edge")
-	kept = [goals, talk]
-	b.kept_free = func() -> Array: return kept
+	kept.assign([goals, talk])
 	check(b.place(size, on) == Vector2(168, 596), "two of them: beside both, at %s" % b.place(size, on))
 	check(b.place(size, on, null, Vector2(8, 5)).y == 615.0, "with another distance to the edges")
 	# The corner is taken for good, and in the place beside it a panel comes and goes.
 	b.new_battle()
-	var stood := {}
+	var stood := []
 	for i in 12:
-		kept = [goals, talk] if i % 2 == 0 else [goals, talk, Rect2(12, 640, 400, 250)]
-		stood[b.place(size, on)] = i
-	check(stood.size() == 1, "a panel that comes and goes: it stays where it is, %s" % stood)
+		kept.assign([goals, talk] if i % 2 == 0 else [goals, talk, Rect2(12, 640, 400, 250)])
+		if stood.is_empty() or b.place(size, on) != stood.back():
+			stood.append(b.place(size, on))
+	check(stood.size() <= 2, "a panel that comes and goes: it makes way once and then stays, %s" % [stood])
 	b.new_battle()
-	kept = [Rect2(0, 0, 1600, 700)]
-	b.kept_free = func() -> Array: return kept
+	kept.assign([Rect2(0, 0, 1600, 700)])
 	check(b.place(size, on).y == 596.0, "nothing is free: where it covers least")
+	b.new_battle()
+	kept.assign([Rect2(968, 292, 300, 404), Rect2(320, 432, 640, 150)])
+	check(b.place(Vector2(320, 299), Vector2(1280, 720), null, Vector2(6, 2)).x == 6.0, "a small screen, goals at the right, words in the middle: the left edge")
+	b.new_battle()
+	kept.assign([])
 	b.kept_free = Callable()
 	b.new_battle()
 	check(b.place(size, on) == Vector2(1276, 596), "nothing kept free any more: the corner")
