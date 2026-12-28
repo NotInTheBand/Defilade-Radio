@@ -30,7 +30,7 @@ func run(main: Control, to: String) -> void:
 	await _one("asks", {"mission": asks})
 	await _one("steers", {"mission": asks.merged({"state": "steers"}, true), "places": m.player.places + [m._place("mission", "The Last Truck", 52.9, "mission")]})
 	await _one("given", {"mission": asks.merged({"state": "given"}, true)})
-	await _one("note", {}, func() -> void: m.window.note(m.words.say("note.first"), m.words.say("note.first.about", {"key": "J"})))
+	await _one("note", {}, func() -> void: m.window.note(m.words.say("note.key_mod", {"key": "J"}), m.words.say("note.key_mod.about", {"mod": "Another Mod"})))
 	await _one("tip", {}, func() -> void: _tip("volume"))
 	await _one("away", {}, func() -> void: m.window.set_open(false))
 	await _one("away-song", {}, func() -> void:

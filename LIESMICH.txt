@@ -54,8 +54,11 @@ Mit der Maus: Dreh am roten Deckel, um von Hand zu suchen. Zwischen
 den Sendern rauscht es. Die beiden Pfeiltasten am Radio springen zum
 nächsten Sender in ihrer Richtung. "Sender" zeigt alle.
 
-Im Gefecht schaut nur die kleine Anzeige am unteren Rand heraus. J
-holt den Rest hoch. Unter F9 kannst du eine andere Taste wählen.
+Ist es im Weg? Drück auf den Zettel am Griff oder auf J. Dann
+bleiben nur Griff und Zettel am unteren Rand, und derselbe Druck holt
+das Radio zurück. Im Gefecht ist es am Anfang so versteckt. Unter F9
+kannst du eine andere Taste wählen und das Radio kleiner oder größer
+machen.
 
 
 EIGENE LIEDER
@@ -94,10 +97,10 @@ WENN DU NICHTS HÖRST
   eine der beiden Pfeiltasten am Radio.
 - Sie sagt "Pause": Drück die mittlere Taste.
 - Sie sagt, dass die Lautstärke 0 ist: Dreh am schwarzen Knopf.
-- Es ist kein Radio da: Drück J. Kommt nichts, drück F9 und sieh
-  nach, ob Defilade - Radio dort steht und an ist. Steht es nicht
-  dort, wurde das Spiel ohne Mods gestartet, oder der Ordner liegt am
-  falschen Platz.
+- Es ist kein Radio da: Drück J (oder die Taste, die du gewählt
+  hast). Kommt nichts, drück F9 und sieh nach, ob Defilade - Radio
+  dort steht und an ist. Steht es nicht dort, wurde das Spiel ohne
+  Mods gestartet, oder der Ordner liegt am falschen Platz.
 - Das Radio hat eine eigene Lautstärke. "Musik" im Spiel ändert daran
   nichts, die Gesamtlautstärke des Spiels schon.
 
@@ -110,6 +113,8 @@ GUT ZU WISSEN
 - Aktualisieren, Ausschalten oder Entfernen der Mod lässt deine
   Lieder und Sender, wo sie sind. Auf der Seite des Radios im Manager
   öffnet ein Knopf ihren Ordner.
+- Die Lieder von Ambience wurden mit Suno gemacht, einem
+  Musikprogramm mit KI.
 
 GPL 3.0, siehe LICENSE. Quelltext und Dokumente für Modder:
 https://github.com/NotInTheBand/Defilade-Radio

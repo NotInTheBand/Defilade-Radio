@@ -48,8 +48,10 @@ With the mouse: turn the red cap to tune by hand, with static
 between the stations. The two arrow keys on the radio jump to the
 next station in that direction. Press "stations" to see them all.
 
-In a battle only the small display looks out at the lower edge. J
-brings up the rest. You can choose another key under F9.
+Is it in the way? Press the paper tag on its handle, or J. Only the
+handle and the tag stay at the lower edge, and the same press brings
+the radio back. In a battle it starts hidden like that. Under F9 you
+can choose another key, and make the radio smaller or larger.
 
 
 YOUR OWN SONGS
@@ -86,10 +88,10 @@ IF YOU HEAR NOTHING
   one of the two arrow keys on the radio.
 - It says Paused: press the key in the middle.
 - It says that the volume is at 0: turn the black knob.
-- There is no radio: press J. If nothing comes, press F9 and look
-  whether Defilade - Radio is there and on. If it isn't there, the
-  game was started without mods, or the folder lies in the wrong
-  place.
+- There is no radio: press J (or the key you chose). If nothing
+  comes, press F9 and look whether Defilade - Radio is there and on.
+  If it isn't there, the game was started without mods, or the
+  folder lies in the wrong place.
 - The radio has a volume of its own. The game's "Music" does nothing
   to it, the game's main volume does.
 
@@ -102,6 +104,7 @@ GOOD TO KNOW
 - Updating, switching off or removing the mod leaves your songs and
   stations where they are. The page of the radio in the manager has
   a button that opens their folder.
+- The songs of Ambience were made with Suno, an AI music program.
 
 GPL 3.0, see LICENSE. Source and documents for modders:
 https://github.com/NotInTheBand/Defilade-Radio
