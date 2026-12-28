@@ -47,7 +47,10 @@ The player's own songs and stations lie in `user://mod_music/defilade_radio/`, w
 `python3 dev/check.py` runs all of them in under a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
 
 - `dev/tests/*.gd`: a file begins with `extends "res://help.gd"`, and each function `test_...` in it runs in a program of its own, with a folder of its own for the player's files. `help.gd` says what a test can do: start Radio, write what the manager writes, press keys, wait. A file with `extends SceneTree` brings everything itself.
+- `dev/tests/noises.gd` and `around.gd` are the tests from The Scenario Box for the files that came from there. `noises.gd` also compares the talking noises and tones with how they were on 28 December 2026, bit by bit: they were heard and liked, so change them only on purpose.
 - `dev/stand_in/`: the made-up game and a made-up DefiladeSE. When a part starts to use something new of the game, add the name there with our own simple behaviour.
+- `defilade_radio/api/`, `defilade_radio/engine/`: what other mods use, and the players behind it. `api/door.gd` lets them in, `api/desk.gd` is for our own window. Every public name, option and code stands in `docs/api.json`: change it there together with the code, then run `python3 dev/api/guide.py`, which makes `docs/api.md` and `docs/for-ai.md` (its text is in `dev/api/text/`). Within version 1 nothing changes its meaning or goes away. A new call raises `MINOR` and gets its `since`. No guide goes into `defilade_radio/`: mod managers read code in it as a script.
+- `dev/api/`: tries of the API with a small stand-in of its own, `python3 dev/check.py --only api`. They also run the examples and the code in the guides.
 - `dev/tones/`: test tones. In a check they stand where the songs of Ambience and the static will be.
 - `examples/`: small mods that use Radio's API. The checks copy them beside Radio: `se.start(mods.path_join("<folder>"))`.
 - `pack.py` makes the download in `build/`, with `--songs <folder>` the one with Ambience.

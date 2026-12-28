@@ -88,6 +88,8 @@ func _mod_init(the_api: Object) -> void:
 	beside.setup(api)
 	hands = _add("hands")
 	hands.is_ours = beside.is_ours
+	hands.is_asked = func() -> bool: return missions.asks()
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void: window.toggle())
 	hands.next_song.connect(func() -> void: _do("next", null))
@@ -95,9 +97,6 @@ func _mod_init(the_api: Object) -> void:
 	hands.louder.connect(func(steps: int) -> void:
 		set_volume(player.volume + steps * 0.05)
 		window.volume_changed())
-	hands.answered.connect(func(yes: bool) -> void:
-		if missions.asks():
-			_do("let it" if yes else "keep my music", false))
 	words = s.words.new()
 	words.setup(api.resolve_path("text"), TranslationServer.get_locale())
 	view = s.view.new()
@@ -139,7 +138,7 @@ func _do(what: String, value: Variant) -> void:
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
-				"turn_to": tuner.turn(value - stations.at)
+				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"next": tuner.next_song()
@@ -150,8 +149,8 @@ func _do(what: String, value: Variant) -> void:
 				set_volume(value.to / 100.0)
 			return
 		"opened": kept.open[_where()] = value
-		"let it": missions.decide(true, value)
-		"keep my music": missions.decide(false, value)
+		"let it": missions.decide(true, value == true)
+		"keep my music": missions.decide(false, value == true)
 		"take back": missions.decide(false)
 	_show()
 	_to_write = true
@@ -188,6 +187,7 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		_fit_window(key, value)
 	elif key == "key":
 		beside.choose(str(value))
+		_show()                              # the tag on the handle names the key
 
 
 func _fit_window(key: String, value: Variant) -> void:

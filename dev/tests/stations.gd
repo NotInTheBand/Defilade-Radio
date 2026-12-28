@@ -13,18 +13,26 @@ var T: GDScript
 
 class Player extends Node:
 	signal over
+	signal soon
+	const BY_BUTTON := 0.45
+	const BY_KNOB := 0.15
+	var fade := 2.5
+	var took := 0.0                      # seconds of the last change
+	var crackles := 0
 	var song := ""
 	var strength := 1.0
 	var paused := false
 	var place := 0.0
 	var began := []                      # every song that began
 	var stops := 0
-	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false) -> void:
+	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false, takes := 0.0) -> void:
+		took = takes
 		song = id
 		place = from
 		began.append(id)
-	func go_on(_id: String, _keep := false) -> bool: return false
-	func stop() -> void:
+	func go_on(_id: String, _keep := false, _takes := 0.0) -> bool: return false
+	func crackle() -> void: crackles += 1
+	func stop(_takes := 0.0) -> void:
 		song = ""
 		stops += 1
 	func pause(yes: bool) -> void: paused = yes
@@ -91,6 +99,7 @@ func _init() -> void:
 	guests()
 	memory()
 	hand()
+	changes()
 	rough()
 	speed()
 	print("done, %d bad" % bad)
@@ -471,6 +480,69 @@ func hand() -> void:
 	check(t.to_keep() == {}, "nothing is written before the old file was read")
 
 
+## How long a change takes, a slow hand, and the song that is made ready before the old one ends.
+func changes() -> void:
+	var t := radio([station("a", 49.5, ["1", "2", "3"], 0, true), station("b", 52.0, ["4"]), station("c", 60.0, ["5"])])
+	var p: Player = t.player
+	t.jobs.work()
+	t.tune("a")
+	t.jobs.work()
+	check(p.took == p.BY_BUTTON and p.crackles == 1, "from the list: a quick change with a crackle")
+	t.tune("a")
+	check(p.crackles == 1, "where the needle stands already: no crackle")
+	t.seek(1)
+	t.jobs.work()
+	check(p.song == "4" and p.took == p.BY_BUTTON and p.crackles == 2, "by the buttons, too")
+	# Turned slowly, without ever resting
+	var n := p.began.size()
+	for i in 90:
+		t.turn(0.1)
+		t.tick(0.1)
+		t.jobs.work()
+	check(p.began.slice(n) == ["5"] and p.took == p.BY_KNOB, "a slow hand hears the station while it goes over it: %s" % [p.began.slice(n)])
+	t.turn_to(49.5)
+	t.tick(0.2)
+	t.jobs.work()
+	check(p.song in ["1", "2", "3"] and t.stations.tuned == "a", "the hand sets the needle down on a station")
+	n = p.began.size()
+	for i in 30:
+		t.turn(1.0)
+		t.tick(0.02)
+	check(t.jobs.waiting.is_empty() and p.began.size() == n, "a quick turn over everything fetches nothing")
+	t.moment("menu", false)
+	t.tune("a")
+	t.jobs.work()
+	# The next song, ready in time
+	for i in 12:
+		var coming: String = t.stations.coming(p.song, 1)[0]
+		p.soon.emit()
+		if i % 3 != 1:
+			t.jobs.work()
+		n = p.began.size()
+		p.over.emit()
+		if i % 3 != 1 and p.began.size() != n + 1:
+			check(false, "the next song wasn't ready")
+		t.jobs.work()
+		if p.song != coming or p.began.size() != n + 1 or p.took != p.fade:
+			check(false, "%s should have come next, once: %s" % [coming, p.began.slice(n)])
+	check(true, "12 songs in a row came as foretold, each once, also when the disk was slow")
+	p.soon.emit()
+	t.jobs.work()
+	t.tune("b")
+	t.jobs.work()
+	p.over.emit()
+	t.jobs.work()
+	check(p.song == "4", "somebody turned on after the next song was ready: it isn't played on the other station")
+	t.tune("a")
+	t.jobs.work()
+	p.soon.emit()
+	t.next_song()
+	t.next_song()
+	t.jobs.work()
+	check(p.song == p.began[-1] and t.stations.fits(p.song), "next song pressed twice while one is on its way")
+	away(t)
+
+
 ## Anything at any time. What plays always belongs to where the needle is.
 func rough() -> void:
 	var dice := RandomNumberGenerator.new()
@@ -478,7 +550,7 @@ func rough() -> void:
 	var wrong := 0
 	var t := radio([station("a", 49.5, ["1", "2"], 0, true), station("b", 50.0, ["3"]), station("c", 60.0, ["bad", "4"], 0, true, "off")])
 	for i in 4000:
-		match dice.randi_range(0, 13):
+		match dice.randi_range(0, 14):
 			0, 1, 2: t.turn(dice.randf_range(-6.0, 6.0))
 			3: t.seek(1)
 			4: t.seek(-1)
@@ -498,6 +570,7 @@ func rough() -> void:
 			11: t.lend("m")
 			12: t.go_home()
 			13: t.song_before()
+			14: t.player.soon.emit()
 		if dice.randf() < 0.6:
 			t.jobs.work()
 		if dice.randf() < 0.5:

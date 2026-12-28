@@ -2,24 +2,25 @@ extends RefCounted
 ## The radio beside others: whose key it is, where on the screen there is room, and whether another mod already plays music in the main menu.
 ## It only looks and answers. It never changes another mod or a setting of the game.
 
-const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "F5": KEY_F5, "Insert": KEY_INSERT}     # what a player can choose, all free as the game comes
+const KEYS := {"J": KEY_J, "I": KEY_I, "O": KEY_O, "Insert": KEY_INSERT}     # what a player can choose. All are free as the game comes
 const ACTION := "radio"
 const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
-const MARGIN := 24.0
+const MARGIN := 24.0                 # to the edge of the screen: at the very edge the mouse moves the camera
+const GAP := 12.0                    # to what others have there
 const MOST := 3000                   # nodes of other mods in one look for their music
 const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has it as it is
 
 var api: Object
 var key: int = KEY_J
+var kept_free := Callable()           # gives the places that other mods want to keep free, a list of Rect2 (`room` in api/desk.gd, unless it is true)
 
 var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
-var _aside := {}                     # who has asked the radio to make room
-var _left := false                   # the radio had to go left of the game's panel, and stays there
-var _screen := Vector2.ZERO
+var _at := Vector2.INF               # where the radio stands, for this size and screen
+var _for := []
 
 
 func setup(the_api: Object) -> void:
@@ -32,7 +33,7 @@ func setup(the_api: Object) -> void:
 	# that is held means something, too.
 	if api.has_method("register_hotkey"):
 		api.register_hotkey(ACTION, KEY_J, "Radio", Callable())
-	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "F5", "Insert"], "default": "J"})))
+	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "Insert"], "default": "J"})))
 
 
 # --- The key --------------------------------------------------------------------------------------------
@@ -128,26 +129,42 @@ func _tell(what: String) -> void:
 
 # --- The place -------------------------------------------------------------------------------------------
 
-## Where a window of this size stands: at the bottom right, or left of the game's panel if that reaches down there. Once it had to go left it
-## stays there for the battle, so that it doesn't jump each time the panel shows something else. `margin` is the room to the edges of the screen.
+## Where a window of this size stands: on the lower edge at the right, or at the free place on that edge nearest to it if the game's panels or
+## something of another mod is there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something
+## else. Without a free place it stands where it covers least. The open radio's size counts for the hidden one too, so that it slides straight down.
 func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vector2(MARGIN, MARGIN)) -> Vector2:
-	var at := screen - size - margin
-	if screen != _screen:
-		_screen = screen
-		_left = false
-	var edge := at.x + size.x
-	for r in _panels(game):
-		if r.end.x < screen.x * 0.75 or r.position.x < screen.x * 0.5:
-			continue                 # not the one at the right
-		if _left or r.intersects(Rect2(at, size)):
-			_left = true
-			edge = minf(edge, r.position.x - MARGIN * 0.5)
-	return Vector2(maxf(edge - size.x, 0.0), maxf(at.y, 0.0))
+	var taken := _panels(game)
+	if kept_free.is_valid():
+		taken.append_array(kept_free.call())
+	if _for == [size, screen, margin] and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
+		return _at
+	_for = [size, screen, margin]
+	var corner := (screen - size - margin).max(Vector2.ZERO)
+	var least := INF
+	_at = corner
+	var xs := [corner.x]
+	for r in taken:
+		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
+	for x: float in xs:
+		if x != corner.x and (x < GAP or x > corner.x):
+			continue
+		var worth := _covered(Rect2(Vector2(x, corner.y), size), taken) * 1000.0 + corner.x - x
+		if worth < least:
+			least = worth
+			_at = Vector2(x, corner.y)
+	return _at
 
 
 ## A new battle: the corner may be free again.
 func new_battle() -> void:
-	_left = false
+	_at = Vector2.INF
+
+
+static func _covered(mine: Rect2, taken: Array[Rect2]) -> float:
+	var all := 0.0
+	for r in taken:
+		all += mine.intersection(r).get_area()
+	return all
 
 
 static func _panels(game: Variant) -> Array[Rect2]:
@@ -163,18 +180,6 @@ static func _panels(game: Variant) -> Array[Rect2]:
 			if r is Rect2 and r.has_area():
 				out.append(r)
 	return out
-
-
-## Another mod fills the screen (Gods Eye View, an editor) and asks for room. The music goes on.
-func make_room(who: String, yes: bool) -> void:
-	if yes:
-		_aside[who] = true
-	else:
-		_aside.erase(who)
-
-
-func has_to_make_room() -> bool:
-	return not _aside.is_empty()
 
 
 ## So that mods which restyle every window leave ours as it is.

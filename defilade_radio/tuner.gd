@@ -5,7 +5,7 @@ extends RefCounted
 signal changed                       # another station, song or place on the dial: to show, and to write down
 
 const PATIENCE := 10.0               # seconds until a guest's song has to be there
-const RESTS := 0.12                  # seconds the needle stands before a station's song is fetched
+const RESTS := 0.12                  # seconds a station is in reach before its song is fetched: a quick turn over the dial fetches nothing
 
 var stations: RefCounted
 var kept: RefCounted
@@ -24,12 +24,16 @@ var _line := ""                      # it, or the line of Auto
 var _song_line := ""                 # what the song that plays belongs to: another one may still be on its way
 var _waiting := {}                   # a guest's song that isn't ready yet
 var _is_turning := false
-var _since_turned := 0.0
+var _in_reach := ""                  # the station under the needle, while it moves
+var _since_reached := 0.0
 var _is_over := false                # the song ended while the needle was moving
+var _takes := 0.0                    # seconds the change to the next song takes: the hand is quicker than the match
+var _next := {}                      # what comes after the song that plays, made ready before that ends: {"id", "got", "is_wanted"}
 
 
 func begin() -> void:
 	player.over.connect(_song_over)
+	player.soon.connect(_song_soon)
 
 
 func remember(got: Variant) -> void:
@@ -44,8 +48,21 @@ func remember(got: Variant) -> void:
 func turn(by: float) -> void:
 	player.pause(false)
 	stations.turn(by)
+	_turned()
+
+
+## To a place on the dial, as the hand on the cap says it. The left end is Auto.
+func turn_to(place: float) -> void:
+	player.pause(false)
+	stations.turn(place - stations.at)
+	_turned()
+
+
+func _turned() -> void:
 	player.turned(stations.strength)
-	_since_turned = 0.0                  # the song is only fetched once the needle has rested for a moment
+	if not _is_turning or stations.station() != _in_reach:
+		_in_reach = stations.station()
+		_since_reached = 0.0
 	_is_turning = true
 	changed.emit()
 
@@ -54,31 +71,35 @@ func turn(by: float) -> void:
 func seek(way: int) -> bool:
 	if not stations.seek(way):
 		return false
-	_landed()
+	_landed(true)
 	return true
 
 
 ## A station from the list.
 func tune(id: String) -> void:
+	var from: float = stations.at
 	stations.tune(id)
-	_landed()
+	_landed(stations.at != from)
 
 
 func next_song() -> void:
 	player.pause(false)
+	_takes = player.BY_BUTTON
 	_settle()
-	_play(stations.next(player.song, true))
+	_play_next(stations.next(player.song, true))
 
 
 func song_before() -> void:
 	var id: String = stations.before()
 	if id != "":
 		player.pause(false)
+		_takes = player.BY_BUTTON
 		_play(id)
 
 
 ## One certain song, chosen on the manager's page.
 func play(song: String, on := "") -> void:
+	_takes = player.BY_BUTTON
 	if on != "" and stations.stations.has(on):
 		stations.tune(on)
 		player.turned(1.0)
@@ -90,9 +111,12 @@ func play(song: String, on := "") -> void:
 		_play(stations.next(player.song, true))
 
 
-func _landed() -> void:
+func _landed(has_jumped: bool) -> void:
 	player.pause(false)
 	player.turned(stations.strength)
+	if has_jumped:
+		player.crackle()
+	_takes = player.BY_BUTTON
 	_settle()
 	changed.emit()
 
@@ -106,6 +130,7 @@ func moment(now: String, is_new_match: bool) -> void:
 		if _song_line.begins_with("auto ") and _song_line != "auto menu":
 			_song_line = ""              # the last match's song isn't kept for this one
 	stations.moment = now
+	_takes = player.fade
 	_settle()
 	changed.emit()
 
@@ -152,6 +177,7 @@ func _look_again() -> void:
 		return
 	if player.strength != stations.strength:
 		player.turned(stations.strength)
+	_takes = player.fade
 	_settle()
 	changed.emit()
 
@@ -159,12 +185,15 @@ func _look_again() -> void:
 # --- What plays --------------------------------------------------------------------------------------------
 
 func tick(seconds: float) -> void:
-	_since_turned += seconds
+	_since_reached += seconds
 	if not _waiting.is_empty():
 		_ask_the_guest(seconds)
-	if _is_turning and _since_turned > RESTS:
+	if _is_turning and _since_reached > RESTS:
+		var was := _station
+		_takes = player.BY_KNOB
 		_settle()
-		changed.emit()
+		if _station != was:
+			changed.emit()
 
 
 # The needle, the match or the files have moved. Whatever fits already just goes on.
@@ -209,7 +238,45 @@ func _song_over() -> void:
 	_is_over = false
 	stations.kept.erase(_song_line)
 	_song_line = ""
-	_play(stations.next(player.song))
+	_takes = player.fade
+	_play_next(stations.next(player.song))
+
+
+# The song ends in a while. The next one is only looked up, not taken: until then somebody can still turn on, or the match go on.
+func _song_soon() -> void:
+	if _is_turning or _fetching != "" or _song_line == "":
+		return
+	var what: Array = stations.coming(player.song, 1)
+	if what.is_empty():
+		return
+	var song: Dictionary = stations.songs[what[0]]
+	if song.get("stream") is Callable:
+		return                           # a guest's: the API reads it, and we ask when it is its turn
+	var one := {"id": what[0], "got": null, "is_wanted": false, "asked": 0}
+	_next = one
+	jobs.run(prepare.bind(song, 0.0), func(got: Variant) -> void:
+		one.got = got
+		if one.is_wanted and got is Dictionary and got.has("why") and one.asked == _asked:
+			_play(one.id)
+		elif one.is_wanted:
+			_got(got, one.asked, song, false))
+
+
+# Plays what comes next, from its beginning. Mostly it is ready by now.
+func _play_next(id: String) -> void:
+	var one := _next
+	_next = {}
+	# If it couldn't be read before, it gets another try: a file may only just have been put back.
+	if id == "" or one.get("id") != id or one.got is Dictionary and one.got.has("why"):
+		_play(id)
+		return
+	_asked += 1
+	_fetching = id
+	if one.got == null:
+		one.asked = _asked
+		one.is_wanted = true
+	else:
+		_got(one.got, _asked, stations.songs[id], false)
 
 
 ## Notes where the song is that plays now.
@@ -222,7 +289,7 @@ func _stop() -> void:
 	_asked += 1
 	_fetching = ""
 	_song_line = ""
-	player.stop()
+	player.stop(_takes)
 
 
 func _play(id: String, from := 0.0, keep := false) -> void:
@@ -232,7 +299,7 @@ func _play(id: String, from := 0.0, keep := false) -> void:
 		return
 	_asked += 1
 	_fetching = ""
-	if keep and player.go_on(id, true):
+	if keep and player.go_on(id, true, _takes):
 		_song_line = _line
 		changed.emit()
 		return
@@ -272,7 +339,7 @@ func _got(got: Variant, asked: int, song: Dictionary, keep: bool) -> void:
 		stations.songs.erase(song.id)
 		_play(stations.next(song.id, true), 0.0, keep)
 		return
-	player.play(song.id, got.stream, song.gain, got.from, got.cut, got.length, keep)
+	player.play(song.id, got.stream, song.gain, got.from, got.cut, got.length, keep, _takes)
 	_song_line = _line
 	stations.played(_line, song.id)
 	changed.emit()

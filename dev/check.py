@@ -121,6 +121,19 @@ def made_ready(folder):
     return mods, folder / "game"
 
 
+def for_the_api(folder):
+    """The API alone, without the rest of the radio, and the example mods with test tones: what dev/api/try.gd needs."""
+    home = folder / "api"
+    shutil.copytree(MOD, home / "mod")
+    shutil.copy2(HOME / "dev/api/main.gd", home / "mod/main.gd")
+    for part in ("examples", "docs"):
+        shutil.copytree(HOME / part, home / part)
+    shutil.copytree(HOME / "dev/api", home / "dev", ignore=shutil.ignore_patterns(".godot"))
+    subprocess.run([GODOT, "--headless", "--no-header", "--path", str(home / "dev"), "--script", "tones.gd", "--", str(home / "examples")], capture_output=True, timeout=LIMIT)
+    os.environ["RADIO_HOME"] = home.as_posix()
+    return home / "dev"
+
+
 def released(folder, game):
     """The made-up game, packed for the released Godot."""
     env = {**os.environ, "HOME": str(folder), "XDG_DATA_HOME": str(folder), "XDG_CONFIG_HOME": str(folder)}
@@ -136,13 +149,11 @@ def released(folder, game):
     return player
 
 
-def every_check(mods, game, player):
+def every_check(mods, game, player, api):
     """Name and command of each."""
     out = [("files", files)]
     if (HOME / "README-players.txt").exists():
         out.append(("download", [sys.executable, str(HOME / "pack.py"), "--look"]))
-    if os.name == "posix":                                        # the API alone, with the example mods
-        out.append(("api", ["bash", str(HOME / "dev/api/run.sh")]))
     window = HOME / "dev/window"
     for test in re.findall(r"^func test_(\w+)", (window / "tries.gd").read_text("utf-8"), re.M):
         out.append((f"window {test}", [GODOT, "--headless", "--no-header", "--path", str(window), "--", "--try", f"--only=test_{test}", "--exactly"]))
@@ -157,6 +168,9 @@ def every_check(mods, game, player):
         for name in re.findall(r"^func (test_\w+)", text, re.M):
             for kind, how in kinds:
                 out.append((f"{kind}{path.stem} {name}", [*how, "--", str(path), name, str(mods)]))
+    for name in re.findall(r"^func (test_\w+)", (HOME / "dev/api/try.gd").read_text("utf-8"), re.M):
+        out.append((f"api {name}", [GODOT, "--headless", "--no-header", "--path", str(api), "--script", "try.gd", "--", name]))
+    out.append(("api guides are up to date", [sys.executable, str(HOME / "dev/api/guide.py"), "--check"]))
     return out
 
 
@@ -190,12 +204,12 @@ def main():
         folder = Path(folder)
         mods, game = made_ready(folder)
         player = released(folder, game) if "--released" in sys.argv and "--list" not in sys.argv else None
-        checks = [c for c in every_check(mods, game, player) if only in c[0]]
+        checks = [c for c in every_check(mods, game, player, for_the_api(folder)) if only in c[0]]
         if "--list" in sys.argv:
             print("\n".join(c[0] for c in checks))
             return
         failed = 0
-        with ThreadPoolExecutor(min(6, (os.cpu_count() or 1) + 1)) as pool:
+        with ThreadPoolExecutor(min(12, 2 * (os.cpu_count() or 1))) as pool:
             for name, good, said in pool.map(run, checks):
                 print(f"{'ok    ' if good else 'FAILED'}  {name}", flush=True)
                 if not good or "--say" in sys.argv:

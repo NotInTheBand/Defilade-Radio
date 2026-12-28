@@ -222,12 +222,17 @@ func _send(message: Dictionary, gone: float) -> bool:
 	return true
 
 
+func _is_read(message: Dictionary) -> bool:
+	return not _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading())
+
+
 # In every picture. In the order in which they were asked, so whatever comes behind a list that is still being read waits, too.
 func _tick() -> void:
 	var one := _one()
 	while not _later.is_empty() and not one.is_empty() and _state != "over":
 		var message: Dictionary = _later[0][0]
-		if _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading()):
+		# What somebody hears who comes later belongs together: gone through one by one, each would begin from nothing.
+		if not _is_read(message) or message.has("gone") and not _later.all(func(l: Array) -> bool: return not l[0].has("gone") or _is_read(l[0])):
 			break
 		if message.has("gone"):
 			message.gone += (Time.get_ticks_msec() - _later[0][1]) / 1000.0

@@ -207,6 +207,26 @@ func test_keys() -> void:
 	wheel.call(true)
 	check(game.heard.size() == 2, "Alt+Tab with J held: the wheel isn't stuck")
 	key(KEY_J, false)
+	loud = radio.player.volume
+	key(KEY_J, true)
+	for i in 2:
+		key(KEY_UP, true); key(KEY_UP, false)
+	key(KEY_J, false)
+	check(absf(radio.player.volume - loud - 0.1) < 0.001 and not radio.window.is_open, "J held and up: louder")
+	game.heard.clear()
+	key(KEY_J, true); key(KEY_1, true); key(KEY_1, false); key(KEY_J, false)
+	check(game.heard.size() == 2 and not radio.window.is_open, "J held and 1 while nobody asks: the 1 is the game's")
+	game.heard.clear()
+	var said := []
+	radio.hands.answered.connect(func(yes: bool) -> void: said.append(yes))
+	var asks := [true]
+	radio.hands.is_asked = func() -> bool: return asks[0]
+	key(KEY_J, true); key(KEY_2, true)
+	asks[0] = false
+	key(KEY_2, false); key(KEY_J, false)
+	check(said == [false] and game.heard.is_empty() and not radio.window.is_open, "J held and 2 while a mission asks: no, and the game hears nothing of it")
+	key(KEY_2, true); key(KEY_2, false)
+	check(game.heard.size() == 2, "afterwards the 2 is the game's again")
 
 func test_clicks() -> void:
 	get_window().size = Vector2i(1600, 900)          # without a screen it would be 64 x 64
@@ -270,13 +290,27 @@ func test_dial() -> void:
 	radio._do("back", null); radio._do("back", null)
 	check(s.tuned == "auto", "Auto is the left end")
 	# A quick turn over everything fetches nothing on the way
-	var asked: int = radio.tuner._asked
+	await wait(0.4)
+	var old: String = radio.player.song
+	var fetched := []
 	longest = 0.0
 	for i in 50:
 		radio._do("turn_to", radio.stations.at + 1.2)
 		await get_tree().process_frame
-	check(radio.tuner._asked == asked and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+		if radio.tuner._fetching != "" or radio.player.song not in ["", old]:
+			fetched.append(radio.stations.at)
+	check(fetched.is_empty() and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
+	# A slow one is heard while the hand still turns
+	s.turn_to(48.9); radio._do("turn_to", radio.stations.at + 0.0)
+	await wait(0.3)
+	var heard := false
+	for i in 80:
+		radio._do("turn_to", radio.stations.at + 0.015)
+		await get_tree().process_frame
+		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
+	check(heard, "turning slowly over a station, one hears it without letting go")
+	s.turn_to(88.0); radio._do("turn_to", radio.stations.at + 0.0); await wait(0.3)
 	radio.window.set_open(true)
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")

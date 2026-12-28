@@ -56,6 +56,7 @@ var _asked_for := 0.0
 var _slip_left := 0.0
 var _brought_back := false           # the player wants to see it although a mission hides it
 var _given_seen := false
+var _is_aside := false
 var _hover_for := 0.0
 var _hissed := 0.0
 var _is_ready := false
@@ -143,6 +144,13 @@ func set_open(yes: bool) -> void:
 
 func _hidden_by_mission() -> bool:
 	return _view.get("mission", {}).get("hides") == true and not _brought_back
+
+
+## Another mod needs the whole screen for a while. The music plays on.
+func make_room(yes: bool) -> void:
+	_is_aside = yes
+	_let_go()
+	_paint()
 
 
 ## Whether anything of it is on the screen.
@@ -514,6 +522,6 @@ func _paint() -> void:
 	if not _is_ready or _view.is_empty():
 		return
 	tin.is_open = is_open
-	tin.visible = not _hidden_by_mission()
+	tin.visible = not _is_aside and not _hidden_by_mission()
 	if tin.visible:
 		tin.refresh()
