@@ -1,0 +1,9 @@
+{
+	"id": "radio_mission",
+	"name": "Radio example: mission",
+	"version": "0.1.0",
+	"author": "you",
+	"description": "Asks to take over the radio in a battle, and steers the music.",
+	"requires": ["defilade_radio"],
+	"entry": "main.gd"
+}

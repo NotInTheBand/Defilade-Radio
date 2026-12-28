@@ -1,0 +1,1031 @@
+{
+ "version": 1,
+ "minor": 0,
+ "about": "Every name that a mod may use. docs/api.md and the lists in docs/for-ai.md are made from this file (dev/api/guide.py), and dev/api/run.sh compares it with the code. Within version 1 nothing here changes its meaning or goes away. New things raise `minor` and say so in `since`.",
+ "events": [
+  {
+   "name": "defilade_radio_connect",
+   "way": "you send it",
+   "with": "{\"api\": api, \"version\": 1}",
+   "text": "Asks for the radio. The answer is written into the Dictionary you sent, and is there when `emit` returns. May also hold `\"needs\": [\"music\"]`, the parts you can't do without, and `\"debug\": true`, so that every mistake is written into the log and not only the first 20."
+  },
+  {
+   "name": "defilade_radio_here",
+   "way": "you hear it",
+   "with": "{\"version\", \"minor\"}",
+   "text": "Radio has started, perhaps after your mod, or again. Connect now."
+  },
+  {
+   "name": "defilade_radio_gone",
+   "way": "you hear it",
+   "with": "{\"version\", \"minor\"}",
+   "text": "Radio was switched off or is being reloaded. What you hold stays harmless and does nothing."
+  }
+ ],
+ "answer": [
+  {
+   "name": "radio",
+   "text": "The object with all calls, or null."
+  },
+  {
+   "name": "why",
+   "text": "\"\" or why there is none: a code from the list below. If it isn't in the Dictionary at all, nobody answered: Radio is missing or off."
+  },
+  {
+   "name": "version_there",
+   "text": "The API's version in this Radio."
+  },
+  {
+   "name": "minor_there",
+   "text": "And its minor number."
+  },
+  {
+   "name": "radio_version",
+   "text": "The mod's version, to show to the player."
+  }
+ ],
+ "parts": [
+  "sounds",
+  "voices",
+  "noises",
+  "places",
+  "chimes",
+  "music",
+  "widget",
+  "stations"
+ ],
+ "codes": [
+  [
+   "closed",
+   "Radio or your mod's connection is gone. Connect again when `defilade_radio_here` comes."
+  ],
+  [
+   "wrong_value",
+   "Something you gave has the wrong kind, or a name that doesn't exist. The log says which."
+  ],
+  [
+   "wrong_request",
+   "`connect` without your own `api` or a version, or a call without something it needs, such as a title."
+  ],
+  [
+   "radio_too_old",
+   "Only for `why`: this Radio doesn't know the version or a part in `needs`."
+  ],
+  [
+   "no_screen",
+   "Only for `why`: this process has no window, such as the one that works out a battle. Nobody would hear anything."
+  ],
+  [
+   "bad_path",
+   "The file isn't named as one inside of your mod's folder."
+  ],
+  [
+   "wrong_kind",
+   "Neither .ogg, .mp3, .wav nor .qoa, by its name or by what is in it."
+  ],
+  [
+   "no_file",
+   "It isn't there or can't be read."
+  ],
+  [
+   "too_large",
+   "More than 100 MB, or a text of more than 2,000 letters."
+  ],
+  [
+   "damaged",
+   "It can't be played, or isn't an ordinary sound."
+  ],
+  [
+   "no_sound",
+   "`say` or `play` got no sound."
+  ],
+  [
+   "too_many",
+   "120 sounds go on already, or there are 10 stations of your mod. Mostly a call that runs in every frame."
+  ],
+  [
+   "nothing_to_say",
+   "A text without a single letter, for `noises`."
+  ],
+  [
+   "over",
+   "This takeover has ended."
+  ]
+ ],
+ "objects": [
+  {
+   "name": "radio",
+   "file": "radio.gd",
+   "title": "radio",
+   "text": "What you get when you connect, one for each mod. **Keep it in a variable of your mod:** once nobody holds it, everything it began ends.",
+   "signals": [
+    [
+     "closed",
+     "Radio is gone, or your connection was ended."
+    ],
+    [
+     "volume_changed",
+     "The player moved a volume. Radio applies it by itself, so few mods need this."
+    ]
+   ],
+   "calls": [
+    {
+     "call": "is_open()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether it still works."
+    },
+    {
+     "call": "info()",
+     "gives": "Dictionary",
+     "since": "1.0",
+     "text": "`{\"version\", \"minor\", \"radio_version\", \"parts\"}`, or `{}` without Radio."
+    },
+    {
+     "call": "has(part)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether this Radio has a part."
+    },
+    {
+     "call": "last_problem()",
+     "gives": "String",
+     "since": "1.0",
+     "text": "Why the last call did nothing, as a code, or \"\"."
+    },
+    {
+     "call": "volume(kind)",
+     "gives": "float",
+     "since": "1.0",
+     "text": "What the player hears of `\"music\"`, `\"voices\"`, `\"noises\"`, `\"sounds\"` or `\"signals\"`, 0 to 1. Only for a mod that shows it: Radio has applied it already."
+    },
+    {
+     "call": "load_sound(file, options = {})",
+     "gives": "sound",
+     "since": "1.0",
+     "text": "A file inside of your mod's folder, such as `\"sounds/rain.ogg\"`. Always gives a sound, which may be used at once, before it has been read.",
+     "options": [
+      {
+       "name": "gain",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": -24.0,
+       "to": 12.0,
+       "text": "Decibels louder or softer."
+      },
+      {
+       "name": "from",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Second at which it begins."
+      },
+      {
+       "name": "to",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Second at which it ends. 0 is the end of the file."
+      },
+      {
+       "name": "now",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Read it at once, in this picture. Only for a short sound that has to be there now."
+      },
+      {
+       "name": "title",
+       "kind": "a text",
+       "usual": "",
+       "text": "What the player reads when it is music. Usually the file's name."
+      },
+      {
+       "name": "artist",
+       "kind": "a text",
+       "usual": "",
+       "text": "Who made it, beside the title."
+      }
+     ]
+    },
+    {
+     "call": "load_bytes(bytes, options = {})",
+     "gives": "sound",
+     "since": "1.0",
+     "text": "The same from the bytes of a file, a `PackedByteArray`. For many long songs you may give a function instead that reads and returns the bytes. It runs beside the game, perhaps several times: it may touch nothing but the file, and it has to come to an end.",
+     "options": [
+      {
+       "name": "gain",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": -24.0,
+       "to": 12.0,
+       "text": "Decibels louder or softer."
+      },
+      {
+       "name": "from",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Second at which it begins."
+      },
+      {
+       "name": "to",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Second at which it ends. 0 is the end of the file."
+      },
+      {
+       "name": "now",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Read it at once, in this picture. Only for a short sound that has to be there now."
+      },
+      {
+       "name": "title",
+       "kind": "a text",
+       "usual": "",
+       "text": "What the player reads when it is music. Usually the file's name."
+      },
+      {
+       "name": "artist",
+       "kind": "a text",
+       "usual": "",
+       "text": "Who made it, beside the title."
+      }
+     ]
+    },
+    {
+     "call": "check_bytes(bytes)",
+     "gives": "Dictionary",
+     "since": "1.0",
+     "text": "Looks through a sound without playing it: `{\"why\", \"kind\", \"seconds\", \"rate\", \"channels\"}`. `why` is \"\" for a good one, or a sentence."
+    },
+    {
+     "call": "say(sound, options = {})",
+     "gives": "playing",
+     "since": "1.0",
+     "text": "Somebody says something. Each mod has one voice: a new one ends the one before. Music and sounds get softer meanwhile, by themselves.",
+     "options": [
+      {
+       "name": "by",
+       "kind": "a text",
+       "usual": "near",
+       "one_of": [
+        "near",
+        "radio",
+        "shout",
+        "thought"
+       ],
+       "text": "`near` is plain, `radio` sounds like a field radio, `shout` and `thought` are louder and softer."
+      },
+      {
+       "name": "from",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Begin at this second."
+      },
+      {
+       "name": "pauses",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Waits while the battle is paused."
+      },
+      {
+       "name": "loudness",
+       "kind": "a number",
+       "usual": 1.0,
+       "from": 0.0,
+       "to": 1.0,
+       "text": "Of what the player has set."
+      }
+     ]
+    },
+    {
+     "call": "play(sounds, options = {})",
+     "gives": "playing",
+     "since": "1.0",
+     "text": "Anything else: a click, rain, a siren in a town. One sound, or an Array of them that play one after the other. At most 16 are heard at a time, the quietest wait.",
+     "options": [
+      {
+       "name": "loudness",
+       "kind": "a number",
+       "usual": 1.0,
+       "from": 0.0,
+       "to": 1.0,
+       "text": "Of what the player has set."
+      },
+      {
+       "name": "fade",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 600.0,
+       "text": "Seconds until it is that loud."
+      },
+      {
+       "name": "at",
+       "kind": "a Vector3",
+       "usual": null,
+       "text": "Where it is. Without it, it is everywhere."
+      },
+      {
+       "name": "radius",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 100000.0,
+       "text": "Metres around `at` in which it is as loud as at `at` itself."
+      },
+      {
+       "name": "reach",
+       "kind": "a number",
+       "usual": 200.0,
+       "from": 1.0,
+       "to": 100000.0,
+       "text": "Metres from there until nothing is heard any more."
+      },
+      {
+       "name": "repeat",
+       "kind": "a number or true",
+       "usual": 1.0,
+       "from": 1.0,
+       "to": 1000.0,
+       "text": "How often, or `true` for until you stop it."
+      },
+      {
+       "name": "shuffle",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Several sounds in another order each time."
+      },
+      {
+       "name": "one",
+       "kind": "true or false",
+       "usual": false,
+       "text": "One of the sounds each time, not all of them."
+      },
+      {
+       "name": "pause",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "Seconds of silence between two of them."
+      },
+      {
+       "name": "pause_up_to",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 36000.0,
+       "text": "With it, the silence is as long as chance wants, from `pause` to this."
+      },
+      {
+       "name": "seed",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 9000000000000000.0,
+       "text": "The same number gives the same order and silences on every PC. -1: chance."
+      },
+      {
+       "name": "pauses",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Waits while the battle is paused."
+      },
+      {
+       "name": "starts",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 1000000000.0,
+       "text": "The second of your `clock` at which it began, for a player who joins late. -1: now."
+      }
+     ]
+    },
+    {
+     "call": "chime(kind, urgent = false)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "A short tone of Radio's own: `\"new\"`, `\"done\"`, `\"failed\"` or `\"ask\"`. Never two within a second, except with `urgent`."
+    },
+    {
+     "call": "clock(seconds)",
+     "gives": "",
+     "since": "1.0",
+     "text": "Only for a mod with a battle time of its own: call it in every step. What has `pauses` then waits while this stands still, and `starts` counts by it. Without it, `pauses` follows the pause of the game."
+    },
+    {
+     "call": "listen_from(where)",
+     "gives": "",
+     "since": "1.0",
+     "text": "From where sounds with a place are heard, if not from the game's camera: a function that gives `{\"at\": Vector3, \"high\": metres above it}`, or null for nowhere. Without an argument the camera counts again."
+    },
+    {
+     "call": "stop_all(fade = 0.0)",
+     "gives": "",
+     "since": "1.0",
+     "text": "Ends all voices and sounds that your mod began. Not the music of `take_over`."
+    },
+    {
+     "call": "close()",
+     "gives": "",
+     "since": "1.0",
+     "text": "Ends everything at once. Call it in `_mod_unload`. To go on, connect again."
+    },
+    {
+     "call": "noises(text, options = {})",
+     "gives": "sound",
+     "since": "1.0",
+     "text": "A sound that talks this text in short noises, as in an old game, to give to `say`. Ready at once. Null for a text without a letter.",
+     "options": [
+      {
+       "name": "kind",
+       "kind": "a text",
+       "usual": "",
+       "one_of": [
+        "blip",
+        "soft",
+        "mumble",
+        "gruff",
+        "squeak",
+        "robot",
+        "teletype",
+        "whisper"
+       ],
+       "text": "Which noise. Without it, `who` decides."
+      },
+      {
+       "name": "pitch",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 50.0,
+       "to": 200.0,
+       "text": "100 is usual, 50 is low, 200 is high. 0: `who` decides."
+      },
+      {
+       "name": "who",
+       "kind": "a text",
+       "usual": "",
+       "text": "A name. The same name always gets the same voice."
+      },
+      {
+       "name": "by",
+       "kind": "a text",
+       "usual": "near",
+       "one_of": [
+        "near",
+        "radio",
+        "shout",
+        "thought"
+       ],
+       "text": "As in `say`. Give both the same."
+      },
+      {
+       "name": "seconds",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 600.0,
+       "text": "The text has to be done after this time. 0: as long as it takes."
+      }
+     ]
+    },
+    {
+     "call": "noise_times(text, seconds = 0.0)",
+     "gives": "PackedFloat32Array",
+     "since": "1.0",
+     "text": "When each letter should appear, in seconds, so that text and noises go together."
+    },
+    {
+     "call": "prepare_noises(options = {})",
+     "gives": "",
+     "since": "1.0",
+     "text": "These noises will be needed soon. They are made bit by bit, so that the first line doesn't hold up a picture.",
+     "options": [
+      {
+       "name": "kind",
+       "kind": "a text",
+       "usual": "",
+       "one_of": [
+        "blip",
+        "soft",
+        "mumble",
+        "gruff",
+        "squeak",
+        "robot",
+        "teletype",
+        "whisper"
+       ],
+       "text": "Which noise. Without it, `who` decides."
+      },
+      {
+       "name": "pitch",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 50.0,
+       "to": 200.0,
+       "text": "100 is usual, 50 is low, 200 is high. 0: `who` decides."
+      },
+      {
+       "name": "who",
+       "kind": "a text",
+       "usual": "",
+       "text": "A name. The same name always gets the same voice."
+      },
+      {
+       "name": "by",
+       "kind": "a text",
+       "usual": "near",
+       "one_of": [
+        "near",
+        "radio",
+        "shout",
+        "thought"
+       ],
+       "text": "As in `say`. Give both the same."
+      },
+      {
+       "name": "seconds",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 600.0,
+       "text": "The text has to be done after this time. 0: as long as it takes."
+      }
+     ]
+    },
+    {
+     "call": "noise_voices(people)",
+     "gives": "Dictionary",
+     "since": "1.0",
+     "text": "Voices for several people, so that no two sound alike. Give `{\"anna\": {}, \"ben\": {\"kind\": \"robot\"}}`, get `{\"anna\": {\"kind\", \"pitch\"}, ...}`."
+    },
+    {
+     "call": "take_over(options)",
+     "gives": "takeover",
+     "since": "1.0",
+     "text": "Asks the player whether your music may play in place of theirs. For a mission. Don't wait for the answer: steer at once, and your music goes on unheard until there is a yes.",
+     "options": [
+      {
+       "name": "title",
+       "kind": "a text",
+       "usual": "",
+       "text": "Needed. What the player reads in the question, such as the mission's name."
+      },
+      {
+       "name": "lists",
+       "kind": "a Dictionary",
+       "text": "Your music: `{\"quiet\": [\"music/a.ogg\", sound], \"fight\": {\"songs\": [...], \"shuffle\": true}}`. See \"A list of songs\"."
+      },
+      {
+       "name": "music",
+       "kind": "true or false",
+       "usual": true,
+       "text": "false: only the widget is meant, not the music."
+      },
+      {
+       "name": "hide_widget",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Asks to hide the radio on the screen, too. The player's key J brings it back at any time."
+      },
+      {
+       "name": "own_question",
+       "kind": "true or false",
+       "usual": false,
+       "text": "You show the question in your own window, such as a briefing, and pass the answer on with `reply`. Then Radio doesn't ask as well."
+      }
+     ]
+    },
+    {
+     "call": "add_station(options)",
+     "gives": "station",
+     "since": "1.0",
+     "text": "A station of your own on the player's dial. It asks for nothing, because nobody has to tune in. At most 10 for each mod. Without any code: see \"A station without code\".",
+     "options": [
+      {
+       "name": "name",
+       "kind": "a text",
+       "usual": "",
+       "text": "Needed. What stands on the dial."
+      },
+      {
+       "name": "songs",
+       "kind": "an Array",
+       "text": "Needed. Up to 100: a file, a sound, or `{\"file\", \"title\", \"artist\", \"gain\", \"from\", \"to\"}`. A file is only read once somebody listens."
+      },
+      {
+       "name": "dial",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 30.0,
+       "to": 87.5,
+       "text": "The place you would like, in steps of 0.5. If it is taken, the station gets the next free one. 0: anywhere."
+      },
+      {
+       "name": "mission",
+       "kind": "a text",
+       "usual": "",
+       "text": "The title of the mission it belongs to. Then the player sees that it goes away with it."
+      },
+      {
+       "name": "shuffle",
+       "kind": "true or false",
+       "usual": false,
+       "text": "In another order each time."
+      }
+     ]
+    },
+    {
+     "call": "rest(on)",
+     "gives": "",
+     "since": "1.0",
+     "text": "The player's own music waits, for a film or while somebody listens to something in your window. Say `rest(false)` afterwards. The player can go on with their music at any time."
+    },
+    {
+     "call": "make_room(on)",
+     "gives": "",
+     "since": "1.0",
+     "text": "A window of your own fills the screen and the radio is in its way: it stays away until `make_room(false)`, and the music goes on. The player's key J brings it back all the same. A mission asks with `hide_widget` instead."
+    }
+   ]
+  },
+  {
+   "name": "sound",
+   "file": "sound.gd",
+   "title": "A sound",
+   "text": "From `load_sound`, `load_bytes` and `noises`. Give it to `say`, `play`, `take_over` and `add_station`, also before it is ready and as often as you like.",
+   "signals": [
+    [
+     "ready",
+     "It has been read, or can't be. Ask `why()`."
+    ]
+   ],
+   "calls": [
+    {
+     "call": "is_ready()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "It can be played."
+    },
+    {
+     "call": "is_loading()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "It is still being read."
+    },
+    {
+     "call": "why()",
+     "gives": "String",
+     "since": "1.0",
+     "text": "Why it can't be played, as a code, or \"\"."
+    },
+    {
+     "call": "seconds()",
+     "gives": "float",
+     "since": "1.0",
+     "text": "How long it is heard. 0 until it is ready."
+    },
+    {
+     "call": "kind()",
+     "gives": "String",
+     "since": "1.0",
+     "text": "`\"ogg\"`, `\"mp3\"`, `\"wav\"` or `\"qoa\"`, by what is in it."
+    }
+   ]
+  },
+  {
+   "name": "playing",
+   "file": "playing.gd",
+   "title": "What plays",
+   "text": "From `say` and `play`. You don't have to keep it.",
+   "signals": [
+    [
+     "finished",
+     "Once, however it ended: by itself, by `stop`, by the next voice, or because Radio is gone."
+    ]
+   ],
+   "calls": [
+    {
+     "call": "is_playing()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "It goes on, also while it is still being read, waits for the battle, or is too far away."
+    },
+    {
+     "call": "is_heard()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "It can be heard right now."
+    },
+    {
+     "call": "at()",
+     "gives": "float",
+     "since": "1.0",
+     "text": "Seconds into a voice. -1 for anything else."
+    },
+    {
+     "call": "stop(fade = 0.0)",
+     "gives": "",
+     "since": "1.0",
+     "text": "A voice stops at once."
+    },
+    {
+     "call": "set_loudness(value, fade = 0.0)",
+     "gives": "",
+     "since": "1.0",
+     "text": "0 to 1, for a sound from `play`."
+    },
+    {
+     "call": "move_to(place)",
+     "gives": "",
+     "since": "1.0",
+     "text": "Where a sound with `at` is now. Call it about once a second, it glides there."
+    }
+   ]
+  },
+  {
+   "name": "takeover",
+   "file": "takeover.gd",
+   "title": "A takeover",
+   "text": "From `take_over`. **Call everything at once, without asking for the answer first.** Until a yes and after a no the music goes on unheard, so a later yes finds it where it should be. One for each mod: a new one ends the one before. Of several mods, one after the other has its turn.",
+   "signals": [
+    [
+     "changed",
+     "Another answer. Ask `answer()`."
+    ],
+    [
+     "song_changed",
+     "Another song, or silence. Ask `playing()`."
+    ]
+   ],
+   "calls": [
+    {
+     "call": "answer()",
+     "gives": "String",
+     "since": "1.0",
+     "text": "`\"waiting\"` (another mod has its turn), `\"asking\"`, `\"yes\"`, `\"no\"` or `\"over\"`. No answer counts as no. The player can change their mind at any time."
+    },
+    {
+     "call": "is_heard()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether your music can be heard now."
+    },
+    {
+     "call": "hides_widget()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether the radio is hidden for you now."
+    },
+    {
+     "call": "reply(yes)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `\"asking\"`. Never call it by yourself."
+    },
+    {
+     "call": "play(list, options = {})",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Plays one of your `lists` in place of what played before.",
+     "options": [
+      {
+       "name": "fade",
+       "kind": "a number",
+       "usual": 2.0,
+       "from": 0.0,
+       "to": 60.0,
+       "text": "Seconds for the change."
+      },
+      {
+       "name": "after",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Only at the end of the song that plays."
+      },
+      {
+       "name": "back",
+       "kind": "true or false",
+       "usual": false,
+       "text": "Once, and then back to the list that played before."
+      },
+      {
+       "name": "seed",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 9000000000000000.0,
+       "text": "The same number gives the same order on every PC. -1: chance."
+      },
+      {
+       "name": "turn",
+       "kind": "a number",
+       "usual": 0.0,
+       "from": 0.0,
+       "to": 99.0,
+       "text": "Which time through the list, for the same order as somebody else. Few need it."
+      },
+      {
+       "name": "gone",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 360000.0,
+       "text": "It was asked this many seconds ago, for a player who joins late. -1: now."
+      }
+     ]
+    },
+    {
+     "call": "next(options = {})",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "The next song, or what waits for the end of this one.",
+     "options": [
+      {
+       "name": "fade",
+       "kind": "a number",
+       "usual": 2.0,
+       "from": 0.0,
+       "to": 60.0,
+       "text": "Seconds for the change."
+      },
+      {
+       "name": "gone",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 360000.0,
+       "text": "It was asked this many seconds ago, for a player who joins late. -1: now."
+      }
+     ]
+    },
+    {
+     "call": "stop(options = {})",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Silence, also for the player's own radio. To let that play, use `lend`.",
+     "options": [
+      {
+       "name": "fade",
+       "kind": "a number",
+       "usual": 2.0,
+       "from": 0.0,
+       "to": 60.0,
+       "text": "Seconds for the change."
+      },
+      {
+       "name": "gone",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 360000.0,
+       "text": "It was asked this many seconds ago, for a player who joins late. -1: now."
+      }
+     ]
+    },
+    {
+     "call": "set_loudness(value, options = {})",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "0 to 1 of what the player has set, never louder.",
+     "options": [
+      {
+       "name": "fade",
+       "kind": "a number",
+       "usual": 2.0,
+       "from": 0.0,
+       "to": 60.0,
+       "text": "Seconds for the change."
+      },
+      {
+       "name": "gone",
+       "kind": "a number",
+       "usual": -1.0,
+       "from": 0.0,
+       "to": 360000.0,
+       "text": "It was asked this many seconds ago, for a player who joins late. -1: now."
+      }
+     ]
+    },
+    {
+     "call": "lend(on = true)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "The player's own radio plays for a while, your music goes on unheard. `false`: you are back."
+    },
+    {
+     "call": "widget(how)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "`\"shown\"`, `\"hidden\"` (only with `hide_widget`) or `\"locked\"`: no next song and no turning. The volume and \"Take back\" always work."
+    },
+    {
+     "call": "change_list(list_name, list)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Puts another list in the place of one, or adds one. If it plays, it goes on where it is. For editors."
+    },
+    {
+     "call": "near_end(song, seconds = 4.0)",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "To the last seconds of a song of the list that plays, to hear how it goes on. For editors."
+    },
+    {
+     "call": "playing()",
+     "gives": "Dictionary",
+     "since": "1.0",
+     "text": "`{\"list\", \"song\", \"title\", \"at\", \"seconds\", \"since\"}`, also while it isn't heard. `song` counts from 0 in your list, `since` is how long the list has played. `{}` is silence."
+    },
+    {
+     "call": "end()",
+     "gives": "",
+     "since": "1.0",
+     "text": "The mission is over. The player's radio goes on where it was."
+    }
+   ]
+  },
+  {
+   "name": "station",
+   "file": "playlist.gd",
+   "title": "A station",
+   "text": "From `add_station`.",
+   "signals": [
+    [
+     "removed",
+     "It is gone, by you or with Radio."
+    ]
+   ],
+   "calls": [
+    {
+     "call": "is_there()",
+     "gives": "bool",
+     "since": "1.0",
+     "text": "Whether it is on the dial."
+    },
+    {
+     "call": "remove()",
+     "gives": "",
+     "since": "1.0",
+     "text": "Takes it off the dial."
+    }
+   ]
+  }
+ ],
+ "list_of_songs": {
+  "text": "An Array of songs, or a Dictionary with `\"songs\"` and these. A song is a file, a sound, or `{\"file\", \"title\", ...}` with the options of `load_sound`.",
+  "options": [
+   {
+    "name": "shuffle",
+    "kind": "true or false",
+    "usual": false,
+    "text": "In another order each time."
+   },
+   {
+    "name": "once",
+    "kind": "true or false",
+    "usual": false,
+    "text": "Once through, then silence."
+   },
+   {
+    "name": "loudness",
+    "kind": "a number",
+    "usual": 1.0,
+    "from": 0.01,
+    "to": 1.0,
+    "text": "Of what the player has set."
+   },
+   {
+    "name": "fade",
+    "kind": "a number",
+    "usual": 0.0,
+    "from": 0.0,
+    "to": 60.0,
+    "text": "Seconds in which one song goes over into the next."
+   },
+   {
+    "name": "pause",
+    "kind": "a number",
+    "usual": 0.0,
+    "from": 0.0,
+    "to": 3600.0,
+    "text": "Seconds of silence between two songs."
+   }
+  ]
+ },
+ "station_file": {
+  "name": "radio_station.json",
+  "largest_kb": 256,
+  "text": "Beside your `mod.json`. The fields are those of `add_station`, and `\"format\": 1`."
+ }
+}
