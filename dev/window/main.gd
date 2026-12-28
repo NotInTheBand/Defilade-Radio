@@ -3,7 +3,8 @@ extends Control
 ##   godot --path dev/window                                   try it by hand
 ##   godot --path dev/window -- --pictures=<folder>            a picture of each state
 ##   godot --path dev/window -- --try                          presses everything and says what went wrong
-## More for all three: --radio=<folder of the mod>, --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5
+##   godot --headless --path dev/window -- --cost              how long it takes
+## More for all: --radio=<folder of the mod>, --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5
 
 var radio: String = ProjectSettings.globalize_path("res://../../defilade_radio/")
 
@@ -37,6 +38,9 @@ func _ready() -> void:
 	anew()
 	if asked.has("pictures"):
 		await load_part("pictures").new().run(self, asked.pictures)
+		get_tree().quit()
+	elif asked.has("cost"):
+		load_part("cost").new().run(self)
 		get_tree().quit()
 	elif asked.has("try"):
 		get_tree().quit(await load_part("tries").new().run(self))
