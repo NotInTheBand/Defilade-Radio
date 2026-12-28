@@ -2,39 +2,57 @@ extends Node
 ## Plays songs on a channel of its own: one, and during a change two. Knows no list and no file.
 
 signal over                          # the song has reached its end, or is about to: the next one may begin
+signal soon                          # the song ends in a while: time to fetch the next one, so that no silence comes between
 
 const CHANNEL := "ModRadio"
+const TUNER := "ModRadioTuner"       # the songs alone, without the static: a station that isn't quite in reach sounds dull
 const SILENT := 0.0001
-const STEPS_ASIDE := 0.25            # how loud the music stays while somebody speaks
 const HEARD := -45.0                 # dB on a channel of voices that count as speaking
 const RESTS := 2                     # songs that wait in memory to go on
+const SOON := 20.0                   # seconds before the end
+const OPEN := 20500.0                # Hz that a clear station is let through up to
+
+# How long one song takes to give way to another, by hand. By itself it takes `fade`.
+const BY_BUTTON := 0.45              # back, forward, next song
+const BY_KNOB := 0.15                # the hand itself does the fading
+
+const STATIC_LASTS := 4.0
+const STATIC_LOUD := 0.5             # about 8 dB below a song of the usual loudness
+const CRACKLE := 0.3                 # seconds of static between two stations, by button
+
+const DEEP := -12.0                  # dB that the music steps back while a mission speaks
+const DOWN := 48.0                   # dB a second
+const UP := 5.0
+const WAITS := 1.2                   # seconds of silence before it comes back
 
 var volume := 0.7                    # the player's, 0 to 1
-var voices: Array = []               # names of the channels whose voices we make room for
+var fade := 2.5                      # seconds, when a song has ended or the match has gone on to another line of Auto
+var voices := {}                     # channel -> dB that we step back while something is heard there
 var others_speak := false            # somebody says so (The Scenario Box)
-var fade := 2.5
-var field := false                   # sounds like an old field radio
+var is_open := false                 # while the radio is open, the static stays
 
-## How clearly the station is heard, 0 to 1. The rest is static. It stays while the radio is open,
-## and goes away by itself some seconds after the last turn once it is put away.
+## How clearly the station is heard, 0 to 1. The rest is static.
 var strength := 1.0
 var static_sound: AudioStream        # nothing: silence between the stations
-const STATIC_LASTS := 4.0
-const QUICK := 0.3                   # the fade while somebody turns the dial
-var is_open := false
-const STATIC_LOUD := 0.35
 
 var song := ""
 var length := 0.0
 var _now: AudioStreamPlayer
 var _offset := 0.0                   # seconds that were cut off in front
 var _rests := {}                     # song -> [player, offset, length]
+var _ways := {}                      # player -> [how far it is in, 0 to 1, where that goes, seconds for the whole way, what comes then]
 var _said_over := false
-var _aside := 0.0
+var _said_soon := false
+var _back := 0.0                     # dB, how far we have stepped back
+var _back_to := 0.0
 var _since_said := 10.0
 var _held := false
 var _static: AudioStreamPlayer
+var _static_now := 0.0
 var _since_turned := 99.0
+var _crackles := 0.0
+var _clear := 1.0                    # `strength`, a moment later, so that nothing clicks
+var _dulled := 1.0
 var _mute := 0.0                     # 0 to 1: the way to silence, for a mission that has the music
 var mute_to := 0.0
 
@@ -51,105 +69,133 @@ func has_resting(id: String) -> bool:
 	return _rests.has(id)
 
 
-## `keep`: the song that plays now waits in memory, to go on there later.
-func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := false, whole := 0.0, keep := false) -> void:
+## `keep`: the song that plays now waits in memory, to go on there later. `takes`: seconds for the change, 0 for what fits.
+func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := false, whole := 0.0, keep := false, takes := 0.0) -> void:
 	_channel()
-	_go(keep)
+	_go(keep, takes)
 	song = id
 	length = whole if whole > 0.0 else stream.get_length()
 	_offset = from if is_cut else 0.0
 	_now = AudioStreamPlayer.new()
 	_now.stream = stream
-	_now.bus = CHANNEL
+	_now.bus = TUNER
+	_now.volume_linear = SILENT
 	_now.set_meta("loud", db_to_linear(gain))
 	_now.finished.connect(_is_over.bind(_now))
 	add_child(_now)
-	_begin(_now)
+	_said_over = false
+	_said_soon = false
+	_turn(_now, 1.0, takes)
 	_now.play(0.0 if is_cut else from)
 	_now.stream_paused = _held
 
 
-func go_on(id: String, keep := false) -> bool:
+func go_on(id: String, keep := false, takes := 0.0) -> bool:
 	if not _rests.has(id):
 		return false
 	var one: Array = _rests[id]
 	_rests.erase(id)
-	_go(keep)
+	_go(keep, takes)
 	song = id
 	_now = one[0]
 	_offset = one[1]
 	length = one[2]
 	_now.stream_paused = _held
-	_begin(_now)
+	_said_over = false
+	_said_soon = false
+	_turn(_now, 1.0, takes)            # from where it is: it may still be on its way out
 	return true
 
 
-func _begin(player: AudioStreamPlayer) -> void:
-	_said_over = false
-	player.volume_linear = SILENT
-	_turn(player, player.get_meta("loud") * strength)
-
-
-func _go(keep: bool) -> void:
+func _go(keep: bool, takes := 0.0) -> void:
 	if _now == null:
 		return
 	var old := _now
 	_now = null
 	if keep and not _said_over:
 		_rests[song] = [old, _offset, length]
-		_turn(old, SILENT, func() -> void:
-			if _rests.values().any(func(r: Array) -> bool: return r[0] == old):
-				old.stream_paused = true)
+		_turn(old, 0.0, takes, func() -> void: old.stream_paused = true)
 		while _rests.size() > RESTS:
 			var first: String = _rests.keys()[0]
-			_remove(_rests[first][0])
+			var gone: AudioStreamPlayer = _rests[first][0]
 			_rests.erase(first)
+			_turn(gone, 0.0, BY_KNOB, _remove.bind(gone))     # it may still be heard
 	else:
-		_turn(old, SILENT, _remove.bind(old))
+		_turn(old, 0.0, takes, _remove.bind(old))
 	song = ""
 
 
-# The louder one goes down as the other comes up, so that both together stay about as loud.
-func _turn(player: AudioStreamPlayer, to: float, then := Callable()) -> void:
-	if player.has_meta("turn") and player.get_meta("turn").is_valid():
-		player.get_meta("turn").kill()
-	var tween := player.create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if to > SILENT else Tween.EASE_IN)
-	tween.tween_property(player, "volume_linear", to, minf(fade, QUICK) if _since_turned < 1.0 else fade)
-	if then.is_valid():
-		tween.tween_callback(then)
-	player.set_meta("turn", tween)
+func _turn(player: AudioStreamPlayer, to: float, takes: float, then := Callable()) -> void:
+	if takes <= 0.0:
+		takes = minf(BY_BUTTON, fade) if _since_turned < 1.0 else fade
+	_ways[player] = [_ways[player][0] if _ways.has(player) else 0.0, to, maxf(takes, 0.01), then]
 
 
-func stop() -> void:
-	_go(false)
+func stop(takes := 0.0) -> void:
+	_go(false, takes)
 
 
 func turned(how_clearly: float) -> void:
 	strength = how_clearly
 	_since_turned = 0.0
-	if strength < 1.0 and _static == null and static_sound != null and not _held:
+
+
+## The needle has jumped from one station to the next.
+func crackle() -> void:
+	_crackles = CRACKLE
+
+
+# All loudness is on the players and not on the channel: the engine glides from one value to the next there, on a channel it jumps, and that clicks.
+func _set_loudness(seconds: float) -> void:
+	_since_turned += seconds
+	_crackles -= seconds
+	_clear = move_toward(_clear, strength, seconds * 10.0)
+	var all := loudness()
+	for player: AudioStreamPlayer in _ways.keys():
+		var way: Array = _ways[player]
+		if player.stream_paused and way[0] == way[1]:
+			continue
+		way[0] = move_toward(way[0], way[1], seconds / way[2])
+		# As one goes down along a quarter of a circle, the other comes up along it. So both together stay about as loud.
+		player.volume_linear = maxf(sin(way[0] * PI / 2.0) * player.get_meta("loud") * _clear * all, SILENT)
+		if way[0] == way[1] and way[3].is_valid():
+			var then: Callable = way[3]
+			way[3] = Callable()
+			then.call()
+	_dull()
+	_set_static(seconds, all)
+
+
+# The closer to the station, the clearer: from the sound of a telephone to everything. The filter is never switched off: that clicks.
+func _dull() -> void:
+	var i := AudioServer.get_bus_index(TUNER)
+	if i >= 0 and _clear != _dulled:
+		_dulled = _clear
+		AudioServer.get_bus_effect(i, 0).cutoff_hz = minf(900.0 * pow(OPEN / 900.0, _clear), AudioServer.get_mix_rate() * 0.45)
+
+
+func _set_static(seconds: float, all: float) -> void:
+	var stays := is_open or _since_turned < STATIC_LASTS
+	var to := sqrt(1.0 - _clear) if stays else 0.0
+	if _crackles > 0.0:
+		to = maxf(to, 0.7)
+	if _held or _back_to < 0.0:
+		to = 0.0
+	if to > 0.0 and _static == null and static_sound != null:
 		_channel()
 		_static = AudioStreamPlayer.new()
 		_static.stream = static_sound
 		_static.bus = CHANNEL
 		_static.volume_linear = SILENT
 		add_child(_static)
-		_static.play()
-
-
-# Follows the hand within a tenth of a second, so that nothing clicks.
-func _tune_in(seconds: float) -> void:
-	_since_turned += seconds
-	if _now != null and not (_now.has_meta("turn") and _now.get_meta("turn").is_valid()):
-		_now.volume_linear = maxf(move_toward(_now.volume_linear, _now.get_meta("loud") * strength, seconds * 10.0), SILENT)
-	if _static != null:
-		var lasts := is_open or _since_turned < STATIC_LASTS
-		var to := STATIC_LOUD * sqrt(1.0 - strength) if lasts and not _held and _aside == 0.0 else 0.0
-		_static.volume_linear = maxf(move_toward(_static.volume_linear, to, seconds * (4.0 if lasts else 0.3)), SILENT)
-		if to == 0.0 and _static.volume_linear <= SILENT:
-			_remove(_static)
-			_static = null
+		_static.play(randf() * _static.stream.get_length())
+	if _static == null:
+		return
+	_static_now = move_toward(_static_now, to, seconds * (8.0 if stays or to > 0.0 else 0.5))
+	_static.volume_linear = maxf(_static_now * STATIC_LOUD * all, SILENT)
+	if to == 0.0 and _static_now == 0.0:
+		_remove(_static)
+		_static = null
 
 
 func pause(yes: bool) -> void:
@@ -181,54 +227,60 @@ func _is_over(player: AudioStreamPlayer) -> void:
 func _process(seconds: float) -> void:
 	if AudioServer.get_bus_index(CHANNEL) < 0:
 		return
+	seconds = minf(seconds / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 1.0 / 60.0     # the battle may run faster, music doesn't
+	if _now != null and not _said_soon and at() > length - SOON:
+		_said_soon = true
+		soon.emit()
 	if _now != null and not _said_over and not _held and length > 3.0 * fade and at() > length - fade:
 		_said_over = true
 		over.emit()
-	_since_said = 0.0 if others_speak or _somebody_speaks() else _since_said + seconds
-	_aside = move_toward(_aside, 1.0 if _since_said < 1.2 else 0.0, seconds * (4.0 if _since_said < 1.2 else 1.0))
-	_tune_in(seconds)
+	var wanted := _spoken()
+	_since_said = 0.0 if wanted < 0.0 else _since_said + seconds
+	if wanted < 0.0:
+		_back_to = minf(wanted, _back_to)
+	elif _since_said > WAITS:
+		_back_to = 0.0
+	_back = move_toward(_back, _back_to, seconds * (DOWN if _back_to < _back else UP))
 	_mute = move_toward(_mute, mute_to, seconds)
-	_volume()
+	_set_loudness(seconds)
 
 
-func _somebody_speaks() -> bool:
-	for name_ in voices:
+func _spoken() -> float:
+	var out := DEEP if others_speak else 0.0
+	for name_: String in voices:
 		var i := AudioServer.get_bus_index(name_)
-		if i >= 0 and not AudioServer.is_bus_mute(i) and maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)) > HEARD:
-			return true
-	return false
+		if i >= 0 and voices[name_] < out and not AudioServer.is_bus_mute(i) and maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)) > HEARD:
+			out = voices[name_]
+	return out
 
 
 func loudness() -> float:
-	return volume * lerpf(1.0, STEPS_ASIDE, _aside) * (1.0 - _mute)
-
-
-func _volume() -> void:
-	var i := AudioServer.get_bus_index(CHANNEL)
-	var now := loudness()
-	AudioServer.set_bus_mute(i, now <= SILENT)
-	AudioServer.set_bus_volume_linear(i, maxf(now, SILENT))
-	if AudioServer.is_bus_effect_enabled(i, 0) != field:
-		AudioServer.set_bus_effect_enabled(i, 0, field)
-		AudioServer.set_bus_effect_enabled(i, 1, field)
+	return volume * db_to_linear(_back) * (1.0 - _mute)
 
 
 # Behind all of the game's, so that none of those gets another number.
 func _channel() -> void:
-	if AudioServer.get_bus_index(CHANNEL) >= 0:
+	if AudioServer.get_bus_index(TUNER) >= 0:
 		return
-	var i := AudioServer.bus_count
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(i, CHANNEL)
-	for cut in [AudioEffectHighPassFilter.new(), AudioEffectLowPassFilter.new()]:
-		# A headset can run at 8,000 or 16,000 samples. A filter above half of that gives numbers that aren't any.
-		cut.cutoff_hz = minf(300.0 if cut is AudioEffectHighPassFilter else 3800.0, AudioServer.get_mix_rate() * 0.45)
-		AudioServer.add_bus_effect(i, cut)
-		AudioServer.set_bus_effect_enabled(i, AudioServer.get_bus_effect_count(i) - 1, false)
-	_volume()
+	AudioServer.lock()                   # or a sound that is being mixed right now could meet half a channel
+	for name_ in [CHANNEL, TUNER]:
+		var i := AudioServer.get_bus_index(name_)
+		if i < 0:
+			i = AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(i, name_)
+	var clear := AudioEffectLowPassFilter.new()
+	clear.resonance = 0.7
+	# A headset can run at 8,000 or 16,000 samples. A filter above half of that gives numbers that aren't any.
+	clear.cutoff_hz = minf(OPEN, AudioServer.get_mix_rate() * 0.45)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(TUNER), clear)
+	_dulled = 1.0
+	AudioServer.set_bus_send(AudioServer.get_bus_index(TUNER), CHANNEL)
+	AudioServer.unlock()
 
 
 func _remove(player: AudioStreamPlayer) -> void:
+	_ways.erase(player)
 	if is_instance_valid(player):
 		player.stop()
 		player.queue_free()
@@ -241,8 +293,10 @@ func let_go() -> void:
 		child.free()
 	_now = null
 	_static = null
+	_ways.clear()
 	_rests.clear()
 	song = ""
-	var i := AudioServer.get_bus_index(CHANNEL)
-	if i >= 0:
-		AudioServer.remove_bus(i)
+	for name_ in [TUNER, CHANNEL]:
+		var i := AudioServer.get_bus_index(name_)
+		if i >= 0:
+			AudioServer.remove_bus(i)
