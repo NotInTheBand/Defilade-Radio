@@ -10,7 +10,7 @@ func goes_to(what: String, at_most := 6.0) -> bool:
 	return await until(func() -> bool: return moment() == what, at_most)
 
 
-## A battle comes: its settings, then its ground, and the men of the last one leave at the very end. `again`: with the same settings.
+## A battle comes, part after part. `again`: with the same settings.
 func load_battle(again := false) -> void:
 	get_tree().paused = true
 	if not again:
