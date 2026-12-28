@@ -57,12 +57,19 @@ func use(what: Dictionary) -> void:
 
 
 ## A station for a while. `dial` is a wish. False if there is no room for it, or if its id is one of the player's.
-func bring(station: Dictionary, its_songs: Dictionary, is_mission := false) -> bool:
+## `more`: others follow at once, so the dial is only put together with the last one.
+func bring(station: Dictionary, its_songs: Dictionary, is_mission := false, more := false) -> bool:
 	if station.id in [AUTO, AMBIENCE, ""] or _own.has(station.id) or not _guests.has(station.id) and _own.size() + _guests.size() >= HIGHEST - LOWEST + 1 - TAKEN.size():
 		return false
 	_guests[station.id] = {"station": station.duplicate(true), "songs": its_songs, "is_mission": is_mission}
-	_put_together()
+	if not more:
+		_put_together()
 	return true
+
+
+## The last of several is there.
+func all_brought() -> void:
+	_put_together()
 
 
 ## It goes. Whoever listens to a mission's is back where they were before it.
