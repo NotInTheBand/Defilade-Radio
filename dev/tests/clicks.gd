@@ -81,7 +81,10 @@ func test_music_of_a_mission() -> void:
 	await _listen()
 	await _quiet(func() -> void: channels.speaks(self, 1.0), 0.8, "when somebody speaks")
 	channels.speaks(self, 0.0)
+	Engine.time_scale = 0.0              # the battle stands still, and the voice was over before
 	await _quiet(func() -> void: pass, 2.4, "when the music comes back")
+	Engine.time_scale = 1.0
+	same(channels._quiet, 0.0, "it is all there again, also while the battle stands still")
 	await _quiet(func() -> void: channels.use_three({"music": 30.0}), 0.5, "when the player turns it down")
 	channels.game_voices = {"RadioSpk": -7.0}
 	var soldier := AudioStreamPlayer.new()
