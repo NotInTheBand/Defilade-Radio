@@ -29,8 +29,12 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `player.gd` | plays, on two channels of its own: fades, static, softer while somebody speaks. Never set the loudness of a channel itself in each picture: it jumps there and clicks. Players and `AudioEffectAmplify` glide |
 | `game.gd` | the only file that touches the game |
 | `missions.gd` | what a mission may do with the radio, and the player's answer |
-| `hands.gd`, `knob.gd` | the key J, the wheel, the tuning knob |
-| `window.gd` | a plain window until the real one is there |
+| `hands.gd` | the key J, and what the arrows, the wheel, 1 and 2 mean while it is held |
+| `window/window.gd` | the radio on the screen, an ammunition tin: what is open, what the mouse does, where it stands. Its top says what it gets to show (`show_`) and what it says (`said`) |
+| `window/view.gd` | the only one that puts together what the window shows, from the parts of the radio |
+| `window/tin.gd`, `look.gd`, `dial.gd` | draws it and says what lies under the mouse; pictures, fonts and measures; numbers of the dial. No logic knows the size of a picture |
+| `art/` | one picture for each piece, all in one frame, and `tin.json` with the places. `dev/art` makes them |
+| `text/`, `words.gd` | every word that players read in the game |
 | `beside.gd` | the radio beside others: whose key J is, where on the screen there is room, whether another mod already plays music in the main menu. Only looks, changes nothing of others |
 | `jobs.gd` | work beside the picture, one job after another |
 | `media.gd` | looks through a sound before the engine gets it. The same file as in The Scenario Box, byte for byte |
@@ -38,6 +42,8 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
 
 ## Checks
+
+`godot --path dev/window` shows the window without game and music, `-- --pictures=<folder>` saves a picture of each state, and `-- --try` presses everything (`dev/check.py` does that, too). After a change to `window/`, look at the pictures, also with `--resolution 1280x720`.
 
 `python3 dev/check.py` runs all of them in under a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
 
@@ -73,5 +79,7 @@ What passes there worked in a made-up game. Say so, and never that it works in D
 - Licence: GPL 3.0 only. `defilade_radio/LICENSE` is a copy of `LICENSE`.
 
 ## Checks
+
+`godot --path dev/window` shows the window without game and music, `-- --pictures=<folder>` saves a picture of each state, and `-- --try` presses everything (`dev/check.py` does that, too). After a change to `window/`, look at the pictures, also with `--resolution 1280x720`.
 
 `godot --headless --script dev/tests/stations.gd` tries the dial, Auto, the order of songs and what is remembered, in about a second, with Godot 4.7.1. Every line has to say `ok`. Run it after a change to `stations.gd`, `tuner.gd` or `kept.gd`. It knows no sound and no game.
