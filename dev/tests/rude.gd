@@ -93,6 +93,13 @@ func test_nagging() -> void:
 		await get_tree().process_frame
 	check(silent <= 3 and hidden <= 3 and not desk.rests() and not desk.hides(), "silence and hiding, wanted again and again: %d and %d times" % [silent, hidden])
 	check(await until(func() -> bool: return radio.player.loudness() > 0.1), "the player's music plays")
+	# Mistakes in every picture, and connected anew all the time
+	var before: int = _lines()
+	for i in 60:
+		r = radio.door.make("chatty", 0)
+		r.play("nothing")
+		r.close()
+	check(_lines() - before in [20, 21], "its mistakes don't fill the log: %d lines" % (_lines() - before))
 	# One that behaves isn't held to it
 	r = radio.door.make("kind", 0)
 	r.make_room(true)
@@ -139,6 +146,10 @@ func test_damaged_folder() -> void:
 	radio.tuner.tune("11111111")
 	check(await until(func() -> bool: return radio.player.song == "a1"), "and its song plays")
 	stop_radio()
+
+
+func _lines() -> int:
+	return se.log.filter(func(l: String) -> bool: return "chatty" in l).size()
 
 
 func _put(file: String, bytes: PackedByteArray) -> void:

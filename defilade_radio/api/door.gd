@@ -10,7 +10,7 @@ const CONNECT := "defilade_radio_connect"
 const HERE := "defilade_radio_here"
 const GONE := "defilade_radio_gone"
 const LOOK_EVERY := 0.5              # seconds between two looks at which mods are still there
-const MOST_LINES := 20               # in the log for one mod, so that a mistake in every frame doesn't fill it
+const MOST_LINES := 20               # in the log for one mod in a minute, so that a mistake in every frame doesn't fill it
 const FILES := {"radio": "api/radio.gd", "stations": "api/stations.gd", "takeover": "api/takeover.gd", "playing": "api/playing.gd", "sound": "api/sound.gd", "playlist": "api/playlist.gd", "desk": "api/desk.gd",
 	"loader": "api/loader.gd", "options": "api/options.gd", "channels": "engine/channels.gd", "deck": "engine/deck.gd", "music": "engine/music.gd", "music_queue": "engine/music_queue.gd",
 	"around": "engine/around.gd", "noises": "engine/noises.gd", "chime": "engine/chime.gd", "media": "media.gd"}
@@ -26,7 +26,8 @@ var noises: RefCounted
 var chime: RefCounted
 var without_screen_too := false       # only a try sets it: answer although nothing can be heard
 var broken := ""                     # what is missing, if a file is damaged
-var _all := {}                       # number -> {"ref", "mod", "owner", "deck", "around", "music", "playing", "lists", "lines", "debug", "rests"}
+var _lines := {}                     # mod -> [lines in the log, since when]. It outlives the connection, or a mod that connects anew all the time would fill it
+var _all := {}                       # number -> {"ref", "mod", "owner", "deck", "around", "music", "playing", "lists", "debug", "rests"}
 var _last := 0
 var _look := 0.0
 var _open := false
@@ -98,7 +99,7 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 	var made: RefCounted = scripts.radio.new()
 	made._door = self
 	made._n = _last
-	var one := {"ref": weakref(made), "mod": mod, "owner": owner_id, "deck": scripts.deck.new(), "around": scripts.around.new(), "music": scripts.music.new(), "playing": [], "lists": [], "lines": 0,
+	var one := {"ref": weakref(made), "mod": mod, "owner": owner_id, "deck": scripts.deck.new(), "around": scripts.around.new(), "music": scripts.music.new(), "playing": [], "lists": [],
 		"debug": debug, "found": found, "rests": false, "room": false, "rests_refused": false, "room_refused": false, "next": 0, "time": 0.0, "own_clock": false}
 	one.deck.channels = channels
 	one.deck.own_channel = "DefiladeRadioMod%d" % _last
@@ -231,10 +232,14 @@ func tell(n: int, text: String) -> void:
 	var one: Dictionary = _all.get(n, {})
 	if one.is_empty():
 		return
-	one.lines += 1
-	if one.debug or one.lines <= MOST_LINES:
+	var now := Time.get_ticks_msec()
+	if now - _lines.get(one.mod, [0, -60000])[1] >= 60000:
+		_lines[one.mod] = [0, now]
+	_lines[one.mod][0] += 1
+	var lines: int = _lines[one.mod][0]
+	if one.debug or lines <= MOST_LINES:
 		api.log_warn("%s: %s" % [one.mod, text])
-	elif one.lines == MOST_LINES + 1:
+	elif lines == MOST_LINES + 1:
 		api.log_warn("%s: more of these aren't written down. Connect with \"debug\": true to see all." % one.mod)
 
 
