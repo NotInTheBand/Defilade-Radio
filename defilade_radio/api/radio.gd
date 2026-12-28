@@ -17,7 +17,7 @@ const NOISES := {"kind": ["a text", "", ["blip", "soft", "mumble", "gruff", "squ
 	"seconds": ["a number", 0.0, 0.0, 600.0]}
 const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_widget": ["true or false", false], "own_question": ["true or false", false]}
 const STATION := {"name": ["a text", ""], "mission": ["a text", ""], "dial": ["a number", 0.0, 30.0, 87.5], "shuffle": ["true or false", false]}
-const MOST_PLAYING := 100
+const MOST_PLAYING := 120             # as many as around.gd takes
 const MOST_LISTS := 10
 const MOST_SONGS := 100              # in one playlist
 
@@ -99,7 +99,7 @@ func play(sounds: Variant, options: Variant = null) -> RefCounted:
 	var given := _sounds_of("play", sounds)
 	if given.is_empty():
 		return null
-	if one.playing.size() >= MOST_PLAYING:
+	if one.playing.filter(func(p: RefCounted) -> bool: return p._id > 0).size() >= MOST_PLAYING:
 		return _wrong("play: %d are playing already. Is this called in every frame?" % MOST_PLAYING, null, "too_many")
 	var o := _read("play", options, PLAY)
 	one.next += 1
@@ -235,7 +235,10 @@ func add_playlist(options: Dictionary) -> RefCounted:
 ## The player's music waits, for a film or while somebody listens to something in your window. The player can go on with it at any time.
 func rest(on: bool) -> void:
 	if _may("rest"):
-		_one().rests = on
+		var one := _one()
+		if not on:
+			one.rests_refused = false      # the player has gone on with their music: only a new wish counts
+		one.rests = on and not one.rests_refused
 		_door.desk.look()
 
 
@@ -303,6 +306,8 @@ func _load(call_: String, file: String, bytes: Variant, options: Variant, later 
 	if o.to > 0.0:
 		sound._clip["to"] = o.to
 	var why: String = _door.loader.why_no_path(file) if call_ == "load_sound" else ""
+	if why == "" and call_ == "load_sound" and _folder() == "":
+		why = "bad_path"
 	if why != "":
 		sound._why = why
 		sound._state = sound.BAD

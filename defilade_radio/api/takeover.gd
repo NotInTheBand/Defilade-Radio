@@ -43,13 +43,10 @@ func hides_widget() -> bool:
 	return _hidden_too and _widget == "hidden" and _state != "over"
 
 
-## The player's answer to the question in your own window, never your own idea: only call it from a button they have pressed.
-## `for_all`: they want the same for every mission. Then Radio changes its setting and doesn't ask again. False if there is nothing to
-## answer, such as with the setting "Keep mine". The player can take the radio back afterwards as always.
-func reply(yes: bool, for_all := false) -> bool:
-	if _open("reply") == null:
-		return false
-	return _door.desk.reply(self, yes, for_all)
+## Only after `own_question`: what the player pressed in your own window. Once for each takeover, while `answer()` is "asking". Never your own
+## idea: whoever has said no has said no. False if there is nothing to answer.
+func reply(yes: bool) -> bool:
+	return _open("reply") != null and _door.desk.reply(self, yes)
 
 
 ## Plays one of your `lists` in place of what played before.

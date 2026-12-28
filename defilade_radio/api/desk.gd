@@ -4,6 +4,7 @@ extends Node
 
 signal changed                       # ask again what holds now
 
+const MOST_NOES := 3                 # from then on this mod isn't asked about until the game closes. The player can still give it the radio
 const RULES := ["ask", "always", "never"]
 
 var door: Node
@@ -29,6 +30,8 @@ var track := {}:                     # {"title", "list", "at", "seconds"} of a m
 var lists := []:                     # [{"id", "mod", "name", "mission", "dial", "shuffle", "songs": [{"title", "artist", "seconds"}]}], the stations of mods
 	get: return _lists()
 
+var _said := {}                      # "mod title" -> the player's last answer, until the game closes
+var _noes := {}                      # mod -> how often the player has said no
 var _line := []                      # takeover.gd, the first one has its turn
 var _was := []
 
@@ -94,22 +97,28 @@ func decide(yes: bool, for_all := false) -> void:
 		return
 	var take: RefCounted = _line[0]
 	_answer(take, yes)
+	_said[_key_of(take)] = yes
+	if not yes:
+		var mod: String = door.entry(take._n).get("mod", "")
+		_noes[mod] = _noes.get(mod, 0) + 1
 	if for_all:
 		rule = "always" if yes else "never"
 	look()
 
 
-## The same from the mod's own window. A mod can't get around "never" with it, and only the one whose turn it is counts.
-func reply(take: RefCounted, yes: bool, for_all: bool) -> bool:
-	if _line.is_empty() or _line[0] != take or rule == "never":
+## The same from the mod's own window, for its own question only, and only while that is open.
+func reply(take: RefCounted, yes: bool) -> bool:
+	if _line.is_empty() or _line[0] != take or not take._asks_itself or take._state != "asking":
 		return false
-	decide(yes, for_all)
+	_answer(take, yes)                 # for this one time, so nothing of it is remembered
+	look()
 	return true
 
 
 ## The player has their radio again, now. The mod's music goes on without being heard.
 func take_back() -> void:
 	for one in door._all.values():
+		one.rests_refused = one.rests_refused or one.rests
 		one.rests = false
 	decide(false)
 	look()
@@ -168,10 +177,20 @@ func forget(n: int) -> void:
 
 ## Gives the first one its turn, lets the right music be heard, and tells the window if anything is different now.
 func look() -> void:
+	# Who got a no doesn't keep the others waiting.
+	if not _line.is_empty() and _line[0]._state == "no" and _line.any(func(t: RefCounted) -> bool: return t._state == "waiting"):
+		var first: RefCounted = _line.pop_front()
+		_line.append(first)
+		while _line[0]._state != "waiting":
+			_line.append(_line.pop_front())
 	if not _line.is_empty() and _line[0]._state == "waiting":
 		var take: RefCounted = _line[0]
 		if rule != "ask":
 			_answer(take, rule == "always")
+		elif _said.has(_key_of(take)):
+			_answer(take, _said[_key_of(take)])
+		elif _noes.get(door.entry(take._n).get("mod", ""), 0) >= MOST_NOES and not take._asks_itself:
+			_answer(take, false)
 		else:
 			take._is("asking", false)
 	for take in _line:
@@ -187,6 +206,10 @@ func look() -> void:
 # One answer for everything that it wants.
 func _answer(take: RefCounted, yes: bool) -> void:
 	take._is("yes" if yes else "no", yes and take._wants_hidden)
+
+
+func _key_of(take: RefCounted) -> String:
+	return "%s %s" % [door.entry(take._n).get("mod", ""), take._title]
 
 
 func _lists() -> Array:
