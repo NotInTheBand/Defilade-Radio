@@ -28,7 +28,8 @@ my_station/
 
 ```json
 { "id": "my_station", "name": "My station", "version": "0.1.0", "author": "you",
-  "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"] }
+  "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"],
+  "battle_process": "works" }
 ```
 
 `radio_station.json`:
@@ -38,7 +39,9 @@ my_station/
   "songs": [ { "file": "songs/first.ogg", "title": "The first one", "artist": "Nobody" }, "songs/second.mp3" ] }
 ```
 
-That is all. The station stands on the dial while your mod is on. `dial` is a wish from 30.0 to 87.5: if the place is taken, the station gets the next free one. If something is wrong with the file, DefiladeSE's log says what and in which line.
+That is all. The station stands on the dial while your mod is on. `dial` is a wish from 30.0 to 87.5: if the place is taken, the station gets the next free one. If something is wrong with the file, DefiladeSE's log says what and in which line. A song that isn't there is named, too. `"battle_process"` tells DefiladeSE that your mod works with solo battles in a program of their own. A mod without code always does. With code it is a promise: write it only after a try.
+
+Songs can be .ogg (Vorbis), .mp3, .wav or .qoa, up to 100 MB each and 100 in a station. Turn to your station once and look into the log: a damaged song is only noticed when it is its turn.
 
 Only share songs that you may share.
 
@@ -75,6 +78,7 @@ func connect_radio(_about = null) -> void:
 	why = ask.get("why", "radio_missing")
 	if radio != null:
 		hello = radio.load_sound("sounds/hello.ogg")
+		say_hello()                # to hear it at once. Later call it where your mod needs it
 
 
 func say_hello() -> void:
@@ -94,12 +98,13 @@ More sounds:
 ```gdscript
 var rain = radio.load_sound("sounds/rain.ogg")
 radio.play(rain, {"repeat": true, "fade": 3.0, "loudness": 0.5, "pauses": true})     # everywhere, waits in a pause
+var siren = radio.load_sound("sounds/siren.ogg")
 radio.play(siren, {"at": Vector3(40, 0, 25), "reach": 250.0, "repeat": 6})             # near one place
 radio.chime("done")                                                                    # a tone of Radio's own
 radio.say(radio.noises("Hold the bridge until dawn.", {"who": "anna"}))                # talks in noises, as in an old game
 ```
 
-You don't have to wait until a sound is read. Music and sounds get softer by themselves while somebody speaks. The player's volumes count for everything, and you can't change them.
+You don't have to wait until a sound is read. Music and sounds get softer by themselves while somebody speaks. The player's volumes count for everything, and you can't change them. Players hear your music at the volume they gave their radio, 40 of 100 at first, so try it at that.
 
 ## 3. Your own music during a mission
 
@@ -122,7 +127,7 @@ The player is asked once, in words of Radio's: let it, or keep my music. **Don't
 
 Keep `music` in a member variable, too, to steer it later.
 
-A briefing of your own can show the question itself. Ask with `"own_question": true` and call `music.reply(true)` or `music.reply(false)` when the player presses your button. Only then: an answer that nobody gave is worse than no music.
+A briefing of your own can show the question itself. Ask with `"own_question": true` and call `music.reply(true)` or `music.reply(false)` when the player presses your button. Only then: an answer that nobody gave is worse than no music. Your open page goes before another mod that Radio is just asking about, and that one is asked about afterwards.
 
 If your mission brings a station that the player may choose or not, no question is needed:
 
@@ -139,7 +144,7 @@ radio.add_station({"name": "Night patrol", "mission": "The Long Night", "dial": 
 
 ## When something goes wrong
 
-- **No call stops your mod.** What can't be done gives `null`, `false` or 0. `radio.last_problem()` gives a code, and DefiladeSE's log has a sentence with your mod's name.
+- **No call stops your mod.** What can't be done gives `null`, `false` or 0. `radio.last_problem()` gives a code, and DefiladeSE's log has a sentence with your mod's name, also when Radio refuses to connect. Only calls after `close` and noises for a text without a letter say nothing there.
 - Connect with `"debug": true` to get every mistake into the log, not only the first 20.
 - `sound.why()` says why a file can't be played.
 - **Radio is switched off while you play:** what you hold goes on answering and does nothing. When Radio is back, `defilade_radio_here` comes and you connect again. Load your sounds anew then.

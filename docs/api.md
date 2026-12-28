@@ -185,7 +185,7 @@ Asks the player whether your music may play in place of theirs. For a mission. D
 | Option | Kind | Usual | |
 | --- | --- | --- | --- |
 | `title` | a text | "" | Needed. What the player reads in the question, such as the mission's name. |
-| `lists` | a Dictionary |  | Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs". |
+| `lists` | a Dictionary |  | Your music: `{"quiet": ["music/a.ogg", sound], "fight": {"songs": [...], "shuffle": true}}`. See "A list of songs". Without a song that can be played nobody is asked, and `take_over` gives null. A list without any, `{"none": []}`, is silence. |
 | `music` | true or false | true | false: only the widget is meant, not the music. |
 | `hide_widget` | true or false | false | Asks to hide the radio on the screen, too. The player's key (J, if they haven't changed it) brings it back at any time. |
 | `own_question` | true or false | false | You show the question in your own window, such as a briefing, and pass the answer on with `reply`. Then Radio doesn't ask as well. |
@@ -409,8 +409,8 @@ An Array of songs, or a Dictionary with `"songs"` and these. A song is a file, a
 | --- | --- |
 | `closed` | Radio or your mod's connection is gone. Connect again when `defilade_radio_here` comes. |
 | `wrong_value` | Something you gave has the wrong kind, or a name that doesn't exist. The log says which. |
-| `wrong_request` | `connect` without your own `api` or a version, or a call without something it needs, such as a title. |
-| `radio_too_old` | Only for `why`: this Radio doesn't know the version or a part in `needs`. |
+| `wrong_request` | `connect` without your own `api` or a version, or a call without something it needs, such as a title or, for `take_over`, a song that can be played. The log says what. |
+| `radio_too_old` | Only for `why`: this Radio doesn't know the version or a part in `needs`. The log names it, in case it is only misspelled. |
 | `no_screen` | Only for `why`: this process has no window, such as the one that works out a battle. Nobody would hear anything. |
 | `bad_path` | The file isn't named as one inside of your mod's folder. |
 | `wrong_kind` | Neither .ogg, .mp3, .wav nor .qoa, by its name or by what is in it. |

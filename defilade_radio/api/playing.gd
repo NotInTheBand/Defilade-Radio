@@ -33,10 +33,12 @@ func at() -> float:
 	return maxf(one.deck.voice_at() - _start(), 0.0) if not one.is_empty() and _id == 0 and _went and not _is_over else -1.0
 
 
-func stop(fade := 0.0) -> void:
+func stop(fade: Variant = 0.0) -> void:
 	var one := _one()
 	if one.is_empty() or _is_over:
 		return
+	if not _takes("stop", fade, [TYPE_FLOAT, TYPE_INT], "a number"):
+		fade = 0.0                     # it ends all the same
 	if _id == 0:
 		if _went:
 			one.deck.stop_line()
@@ -48,9 +50,9 @@ func stop(fade := 0.0) -> void:
 
 
 ## 0 to 1, for a sound begun with `play`. A voice keeps the loudness it began with.
-func set_loudness(value: float, fade := 0.0) -> void:
+func set_loudness(value: Variant, fade: Variant = 0.0) -> void:
 	var one := _one()
-	if one.is_empty() or _is_over or _id == 0 or not is_finite(value):
+	if one.is_empty() or _is_over or _id == 0 or not _takes("set_loudness", value, [TYPE_FLOAT, TYPE_INT], "a number") or not _takes("set_loudness", fade, [TYPE_FLOAT, TYPE_INT], "a number as its second") or not is_finite(value):
 		return
 	_o.loudness = clampf(value, 0.0, 1.0)
 	if _went:
@@ -58,9 +60,9 @@ func set_loudness(value: float, fade := 0.0) -> void:
 
 
 ## Where a sound with a place is now. Call it about once a second, it glides there.
-func move_to(place: Vector3) -> void:
+func move_to(place: Variant) -> void:
 	var one := _one()
-	if one.is_empty() or _is_over or _id == 0 or _o.at == null or not place.is_finite():
+	if one.is_empty() or _is_over or _id == 0 or _o.at == null or not _takes("move_to", place, [TYPE_VECTOR3], "a Vector3") or not place.is_finite():
 		return
 	_o.at = place
 	if _went:
@@ -71,6 +73,11 @@ func move_to(place: Vector3) -> void:
 
 func _one() -> Dictionary:
 	return _door.entry(_n) if is_instance_valid(_door) else {}
+
+
+func _takes(call_: String, value: Variant, kinds: Array, what: String) -> bool:
+	var radio: Object = _one().ref.get_ref()
+	return radio != null and radio._takes(call_, value, kinds, what)
 
 
 func _start() -> float:

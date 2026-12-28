@@ -2,6 +2,7 @@ extends SceneTree
 ## Tries the API and all examples without the game and without loudspeakers.
 ##   python3 dev/check.py --only api
 
+const SILENT := {"none": []}          # a list without a song: a takeover that only wants silence
 var se: Node
 var radio_mod: Node
 var checks := 0
@@ -537,35 +538,37 @@ func test_yes_no_and_back() -> void:
 func test_for_every_mission() -> void:
 	start_radio()
 	var r := plain()
-	var t: RefCounted = r.take_over({"title": "One", "hide_widget": true})
+	var t: RefCounted = r.take_over({"title": "One", "lists": SILENT, "hide_widget": true})
 	desk().decide(false)
-	t = r.take_over({"title": "One b"})
+	t = r.take_over({"title": "One b", "lists": SILENT})
 	same([desk().asks(), t.answer()], [true, "asking"], "an answer is for one mission")
 	desk().decide(false, true)
-	t = r.take_over({"title": "Two"})
+	t = r.take_over({"title": "Two", "lists": SILENT})
 	same([desk().asks(), t.answer(), desk().rule], [false, "no", "never"], "unless it is for all")
 	se.stop("defilade_radio")
 	await wait(0.1)
 	start_radio()
 	r = plain()
-	t = r.take_over({"title": "One"})
+	t = r.take_over({"title": "One", "lists": SILENT})
 	same(t.answer(), "no", "also after a restart")
 	same([t.reply(true), t.answer(), desk().rule], [false, "no", "never"], "a mod can't get around it")
 	desk().rule = "ask"
-	var two: RefCounted = r.take_over({"title": "Two"})
+	var two: RefCounted = r.take_over({"title": "Two", "lists": SILENT})
 	same([t.answer(), two.answer()], ["over", "asking"], "a new one ends the one before, and is asked about")
 	desk().rule = "always"
-	same([two.answer(), r.take_over({"title": "Four"}).answer()], ["yes", "yes"], "always")
+	same([two.answer(), r.take_over({"title": "Four", "lists": SILENT}).answer()], ["yes", "yes"], "always")
 	same([r.take_over({}), r.last_problem()], [null, "wrong_request"], "without a title")
 	same([r.take_over({"title": "x", "music": false}), r.last_problem()], [null, "wrong_request"], "wants nothing")
+	for wrong in [{"title": "x"}, {"title": "x", "list": {"a": ["music/fight.wav"]}}, {"title": "x", "lists": {}}, {"title": "x", "lists": "a"}, {"title": "x", "lists": {"a": ["music/none.ogg"], "b": "music/fight.wav", "c": []}}, {"title": "x", "lists": {"a": ["../x.ogg"]}}]:
+		same([r.take_over(wrong), r.last_problem(), desk().asks()], [null, "wrong_request", false], "nothing that could be heard, so nobody is asked: %s" % wrong)
 
 
 func test_question_in_the_mods_own_window() -> void:
 	start_radio()
 	var r := plain()
-	var t: RefCounted = r.take_over({"title": "Briefing", "own_question": true})
+	var t: RefCounted = r.take_over({"title": "Briefing", "lists": SILENT, "own_question": true})
 	same([t.answer(), desk().asks(), desk().has_music()], ["asking", false, false], "Radio doesn't ask as well, and no answer is no")
-	var other: RefCounted = plain("other").take_over({"title": "Other"})
+	var other: RefCounted = plain("other").take_over({"title": "Other", "lists": SILENT})
 	same([t.reply(true), t.answer(), desk().rule], [true, "yes", "ask"], "answered there")
 	check(other == null or not other.reply(true), "not by one that waits")
 	desk().take_back()
@@ -584,14 +587,35 @@ func test_gone_and_here_again() -> void:
 	same(heard, [["here", 1], ["gone", 1], ["here", 1]], "said each time, once")
 
 
+# A mission whose page with the question is open goes before a mod that Radio is asking about.
+func test_own_question_goes_first() -> void:
+	start_radio()
+	var of_first := plain("first")
+	var first := of_first.take_over({"title": "First", "lists": {"a": ["music/fight.wav"]}}) as RefCounted
+	same([first.answer(), desk().asks(), desk().title], ["asking", true, "First"], "Radio asks about the first one")
+	var of_page := plain("page")
+	var page := of_page.take_over({"title": "Page", "own_question": true, "lists": {"a": ["music/fight.wav"]}}) as RefCounted
+	same([page.answer(), first.answer(), desk().asks(), desk().title], ["asking", "waiting", false, "Page"], "the page that is open goes first")
+	var of_second := plain("second")
+	var second := of_second.take_over({"title": "Second", "own_question": true, "lists": {"a": ["music/fight.wav"]}}) as RefCounted
+	same([page.answer(), second.answer()], ["asking", "waiting"], "but not before another page")
+	check(page.reply(true), "yes")
+	same([page.answer(), first.answer(), desk().asks()], ["yes", "waiting", false], "nobody is asked meanwhile")
+	var of_late := plain("late")
+	var late := of_late.take_over({"title": "Late", "own_question": true, "lists": {"a": ["music/fight.wav"]}}) as RefCounted
+	same([page.answer(), late.answer()], ["yes", "waiting"], "whoever has a yes keeps the radio")
+	page.end()
+	same([first.answer(), desk().asks(), desk().title], ["asking", true, "First"], "then the first one is asked about again")
+
+
 func test_two_mods_want_it() -> void:
 	start_radio()
-	var a: RefCounted = plain("a").take_over({"title": "A"})
+	var a: RefCounted = plain("a").take_over({"title": "A", "lists": SILENT})
 	var other := plain("b")
-	var b: RefCounted = other.take_over({"title": "B"})
+	var b: RefCounted = other.take_over({"title": "B", "lists": SILENT})
 	same([a.answer(), b.answer()], ["closed" if a == null else a.answer(), "asking"], "a let go of its radio at once") if radio_mod.door._all.size() == 1 else null
 	var first := plain("c")
-	var c: RefCounted = first.take_over({"title": "C"})
+	var c: RefCounted = first.take_over({"title": "C", "lists": SILENT})
 	await wait(0.1)
 	same([b.answer(), c.answer(), desk().title], ["asking", "waiting", "B"], "one after the other")
 	desk().decide(true)
@@ -811,6 +835,60 @@ func test_station_files_with_mistakes() -> void:
 	same(radio_mod.door._all, {}, "nothing stays")
 
 
+func test_station_with_a_song_missing() -> void:
+	start_radio()
+	var dir := OS.get_user_data_dir() + "/made"
+	DirAccess.make_dir_recursive_absolute(dir + "/songs")
+	FileAccess.open(dir + "/songs/there.wav", FileAccess.WRITE).store_string("x")
+	FileAccess.open(dir + "/radio_station.json", FileAccess.WRITE).store_string('{"format": 1, "name": "x", "songs": ["songs/there.wav", "songs/forgotten.ogg", "../out.ogg"]}')
+	se.log.clear()
+	se.mods["made"] = {"dir": dir, "instance": null, "manifest": {}, "status": "loaded"}
+	se.mods_changed.emit()
+	var said := "\n".join(se.log)
+	check("radio_station.json: songs/forgotten.ogg isn't there." in said, "named at the start: %s" % said)
+	check(not "there.wav" in said and not "out.ogg isn't there" in said, "and only that one: %s" % said)
+	same(desk().lists.size(), 1, "the station is there all the same")
+
+
+# Godot refuses a wrong kind before our code runs if the call names a type. Then nobody would hear why.
+func test_a_wrong_kind_is_named() -> void:
+	start_radio()
+	var r := plain("m")
+	var t: RefCounted = r.take_over({"title": "T", "own_question": true, "lists": {"a": ["music/fight.wav"]}})
+	var rain: RefCounted = r.play(r.load_sound("music/fight.wav"), {"repeat": true, "at": Vector3.ZERO})
+	var odd := [null, [1], Vector2.ONE, RefCounted.new()]
+	var n := 0
+	for call_ in [[r, "has"], [r, "volume"], [r, "load_sound"], [r, "load_bytes"], [r, "check_bytes"], [r, "say"], [r, "play"], [r, "chime"], [r, "clock"], [r, "listen_from"], [r, "stop_all"], [r, "noises"], [r, "noise_times"], [r, "noise_voices"],
+			[r, "add_station"], [r, "rest"], [r, "make_room"], [t, "reply"], [t, "play"], [t, "set_loudness"], [t, "lend"], [t, "widget"], [t, "change_list"], [t, "near_end"], [rain, "move_to"], [rain, "set_loudness"]]:
+		for value in odd:
+			if call_[1] == "make_room" and value is Array:
+				continue
+			radio_mod.door._lines.clear()
+			se.log.clear()
+			r.chime("ask")
+			call_[0].callv(call_[1], [value, []] if call_[1] == "change_list" else [value])
+			n += 1
+			check(r.last_problem() != "" and se.log.size() == 1 and call_[1] in se.log[0], "%s(%s): %s, %s" % [call_[1], value, r.last_problem(), se.log])
+	same([r.has("music"), r.has(&"music"), r.has("musik"), r.volume(&"music") > 0.0, t.reply(true), t.play(&"a"), rain.is_playing()], [true, true, false, true, true, true, true], "the right kinds go on (%d wrong ones)" % n)
+	r.load_sound("music/fight.wav")
+	same(r.last_problem(), "", "and a good call empties it")
+
+
+func test_a_refused_connection_is_named() -> void:
+	start_radio()
+	var its_api: RefCounted = se.api_of("m")
+	se.mods["m"] = {"dir": home + "/examples/radio_mission", "instance": null, "manifest": {}, "status": "loaded", "api": its_api}
+	for wrong in [[{"version": 1}, "\"api\" has to be"], [{"api": its_api}, "\"version\" has to be"], [{"api": its_api, "version": "1"}, "\"version\" has to be"], [{"api": its_api, "version": 0}, "\"version\" has to be"],
+			[{"api": its_api, "version": 2}, "asks for version 2"], [{"api": its_api, "version": 1, "needs": "music"}, "has to be an Array"], [{"api": its_api, "version": 1, "needs": ["musik"]}, "names \"musik\""], [{"api": its_api, "version": 1, "needs": [null]}, "names \"<null>\""]]:
+		se.log.clear()
+		its_api.emit("defilade_radio_connect", wrong[0])
+		check(wrong[0].why != "" and wrong[0].radio == null and se.log.size() == 1 and wrong[1] in se.log[0], "%s: %s" % [wrong[1], se.log])
+	var good := {"api": its_api, "version": 1, "needs": ["music"]}
+	se.log.clear()
+	its_api.emit("defilade_radio_connect", good)
+	same([good.why, good.radio != null, se.log.size()], ["", true, 0], "a good one says nothing")
+
+
 func test_station_by_code() -> void:
 	start_radio()
 	var r := plain("m")
@@ -856,19 +934,19 @@ func test_loud_files() -> void:
 func test_a_no_is_a_no() -> void:
 	start_radio()
 	var r := plain()
-	r.take_over({"title": "Nag"})
+	r.take_over({"title": "Nag", "lists": SILENT})
 	desk().decide(false)
-	var t: RefCounted = r.take_over({"title": "Nag"})
+	var t: RefCounted = r.take_over({"title": "Nag", "lists": SILENT})
 	same([desk().asks(), t.answer(), desk().can_give()], [false, "no", true], "not asked again, but the player can still give it")
 	for i in 5:
-		t = r.take_over({"title": "Nag %d" % i})
+		t = r.take_over({"title": "Nag %d" % i, "lists": SILENT})
 		if desk().asks():
 			desk().decide(false)
-	r.take_over({"title": "Another"})
+	r.take_over({"title": "Another", "lists": SILENT})
 	check(not desk().asks(), "also not under ever new names")
-	plain("other").take_over({"title": "Other"})
+	plain("other").take_over({"title": "Other", "lists": SILENT})
 	var kept := plain("third")
-	t = kept.take_over({"title": "Third"})
+	t = kept.take_over({"title": "Third", "lists": SILENT})
 	if desk().title == "Other":
 		desk().decide(false)
 	same([desk().asks(), desk().title, t.answer()], [true, "Third", "asking"], "who got a no doesn't keep others waiting")
@@ -996,7 +1074,7 @@ func test_code_in_the_guides() -> void:
 				check(JSON.parse_string(code) is Dictionary, "%s: %s" % [file, code.left(60)])
 				continue
 			var script := GDScript.new()
-			script.source_code = code if code.begins_with("extends") else "extends Node\nvar radio\nvar siren\nfunc x():\n\t" + code.replace("\n", "\n\t")
+			script.source_code = code if code.begins_with("extends") else "extends Node\nvar radio\nfunc x():\n\t" + code.replace("\n", "\n\t")
 			check(script.reload() == OK, "%s: %s" % [file, code.left(60)])
 			if code.begins_with("extends"):
 				whole += 1
@@ -1012,7 +1090,6 @@ func test_code_in_the_guides() -> void:
 				parts += 1
 				var holder: Node = script.new()
 				holder.radio = plain("m")
-				holder.siren = holder.radio.load_sound("music/orders.wav")
 				holder.x()
 				holder.free()
 	check(whole >= 4 and parts >= 3, "%d whole mods and %d parts were found" % [whole, parts])

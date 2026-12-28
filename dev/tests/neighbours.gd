@@ -24,6 +24,36 @@ func test_make_room() -> void:
 	stop_radio()
 
 
+func test_key_below_a_page() -> void:
+	start_radio()
+	await until(func() -> bool: return radio.player.song != "")
+	var page := CanvasLayer.new()
+	page.layer = 52
+	var ground := ColorRect.new()
+	page.add_child(ground)
+	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(page)
+	for i in 3:
+		await _tap(KEY_J)
+		check(radio.window.is_open, "a page lies above the radio: the key leaves it as it is")
+	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	await _tap(KEY_J)
+	check(not radio.window.is_open, "one can see through it: the key puts the radio away")
+	ground.mouse_filter = Control.MOUSE_FILTER_STOP
+	await _tap(KEY_J)
+	check(not radio.window.is_open, "covered again: it stays away")
+	ground.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	ground.size.y = 100
+	await _tap(KEY_J)
+	check(radio.window.is_open, "a page somewhere else on the screen doesn't matter")
+	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.hide()
+	await _tap(KEY_J)
+	check(not radio.window.is_open, "and neither does one that is closed")
+	page.free()
+	stop_radio()
+
+
 func test_every_size() -> void:
 	start_radio()
 	await until(func() -> bool: return radio.player.song != "")

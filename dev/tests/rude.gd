@@ -59,7 +59,7 @@ func test_nagging() -> void:
 	var r: RefCounted = radio.door.make("rude", 0)
 	var asked := 0
 	for i in 60:
-		r.take_over({"title": "Please %d" % i})
+		r.take_over({"title": "Please %d" % i, "lists": {"none": []}})
 		if desk.asks():
 			asked += 1
 			desk.decide(false)
@@ -68,7 +68,7 @@ func test_nagging() -> void:
 	r = radio.door.make("ruder", 0)
 	var got := 0
 	for i in 60:
-		r.take_over({"title": "Mine %d" % i, "own_question": true, "hide_widget": true}).reply(true)
+		r.take_over({"title": "Mine %d" % i, "lists": {"none": []}, "own_question": true, "hide_widget": true}).reply(true)
 		if desk.has_music():
 			got += 1
 			desk.take_back()
