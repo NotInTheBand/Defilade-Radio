@@ -71,7 +71,7 @@ func open() -> void:
 		for k in 3:                         # one alone doesn't hold back everything
 			AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
 	for what in volumes:
-		_can_glide(AudioServer.get_bus_index(NAMES[what]))
+		_can_glide(AudioServer.get_bus_index(NAMES[what]), volumes[what] / 100.0)
 	AudioServer.unlock()
 	_set_volumes()
 
@@ -118,10 +118,10 @@ func _add(name_: String) -> int:
 
 
 # The volume of a channel itself jumps, and each jump is a click. An effect glides from one to the next. It has to come after the
-# limiter, or that would work against it.
-func _can_glide(i: int) -> void:
+# limiter, or that would work against it. `from`: how loud it is at first, or the very first sound would begin too quietly.
+func _can_glide(i: int, from := SILENT) -> void:
 	var loud := AudioEffectAmplify.new()
-	loud.volume_linear = SILENT
+	loud.volume_linear = maxf(from, SILENT)
 	AudioServer.add_bus_effect(i, loud)
 
 
