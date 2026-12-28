@@ -2,7 +2,7 @@ extends Node
 ## Defilade - Radio. Puts the parts together: what the game does (game.gd, moments.gd), what is tuned in and played (tuner.gd,
 ## stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key and the window, and missions (missions.gd).
 
-const PARTS := ["media", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "knob", "window", "missions"]
+const PARTS := ["media", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "knob", "window", "missions", "beside"]
 const EVERY := 0.2                   # seconds between two looks at the game
 const LOOKS := 1.0                   # and at the files
 const WRITES := 5.0
@@ -22,6 +22,7 @@ var game: RefCounted
 var hands: Node
 var window: CanvasLayer
 var missions: RefCounted
+var beside: RefCounted
 var problems := []
 var _since_look := 0.0
 var _since_files := 99.0
@@ -78,7 +79,10 @@ func _mod_init(the_api: Object) -> void:
 	missions = s.missions.new()
 	missions.say.connect(func(m: Dictionary) -> void: api.emit("defilade_radio", m))
 	missions.changed.connect(_mission_changed)
+	beside = s.beside.new()
+	beside.setup(api)
 	hands = _add("hands")
+	hands.is_ours = beside.is_ours
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
@@ -89,7 +93,9 @@ func _mod_init(the_api: Object) -> void:
 	hands.tuned.connect(func(way: int) -> void: _do("forward" if way > 0 else "back", null))
 	hands.louder.connect(func(steps: int) -> void: set_volume(player.volume + steps * 0.05))
 	window = _add("window")
+	window.room = func(size: Vector2, screen: Vector2) -> Vector2: return beside.place(size, screen, _game_now())
 	window.build(s.knob)
+	beside.leave_alone(window)
 	window.said.connect(_do)
 	hands.window = window
 	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 70})) / 100.0, 0.0, 1.0)
@@ -158,6 +164,8 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		set_volume(float(value) / 100.0)
 	elif key == "missions":
 		missions.choice = str(value)
+	elif key == "key":
+		beside.choose(str(value))
 
 
 # --- Missions ---------------------------------------------------------------------------------------------
@@ -169,15 +177,33 @@ func _mission_changed() -> void:
 
 
 func _silence() -> void:
-	player.mute_to = 1.0 if missions.has_music() or missions.rests else 0.0
+	player.mute_to = 1.0 if missions.has_music() or missions.rests or _others != "" else 0.0
+
+
+# A mod that brings music of its own for the main menu goes first there, as long as the radio is on Auto. Whoever tunes in a station hears the radio.
+func _hear_others() -> void:
+	var now := ""
+	if stations.tuned == stations.AUTO and moments.now == "menu":
+		now = beside.other_music()
+	if now == _others:
+		return
+	_others = now
+	_silence()
+	_show()
+
+
+var _others := ""
 
 
 # --- The game --------------------------------------------------------------------------------------------
 
-func _process(seconds: float) -> void:
+func _game_now() -> Variant:
 	var g: Variant = api.get_game()
-	if not is_instance_valid(g) or not _knows(g):
-		g = null
+	return g if is_instance_valid(g) and _knows(g) else null
+
+
+func _process(seconds: float) -> void:
+	var g: Variant = _game_now()
 	# Paused by the player counts as playing: whoever turns the radio down doesn't want the other music.
 	# Static between two stations counts, too. Only without a single song is the game's own music there.
 	if stations.has_the_music():
@@ -196,6 +222,7 @@ func _process(seconds: float) -> void:
 	_since_files += seconds
 	if _since_files >= LOOKS and not _looking:
 		_since_files = 0.0
+		_hear_others()
 		_looking = true
 		jobs.run(_look_at_files, _files_seen)
 	_since_wrote += seconds
@@ -220,15 +247,20 @@ var _game_fits := false
 
 func _look(g: Variant) -> void:
 	missions.look()
-	var battle: bool = g != null and s.game.in_battle(g)
-	var ground: int = g.cfg.get_instance_id() if battle else 0
+	if window.visible:
+		window.place()
+	var ground: Array = game.battle(g) if g != null else []
 	if ground != _ground:
 		_ground = ground
-		moments.begin(battle)
-		tuner.moment(moments.now, battle)
+		moments.begin(not ground.is_empty())
+		beside.new_battle()
+		tuner.moment(moments.now, not ground.is_empty())
+		_hear_others()
 		_open_as_left()
-	elif battle and moments.step(moments.now == "before" and game.first_shot(g), g.get("match_over") == true):
-		tuner.moment(moments.now, false)
+	elif not ground.is_empty() and game.runs(g):
+		var shots: bool = moments.now == "before" and (game.was_under_way(g) or game.first_shot(g))
+		if moments.step(shots, g.get("match_over") == true):
+			tuner.moment(moments.now, false)
 
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
@@ -241,7 +273,7 @@ func _where() -> String:
 	return "menu" if moments.now == "menu" else "battle"
 
 
-var _ground := 0                         # the battle that runs, by its settings
+var _ground := []                        # the battle that is there
 
 
 # --- Files -------------------------------------------------------------------------------------------------
@@ -323,6 +355,8 @@ func _show() -> void:
 	elif missions.has_music():
 		question = "Steered by %s" % missions.title
 		can = ["take back"]
+	elif _others != "":
+		question = "%s plays its own music here. Tune in a station to hear the radio." % _others
 	elif missions.run > 0 and missions.wants:
 		can.append("let it")
 	window.show_({"station": ("AUTO, " + name_) if stations.tuned == stations.AUTO else "%.1f %s" % [stations.at, on.get("name", "")],

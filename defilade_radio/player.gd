@@ -61,6 +61,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+# The music plays on while a map loads.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _exit_tree() -> void:
 	let_go()
 

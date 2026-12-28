@@ -5,15 +5,19 @@ const MUSIC := "res://scripts/fx/menu_music.gd"
 const LEVELS := "res://scripts/fx/sound_levels.gd"
 const CHAT := "res://scripts/ui/chat_box.gd"
 const LOG := "res://scripts/core/play_log.gd"
-const NEEDS := ["cfg", "match_over", "winner", "player_team", "soldiers", "vehicles", "music", "owns"]     # of the game's main object
+const NEEDS := ["cfg", "match_over", "winner", "player_team", "soldiers", "vehicles", "music", "owns", "arena", "sim_time"]     # of the game's main object
 const LOOKS := 100                   # men in one look
 const VOICES := {"RadioSpk": -7.0, "HqVoice": -12.0}     # channel -> dB that the music steps back. Soldiers talk every few seconds, so only a little for them
+const LATE := 120.0                  # seconds a battle has run before we came: too long for "before the first shots"
+const FINDS_OUT := [1.0, 15.0]       # seconds after our coming in which that is asked
 
 var _music: GDScript
 var _levels: GDScript
 var _held := false                   # we hold the game's music back
 var _typing := []
 var _at := -1
+var _place := []                     # the battle that is there: its settings and its ground
+var _came := 0.0                     # the battle's clock when we first saw it
 
 
 func _init() -> void:
@@ -59,6 +63,35 @@ static func _has_fought(one: Object) -> bool:
 		return true
 	var pose: Variant = one.get("_pose")
 	return is_instance_valid(pose) and "_shots" in pose and pose._shots[0] > -10000
+
+
+## Which battle is there: another list means another one, an empty one the menu. Settings and ground both count, so that
+## a battle started again is another one, too.
+func battle(game: Object) -> Array:
+	var now := []
+	if in_battle(game):
+		var ground: Variant = game.get("arena")
+		now = [game.cfg.get_instance_id(), ground.get_instance_id() if is_instance_valid(ground) else 0]
+	if now != _place:
+		_place = now
+		_came = game.sim_time
+	return now
+
+
+## Whether its clock has moved since we first saw it. Before that nobody is asked about shots, so that nothing left over from the
+## last battle counts for this one.
+func runs(game: Object) -> bool:
+	return game.sim_time != _came
+
+
+## Whether the battle had been going on for a while when we came: joined late, came back, loaded a save, or switched the radio on.
+## A joined window can't know who has fired before, only for how long the battle has run.
+func was_under_way(game: Object) -> bool:
+	var seen: float = game.sim_time - _came
+	if seen < FINDS_OUT[0] or seen > FINDS_OUT[1]:
+		return false
+	var ran: Variant = game.get("_round_t")
+	return ran is float and ran - seen >= LATE
 
 
 static func in_battle(game: Object) -> bool:
