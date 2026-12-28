@@ -185,6 +185,8 @@ func close_paper() -> bool:
 
 ## Asked again and again, because the game's panel beside it grows and goes.
 func place() -> void:
+	if not is_inside_tree():
+		return                               # the game closes. There is no screen any more, and asking for it would crash
 	if not _is_ready or _held != "" or _view.is_empty():
 		return
 	var screen := get_viewport().get_visible_rect().size
