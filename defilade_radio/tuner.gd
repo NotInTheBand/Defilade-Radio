@@ -144,6 +144,7 @@ func use(what: Dictionary) -> void:
 	stations.use(what)
 	if not _is_ready:
 		_is_ready = true
+		stations.by_itself = kept.by_itself
 		stations.return_to(kept.tuned, kept.dial)
 		player.strength = stations.strength
 	_look_again()
@@ -389,6 +390,7 @@ func to_keep() -> Dictionary:
 	if _is_ready:
 		kept.tuned = place[0]
 		kept.dial = place[1]
+		kept.by_itself = stations.by_itself
 	kept.lines = {}
 	kept.left = {}
 	for line in stations.kept:

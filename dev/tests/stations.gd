@@ -574,6 +574,8 @@ func without_auto() -> void:
 	t.use_auto(true); check(s.tuned == "" and s.dial()[0] == "auto", "on again: it is back, and the needle stays where it was")
 	t.tune("auto"); check(s.moments == {"battle": "a", "end": ""} and s.station() == "", "with its lines")
 	t.use_auto(false); check(s.tuned == "ambience", "off on a line that is silent: Ambience")
+	check(s.is_unchosen(), "nobody chose that: another mod's music in the menu goes first")
+	t.seek(1); check(not s.is_unchosen(), "chosen by a button, it doesn't")
 	# Behind a mission's station
 	t.use_auto(true); t.tune("auto"); t.moment("battle", true)
 	t.bring(station("m", 54.5, ["m1"]), {"m1": song("m1")}, true); t.lend("m")
@@ -588,6 +590,17 @@ func without_auto() -> void:
 	t.prepare = func(_one: Dictionary, from: float) -> Dictionary: return {"stream": AudioStreamWAV.new(), "from": from, "cut": false, "length": 100.0}
 	t.begin(); t.use_auto(false); t.remember(null); t.use(library(all)); t.jobs.work()
 	check(t.stations.tuned == "ambience" and t.player.song != "", "the very first start without it: Ambience plays")
+	check(t.stations.is_unchosen() and t.to_keep().by_itself, "and that is written down, too")
+	away(t)
+	# Auto was on when the game closed, and its menu line has a station
+	t = radio(all, {"tuned": "auto", "dial": 29.0}, {"menu": "b"}); t.use_auto(false); check(t.stations.tuned == "b", "the station of the menu's line"); away(t)
+	s = S.new(); s.switch_auto(false); s.use(library(all, {"menu": "b"})); s.return_to("auto", 29.0); check(s.tuned == "b", "the same if it was switched off meanwhile")
+	# A line whose station is empty, and Ambience without a song
+	s = S.new(); s.use({"songs": {"3": song("3")}, "stations": {"ambience": station("ambience", 45.0, ["gone"]), "e": station("e", 47.0, []), "b": station("b", 60.0, ["3"])}, "moments": {"menu": "e"}, "skip": []})
+	s.bring(station("other/x", 46.0, ["x"]), {"x": song("x")}); s.return_to("auto", 29.0); s.switch_auto(false)
+	check(s.tuned == "b", "never an empty station, nor another mod's (%s)" % s.tuned)
+	t = radio(all)
+	t.use_auto(false)
 	# Not a single station
 	t.use({"songs": {}, "stations": {}, "moments": {}, "skip": [], "problems": []})
 	check(t.stations.tuned == "" and t.stations.dial() == [] and not t.seek(1), "without any station: nothing, and nothing breaks")

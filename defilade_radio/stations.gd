@@ -37,6 +37,7 @@ var _own_songs := {}
 var _guests := {}                    # id -> {"station", "songs", "is_mission"}
 var _skip := {}
 var _home := {"tuned": AUTO, "at": AUTO_AT}      # where to go when a mission's station goes away
+var by_itself := false               # the radio went to this station, not the player
 var _waits := false                  # Auto is off, and there was no station to go to
 var _past := []                      # [line, song], the last ones
 var _dice := RandomNumberGenerator.new()     # our own: the game's shared one mustn't move
@@ -111,37 +112,52 @@ func go_home() -> void:
 func switch_auto(yes: bool) -> void:
 	if yes == has_auto:
 		return
-	var played_there := _of_auto()
 	has_auto = yes
 	if yes:
 		if tuned == "":
 			turn_to(at)
 		return
 	if _home.tuned == AUTO:
-		var to := played_there if played_there != "" else _refuge()
-		_home = {"tuned": to, "at": place_of(to) if to != "" else NO_AUTO_AT}
+		_home = _a_home()
 	if tuned == AUTO:
-		_onto_or_wait(_home.tuned)
+		_land()
 	at = maxf(at, NO_AUTO_AT)
 
 
-# Where to go if the station that was on isn't there any more: Auto. Without it Ambience, or the first one there is.
+## Whether nobody chose what is on: Auto, or where the radio went by itself. Another mod's music for the main menu goes before that.
+func is_unchosen() -> bool:
+	return tuned == AUTO or by_itself
+
+
+# Where to go when nobody says: Auto. Without it the station that would play there, Ambience, or the player's first one with songs.
+# "" if there is none. Never a mod's or a mission's.
 func _refuge() -> String:
 	if has_auto:
 		return AUTO
-	var all := dial().filter(func(id: String) -> bool: return not is_mission(id))
-	return AMBIENCE if stations.has(AMBIENCE) else all[0] if not all.is_empty() else ""
+	var all := dial().filter(func(id: String) -> bool: return _own.has(id))
+	var full := all.filter(func(id: String) -> bool: return stations[id].songs.any(func(song: String) -> bool: return songs.has(song) and not _skip.has(song)))
+	for id in [_of_auto(), AMBIENCE]:
+		if id in full:
+			return id
+	return full[0] if not full.is_empty() else AMBIENCE if AMBIENCE in all else all[0] if not all.is_empty() else ""
 
 
-# Without Auto there may be nothing at all to go to. Then the first station that comes is on.
-func _onto_or_wait(id: String) -> void:
-	if id != "":
-		_onto(id)
-		return
-	tuned = ""
-	strength = 0.0
-	at = maxf(at, NO_AUTO_AT)
-	_waits = true
+func _a_home() -> Dictionary:
+	var to := _refuge()
+	return {"tuned": to, "at": place_of(to) if to != "" else NO_AUTO_AT}
+
+
+# There, by itself. Without Auto there may be nothing at all. Then the first station that comes is on.
+func _land() -> void:
+	var to := _refuge()
+	if to != "":
+		_onto(to)
+	else:
+		tuned = ""
+		strength = 0.0
+		at = maxf(at, NO_AUTO_AT)
+		_waits = true
+	by_itself = to != AUTO
 
 
 ## Exactly to where the needle was. If its station has moved, there, and if it is gone, to Auto.
@@ -152,7 +168,7 @@ func return_to(id: String, place: float) -> void:
 		if id == AUTO and has_auto or stations.has(id):
 			_onto(id)
 		elif id != "":
-			_onto_or_wait(_refuge())
+			_land()
 			wish = id if id != AUTO else ""
 	_note_home()
 
@@ -184,7 +200,7 @@ func _put_together() -> void:
 		turn_to(at)
 	elif not (tuned == AUTO and has_auto) and not stations.has(tuned):
 		var gone := tuned
-		_onto_or_wait(_refuge())
+		_land()
 		wish = gone if gone != AUTO else ""
 	elif place_of(tuned) != place:
 		_onto(tuned)
@@ -194,12 +210,12 @@ func _put_together() -> void:
 		if tuned != was:
 			_onto(was)
 	if wish != "" and stations.has(wish):
+		by_itself = false
 		_onto(wish)
 	if _waits and _refuge() != "":
-		_onto(_refuge())
+		_land()
 	if _home.tuned != "" and not (_home.tuned == AUTO and has_auto) and not stations.has(_home.tuned):
-		var to := _refuge()
-		_home = {"tuned": to, "at": place_of(to) if to != "" else NO_AUTO_AT}
+		_home = _a_home()
 
 
 # Two with one frequency: whoever comes first by place and id keeps it, the other gets the next free one. The manager does the same.
@@ -259,6 +275,7 @@ func place_of(id: String) -> float:
 func tune(id: String) -> void:
 	if stations.has(id) or has_auto:
 		wish = ""
+		by_itself = false
 		_onto(id if stations.has(id) else AUTO)
 
 
@@ -297,6 +314,7 @@ func turn_to(place: float) -> void:
 func turn(by: float) -> void:
 	wish = ""
 	_waits = false
+	by_itself = false
 	turn_to(at + by)
 
 
