@@ -38,7 +38,7 @@ func test_put_away() -> void:
 	var tap := func() -> void:
 		key(KEY_J, true); await get_tree().process_frame; key(KEY_J, false)
 	check(radio.window.is_open, "the first time the radio is open in the menu")
-	game.cfg = Game.Settings.new()
+	game.cfg = Game.Settings.new(); game.arena = RefCounted.new()
 	await wait(0.4)
 	check(not radio.window.is_open, "and put away in a battle")
 	await tap.call()
@@ -51,7 +51,7 @@ func test_put_away() -> void:
 	await until(func() -> bool: return radio.player.song != "" and not radio.window.is_open)     # a slow computer reads the files later
 	await wait(0.3)
 	check(not radio.window.is_open, "after a restart, too")
-	game.cfg = Game.Settings.new()
+	game.cfg = Game.Settings.new(); game.arena = RefCounted.new()
 	await wait(0.4)
 	check(radio.window.is_open, "and in a battle it is open, as it was left there")
 	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
@@ -69,7 +69,7 @@ func test_match() -> void:
 	begin()
 	await until(func() -> bool: return radio.player.song != "")
 	await wait(1.6)
-	game.cfg = Game.Settings.new()
+	game.cfg = Game.Settings.new(); game.arena = RefCounted.new()
 	for i in 250:
 		var m := Game.Man.new(); m.team = i % 2; game.soldiers.append(m)
 	check(await until(func() -> bool: return title() == "First Frost"), "a match begins: before the first shots")
@@ -491,7 +491,7 @@ func test_rough() -> void:
 			0: radio._do("next", null)
 			1: radio._do("tune", randf_range(-9.0, 9.0)); radio._do(["forward", "back"].pick_random(), null)
 			2: radio._do("pause", null)
-			3: game.cfg = Game.Settings.new(); game.cfg.backdrop = randf() < 0.5
+			3: game.cfg = Game.Settings.new(); game.cfg.backdrop = randf() < 0.5; game.arena = RefCounted.new()
 			4: game.match_over = randf() < 0.3
 			5: radio.set_volume(randf())
 			6: radio._write_state()

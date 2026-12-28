@@ -3,7 +3,7 @@ extends Node3D
 ## and key events get past the radio, because in the real one those would move the camera or give orders.
 
 class Settings extends RefCounted:
-	var backdrop := false                # true: only the picture behind the main menu
+	var backdrop := false                # true: only the picture behind the main menu. At the first one, before any battle, it is false, too
 	var spectator := false
 
 class Pose extends RefCounted:
@@ -20,7 +20,7 @@ class Hull extends RefCounted:
 	var fired_at := -1000000000.0
 
 var cfg := Settings.new()
-var arena: Variant = RefCounted.new()    # the ground. Another one for each battle, also for one that is started again
+var arena: Variant = null                # the ground. None before the first battle, then another one for each, also for one that is started again
 var sim_time := 0.0                      # the battle's clock. It never goes back
 var _round_t := 0.0                      # how long this battle has run
 var match_over := false
@@ -30,10 +30,6 @@ var soldiers := []
 var vehicles := []
 var music: Node
 var heard := []
-
-
-func _init() -> void:
-	cfg.backdrop = true
 
 
 func _process(seconds: float) -> void:
