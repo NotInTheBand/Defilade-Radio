@@ -13,21 +13,27 @@ var T: GDScript
 
 class Player extends Node:
 	signal over
+	signal soon
+	const BY_KNOB := 0.15
+	const BY_BUTTON := 0.45
 	var song := ""
 	var strength := 1.0
 	var paused := false
 	var place := 0.0
+	var took := 0.0
 	var began := []                      # every song that began
 	var stops := 0
-	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false) -> void:
+	func play(id: String, _stream: AudioStream, _gain := 0.0, from := 0.0, _cut := false, _whole := 0.0, _keep := false, takes := 0.0) -> void:
+		took = takes
 		song = id
 		place = from
 		began.append(id)
-	func go_on(_id: String, _keep := false) -> bool: return false
-	func stop() -> void:
+	func go_on(_id: String, _keep := false, _takes := 0.0) -> bool: return false
+	func stop(_takes := 0.0) -> void:
 		song = ""
 		stops += 1
 	func pause(yes: bool) -> void: paused = yes
+	func crackle() -> void: pass
 	func turned(how: float) -> void: strength = how
 	func at() -> float: return place
 
@@ -363,6 +369,15 @@ func hand() -> void:
 	p.over.emit()
 	t.jobs.work()
 	check(p.song == "2" and p.began.size() == n + 1, "the song is over: the next one")
+	p.soon.emit()
+	t.jobs.work()
+	n = p.began.size()
+	p.over.emit()
+	check(p.song == "1" and p.began.size() == n + 1 and t.jobs.waiting.is_empty() and p.took == 0.0, "the next song was fetched ahead: it begins at once, with the long fade")
+	p.soon.emit()
+	t.next_song()
+	t.jobs.work()
+	check(p.song == "2" and p.took == p.BY_BUTTON, "asked for the next song while one is still on its way: it comes once, quickly")
 	t.next_song()
 	t.jobs.work()
 	check(p.song == "1", "next song, by hand")

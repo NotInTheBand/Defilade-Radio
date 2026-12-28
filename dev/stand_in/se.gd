@@ -52,6 +52,7 @@ var specs := {}
 var log := []
 var wrote := 0                           # how often the settings file would have been written
 var online := false
+var has_screen := true                   # false: like the program that only works out a battle
 var language := "en"
 var game: Variant = null
 
@@ -79,7 +80,7 @@ func start(dir: String) -> Node:
 	var made: Node = script.new()
 	mods[manifest.id] = {"dir": dir, "manifest": manifest, "instance": made, "api": api, "status": "loaded"}
 	if "without_screen_too" in made:
-		made.without_screen_too = true    # the checks have no screen, and Radio would rest
+		made.without_screen_too = has_screen    # the checks have no screen, and Radio would rest
 	add_child(made)
 	if made.has_method("_mod_init"):
 		made._mod_init(api)

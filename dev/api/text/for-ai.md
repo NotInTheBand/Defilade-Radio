@@ -1,0 +1,93 @@
+# Defilade - Radio: guide for AI programs
+
+You are helping somebody write a mod for the Steam game Defilade that uses the mod "Defilade - Radio". This one file is all you need about Radio. It is a draft of 28 December 2026: Radio isn't published yet, and nothing here has run in the real game. Don't tell the person that something works in the game before they have tried it there.
+
+Radio puts a radio on the player's screen in place of the game's music, and plays the sound of other mods. A mod can bring a station, play voices and sounds, or ask to play its own music during a mission.
+
+## Choose the smallest way
+
+1. **The person only wants their songs on the radio:** write no code. Two text files, see "A station without code".
+2. **Voices, sounds in the world, tones:** connect, `load_sound`, `say` or `play`. See "Example 1".
+3. **Own music during a mission:** `take_over`. See "Example 2".
+
+Ask the person for the names of their sound files if you don't know them, and never make names up. Only .ogg, .mp3, .wav and .qoa work. They have to lie in the mod's own folder.
+
+## Rules
+
+1. A mod is a folder in `mods` with a `mod.json`. The folder's name is the `id` in it. Scripts are GDScript for Godot 4.7, `main.gd` first. DefiladeSE, the mod loader, calls `_mod_init(api)`, later `_mod_ready(api)`, and `_mod_unload()` at the end.
+2. In `mod.json` write `"requires": ["defilade_radio"]`. **Never `"depends"`:** then the mod doesn't load at all without Radio and can't say why.
+3. **Never use `preload` or `class_name`.** DefiladeSE compiles scripts from text, and both fail.
+4. Find Radio only by the event `defilade_radio_connect`, as in the examples. Never look for its node, never load a file of Radio's.
+5. **Keep `radio` in a member variable.** In a local one, everything it began ends when the function does.
+6. Check `radio != null` before each use. After that you need no other check: no call crashes or stops the mod, also when Radio is gone. Don't write `is_instance_valid(radio)` around every call.
+7. Connect again when `defilade_radio_here` comes, and load the sounds again there. Objects from before do nothing any more.
+8. Tell the player about a missing Radio in `_mod_ready`, once, with `api.notify`. Not in `_mod_init`: Radio may load later.
+9. If `why` is `"no_screen"`, do nothing and say nothing: the mod is running in a process without a window.
+10. Never wait for a sound or for the player's answer. Use a sound at once after `load_sound`, and steer the music at once after `take_over`.
+11. No part of a mission may depend on a sound being heard. The player can say no, turn the volume down, or have no Radio.
+12. Don't call `say`, `play`, `load_sound` or `take_over` in `_process` without a condition. Load once, play once.
+13. Only call `reply` from a button that the player has pressed. Never answer for them.
+14. Call `radio.close()` in `_mod_unload`.
+15. Don't invent calls or options. What isn't in the list below doesn't exist.
+
+## A station without code
+
+`mod.json` needs no `entry` and there is no `main.gd`:
+
+```json
+{ "id": "my_station", "name": "My station", "version": "0.1.0", "author": "you",
+  "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"] }
+```
+
+`radio_station.json` beside it:
+
+```json
+<<station>>
+```
+
+`format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
+
+## Example 1: a voice at a key
+
+`mod.json` of both examples has `"requires": ["defilade_radio"]` and `"entry": "main.gd"`.
+
+```gdscript
+<<hello>>
+```
+
+## Example 2: a mission with music of its own
+
+```gdscript
+<<mission>>
+```
+
+## Sounds in the world
+
+```gdscript
+<<places>>
+```
+
+## Common mistakes
+
+| Wrong | What happens | Right |
+| --- | --- | --- |
+| `var radio = ask.get("radio")` inside of the function only | silence: everything ends with the function | a member variable `radio` |
+| `"depends": ["defilade_radio"]` | the mod doesn't load without Radio, without a word | `"requires"` |
+| `{"mod": api.mod_id, "version": 1}` | `why` is `wrong_request` | `{"api": api, "version": 1}` |
+| `load("res://sounds/x.ogg")` or an `AudioStream` given to `say` | `no_sound` | `radio.load_sound("sounds/x.ogg")` |
+| `load_sound(api.mod_dir + "/sounds/x.ogg")` | `bad_path` | only the part inside of the mod's folder |
+| `await sound.ready` before `say` | waits for ever if it was ready before | just call `say` |
+| `if music.answer() == "yes": music.play("quiet")` | silence when the player says yes later | `music.play("quiet")` at once |
+| `sound.ready.connect(func(sound): ...)` | an error: signals have no arguments | `sound.ready.connect(func(): ...)` |
+| `radio.play(rain)` in every frame | `too_many` after 120 | once, with `"repeat": true` |
+| `"volume": 80` | named in the log and left out | `"loudness": 0.8`, 0 to 1 |
+| using `hello` from before after Radio came back | nothing is heard | load again in the function that connects |
+| showing a message for every code | the player can't do anything about most | only for `radio_missing` and `radio_too_old`. The rest is for the log |
+
+## When it doesn't work
+
+Ask the person for DefiladeSE's log, `defiladese_runtime.log`. Radio writes one sentence there for each mistake, with the mod's name. `"debug": true` beside `"version"` writes all of them, not only the first 20.
+
+## Every call
+
+<<list>>

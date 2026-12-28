@@ -270,13 +270,24 @@ func test_dial() -> void:
 	radio._do("back", null); radio._do("back", null)
 	check(s.tuned == "auto", "Auto is the left end")
 	# A quick turn over everything fetches nothing on the way
-	var asked: int = radio.tuner._asked
+	await until(func() -> bool: return radio.tuner._fetching == "")
+	var played: int = radio.stations._past.size()
 	longest = 0.0
 	for i in 50:
 		radio._do("tune", 1.2)
 		await get_tree().process_frame
-	check(radio.tuner._asked == asked and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+	check(radio.stations._past.size() == played and radio.tuner._fetching == "" and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
+	# A slow one is heard while the hand still turns
+	s.turn_to(48.9); radio._do("tune", 0.0)
+	await wait(0.3)
+	var heard := false
+	for i in 80:
+		radio._do("tune", 0.015)
+		await get_tree().process_frame
+		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
+	check(heard, "turning slowly over a station, one hears it without letting go")
+	s.turn_to(88.0); radio._do("tune", 0.0); await wait(0.3)
 	radio.window.visible = true
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
@@ -362,7 +373,22 @@ func test_mission() -> void:
 	there.rest(true); await wait(1.2)
 	check(radio.player.loudness() < 0.001, "silent while another mod asks for silence")
 	there.rest(false); await wait(0.2)
-	# A playlist of its own
+	# Room on the screen
+	radio.window.visible = true
+	there.make_room(true)
+	await wait(0.3)
+	check(not radio.window.visible, "a mod fills the screen: the radio is away")
+	await tap(KEY_J)
+	await wait(0.4)
+	check(radio.window.visible, "the key brings it back, and it stays")
+	there.make_room(false)
+	await wait(0.3)
+	var was: Rect2 = radio.window.rect()
+	there.make_room([was])
+	await wait(0.4)
+	check(radio.window.visible and not radio.window.rect().intersects(was), "a mod needs its place: it stands somewhere else")
+	there.make_room(false)
+	# A station of its own
 	var list: RefCounted = there.add_station({"name": "Cold Engine soundtrack", "songs": [one], "mission": "Cold Engine", "dial": 54.5})
 	var id := "scenario_box/Cold Engine soundtrack"
 	await get_tree().process_frame

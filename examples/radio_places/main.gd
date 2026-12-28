@@ -39,3 +39,8 @@ func _process(_seconds: float) -> void:
 	radio.play(siren, {"pauses": true, "at": Vector3(40, 0, 25), "reach": 250.0, "repeat": 6, "pause": 1.5})
 	# One of the two at a time, with 4 to 15 seconds between them.
 	radio.play(guns, {"pauses": true, "one": true, "repeat": true, "pause": 4.0, "pause_up_to": 15.0, "loudness": 0.4})
+
+
+func _mod_unload() -> void:
+	if radio != null:
+		radio.close()
