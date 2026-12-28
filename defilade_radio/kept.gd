@@ -8,6 +8,7 @@ const LONGEST := 200                 # letters of a name
 
 var tuned := "auto"
 var dial := 29.0
+var by_itself := false               # nobody chose that station
 var heard := 0                       # the last wish from the manager's page that was done
 var lines := {}                      # line -> {"song", "at"}
 var left := {}                       # line -> songs still to come
@@ -22,6 +23,8 @@ func read(got: Variant) -> void:
 		tuned = got.tuned
 	if _is_number(got.get("dial")):
 		dial = got.dial
+	if got.get("by_itself") is bool:
+		by_itself = got.by_itself
 	if _is_number(got.get("heard")):
 		heard = int(got.heard)
 	for id in _some(got.get("lines"), MOST_LINES):
@@ -39,7 +42,7 @@ func read(got: Variant) -> void:
 
 ## A copy that another core may write.
 func to_write() -> Dictionary:
-	return {"format": 1, "tuned": tuned, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
+	return {"format": 1, "tuned": tuned, "dial": dial, "by_itself": by_itself, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
 
 
 static func _some(from: Variant, most: int) -> Array:

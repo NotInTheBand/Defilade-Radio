@@ -89,6 +89,13 @@ func test_match() -> void:
 	check(title() == "Sallow Bridge", "never back")
 	game.match_over = true
 	check(await until(func() -> bool: return title() == "The Chapel"), "after the battle")
+	await wait(1.5)
+	game.soldiers.clear(); game.match_over = false; game._round_t = 500.0
+	check(await until(func() -> bool: return title() == "First Frost"), "the same mission once more on the same ground: a new match")
+	await wait(1.6)
+	check(title() == "First Frost", "although the game has counted on, nobody has fired yet")
+	game.match_over = true
+	check(await until(func() -> bool: return title() == "The Chapel") and radio.player.at() < 1.0, "it ends again, and that song begins anew (%.1f)" % radio.player.at())
 	game.match_over = false
 	game.cfg = Game.Settings.new(); game.cfg.backdrop = true
 	check(await until(func() -> bool: return title() == "Low Sun"), "back in the menu")

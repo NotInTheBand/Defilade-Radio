@@ -81,6 +81,8 @@ func has_resting(id: String) -> bool:
 ## `part`: from where to where in the sound the song lies, if that isn't all of it. `from` is then counted from there.
 func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := false, whole := 0.0, keep := false, takes := 0.0, part := Vector2.ZERO) -> void:
 	_channel()
+	if _rests.has(id):
+		_let_rest_go(id)                 # it begins anew
 	_go(keep, takes)
 	song = id
 	length = whole if whole > 0.0 else stream.get_length()
@@ -126,13 +128,16 @@ func _go(keep: bool, takes := 0.0) -> void:
 		_rests[song] = [old, _offset, length]
 		_turn(old, 0.0, takes, func() -> void: old.stream_paused = true)
 		while _rests.size() > RESTS:
-			var first: String = _rests.keys()[0]
-			var gone: AudioStreamPlayer = _rests[first][0]
-			_rests.erase(first)
-			_turn(gone, 0.0, BY_KNOB, _remove.bind(gone))     # it may still be heard
+			_let_rest_go(_rests.keys()[0])
 	else:
 		_turn(old, 0.0, takes, _remove.bind(old))
 	song = ""
+
+
+func _let_rest_go(id: String) -> void:
+	var gone: AudioStreamPlayer = _rests[id][0]
+	_rests.erase(id)
+	_turn(gone, 0.0, BY_KNOB, _remove.bind(gone))     # it may still be heard
 
 
 func _turn(player: AudioStreamPlayer, to: float, takes: float, then := Callable()) -> void:
