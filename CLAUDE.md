@@ -20,7 +20,9 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | File | Does |
 | --- | --- |
 | `main.gd` | puts the parts together, looks at game and files, puts everything back at the end |
-| `stations.gd` | the dial: which station is on, which song comes next. Knows no file, no sound, no game |
+| `stations.gd` | the dial: which station is on, which song comes next, also with a mission's or another mod's station on it. Knows no file, no sound, no game |
+| `tuner.gd` | whoever turns, presses or starts a match says it here. It decides which song is fetched and played |
+| `kept.gd` | what is still known after a restart: `kept.json`, written only by the mod and trusted by nobody |
 | `moments.gd` | the four lines of Auto: `menu`, `before`, `battle`, `end`, each once in a match, only forward |
 | `songs.gd` | reads songs and stations from the disk and makes a song ready, always on another core |
 | `player.gd` | plays, on a channel of its own: fades, static, softer while somebody speaks |
@@ -61,3 +63,7 @@ What passes there worked in a made-up game. Say so, and never that it works in D
 - Texts say only what was tried, and where. Plain words, no long dashes.
 - Version: 0.1.0 until it is published, then the smallest step each time.
 - Licence: GPL 3.0 only. `defilade_radio/LICENSE` is a copy of `LICENSE`.
+
+## Checks
+
+`godot --headless --script dev/tests/stations.gd` tries the dial, Auto, the order of songs and what is remembered, in about a second, with Godot 4.7.1. Every line has to say `ok`. Run it after a change to `stations.gd`, `tuner.gd` or `kept.gd`. It knows no sound and no game.
