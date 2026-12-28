@@ -13,7 +13,7 @@ const LOOK_EVERY := 0.5              # seconds between two looks at which mods a
 const MOST_LINES := 20               # in the log for one mod, so that a mistake in every frame doesn't fill it
 const FILES := {"radio": "api/radio.gd", "stations": "api/stations.gd", "takeover": "api/takeover.gd", "playing": "api/playing.gd", "sound": "api/sound.gd", "playlist": "api/playlist.gd", "desk": "api/desk.gd",
 	"loader": "api/loader.gd", "options": "api/options.gd", "channels": "engine/channels.gd", "deck": "engine/deck.gd", "music": "engine/music.gd", "music_queue": "engine/music_queue.gd",
-	"around": "engine/around.gd", "noises": "engine/noises.gd", "chime": "engine/chime.gd", "media": "engine/media.gd"}
+	"around": "engine/around.gd", "noises": "engine/noises.gd", "chime": "engine/chime.gd", "media": "media.gd"}
 
 var api                              # DefiladeSE's, of Radio itself
 var scripts := {}

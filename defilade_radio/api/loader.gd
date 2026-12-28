@@ -7,7 +7,7 @@ const LARGEST := 100 * 1024 * 1024       # one file
 const WAITS := 2000                  # ms for a mod's function that still reads while its mod goes
 const KINDS := ["ogg", "mp3", "wav", "qoa"]
 
-var media: GDScript                  # engine/media.gd
+var media: GDScript                  # the one beside main.gd
 var door: Node
 var _kept := {}                      # key -> {"stream", "bytes"}, what was used last stands at the end
 var _wait := {}                      # number of a mod -> sounds to read
@@ -146,9 +146,6 @@ static func _read(file: String, bytes: PackedByteArray, reader: Callable, how: G
 	out.stream = how.sound_from(bytes)
 	if out.stream == null:
 		out.why = "damaged" if out.kind != "" else "wrong_kind"
-	elif how.is_far_too_loud(out.stream):
-		out.stream = null
-		out.why = "damaged"
 
 
 func _take(sound: RefCounted, out: Dictionary) -> void:
