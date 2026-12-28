@@ -4,30 +4,38 @@ extends RefCounted
 ## The radio plays the station it is tuned to, and nothing else changes that. "auto" is the first place on the dial. Only there does the
 ## match decide: each of its lines names a station. The knob turns freely, with static between the stations. The two buttons go to the
 ## nearest station in their direction.
+## Guests are stations that are only there for a while: a mission's, or another mod's.
 
 const AUTO := "auto"
+const AMBIENCE := "ambience"
 const LOWEST := 60                   # 30.0, in steps of 0.5
 const HIGHEST := 175                 # 87.5
 const AUTO_AT := 29.0                # the left end
 const RIGHT_END := 88.0
-const REACH := 1.5                   # how far from its place a station is still heard. Less, if the next one is near: half the way to it
+const REACH := 0.5                   # how far from its place a station is still heard. Less, if the next one is near: half the way to it
 const CLEAN := 0.25                  # the part of that in which there is no static
 const BUFFER := 0.3                  # for the buttons: a station so near is the one that is tuned already. Less, if the next one is near: half the way to it
 const TAKEN := [103, 104, 105]       # around the game's own 52.1
+const MISSION := 54.5                # where a mission's station would like to be
+const MOST_PAST := 50
 
 var songs := {}
-var stations := {}
+var stations := {}                   # all that are on the dial, guests too
 var moments := {}                    # line -> station, "" for silence
-var skip := []
 var tuned := AUTO                    # the station in reach, "" for only static
 var at := AUTO_AT                    # where the needle stands
 var strength := 1.0                  # 0 to 1: how clearly the station is heard
 var moment := "menu"
-var extra := []                      # stations of a mission, only while it runs
-var kept := {}                       # station -> {"song", "at"}: where it stopped
+var kept := {}                       # line -> {"song", "at"}: where it stopped
+var left := {}                       # line -> songs that haven't had their turn. Kept too, or a restart would begin with the same ones
+var wish := ""                       # the station that was on and is gone. If it comes back before anybody turns the knob, it is on again
 
-var _bags := {}                      # station -> songs that haven't had their turn
-var _past := []                      # [station, song], the last ones
+var _own := {}                       # the player's and Ambience, as they stand in the files
+var _own_songs := {}
+var _guests := {}                    # id -> {"station", "songs", "is_mission"}
+var _skip := {}
+var _home := {"tuned": AUTO, "at": AUTO_AT}      # where to go when a mission's station goes away
+var _past := []                      # [line, song], the last ones
 var _dice := RandomNumberGenerator.new()     # our own: the game's shared one mustn't move
 
 
@@ -35,55 +43,142 @@ func _init() -> void:
 	_dice.randomize()
 
 
+# --- What there is ------------------------------------------------------------------------------------------
+
+## What the files say now. The needle stays where it is, unless its own station has moved or is gone.
 func use(what: Dictionary) -> void:
-	songs = what.songs
-	stations = what.stations
+	_own = what.stations
+	_own_songs = what.songs
 	moments = what.moments
-	skip = what.skip
-	_bags.clear()
+	_skip = {}
+	for id in what.skip:
+		_skip[id] = true
+	_put_together()
+
+
+## A station for a while. `dial` is a wish. False if there is no room for it, or if its id is one of the player's.
+func bring(station: Dictionary, its_songs: Dictionary, is_mission := false) -> bool:
+	if station.id in [AUTO, AMBIENCE, ""] or _own.has(station.id) or not _guests.has(station.id) and _own.size() + _guests.size() >= HIGHEST - LOWEST + 1 - TAKEN.size():
+		return false
+	_guests[station.id] = {"station": station.duplicate(true), "songs": its_songs, "is_mission": is_mission}
+	_put_together()
+	return true
+
+
+## It goes. Whoever listens to a mission's is back where they were before it.
+func send_away(id: String) -> void:
+	if not _guests.has(id):
+		return
+	var was_mission: bool = _guests[id].is_mission
+	var was_on := tuned == id
+	_guests.erase(id)
+	if was_mission:
+		_forget(id)
+		if was_on:
+			go_home()
+	_put_together()
+
+
+func is_mission(id: String) -> bool:
+	return _guests.has(id) and _guests[id].is_mission
+
+
+## A mission that may steer has its station tuned in. `go_home` ends that.
+func lend(id: String) -> void:
+	if not is_mission(id) or tuned == id:
+		return
+	if not is_mission(tuned):
+		_home = {"tuned": tuned, "at": at}
+	_onto(id)
+
+
+func go_home() -> void:
+	return_to(_home.tuned, _home.at)
+
+
+## Exactly to where the needle was. If its station has moved, there, and if it is gone, to Auto.
+func return_to(id: String, place: float) -> void:
+	wish = ""
+	turn_to(place)
+	if id != tuned:
+		if id == AUTO or stations.has(id):
+			_onto(id)
+		elif id != "":
+			_onto(AUTO)
+			wish = id
+	_note_home()
+
+
+## Where to begin the next time: [station, place]. Never a mission's.
+func place_to_keep() -> Array:
+	if wish != "":
+		return [wish, at]
+	return [_home.tuned, _home.at] if is_mission(tuned) else [tuned, at]
+
+
+func _put_together() -> void:
+	var before := {}                     # station -> its songs
+	for id in stations:
+		before[id] = stations[id].songs
+	var place := place_of(tuned) if tuned == AUTO or stations.has(tuned) else at
+	stations = {}
+	songs = {}
+	for id in _guests:
+		stations[id] = _guests[id].station.duplicate()
+		songs.merge(_guests[id].songs)
+	stations.merge(_own, true)
+	songs.merge(_own_songs, true)
 	_give_places()
+	for id in stations:
+		if before.has(id) and before[id] != stations[id].songs:
+			_mix_in(id, before[id])
 	if tuned == "":
 		turn_to(at)
+	elif tuned != AUTO and not stations.has(tuned):
+		var gone := tuned
+		_onto(AUTO)
+		wish = gone
+	elif place_of(tuned) != place:
+		_onto(tuned)
 	else:
-		tune(tuned)                      # it may have another frequency now, or be gone
+		var was := tuned
+		turn_to(at)                      # a neighbour may be nearer now
+		if tuned != was:
+			_onto(was)
+	if wish != "" and stations.has(wish):
+		_onto(wish)
+	if _home.tuned not in [AUTO, ""] and not stations.has(_home.tuned):
+		_home = {"tuned": AUTO, "at": AUTO_AT}
 
 
 # Two with one frequency: whoever comes first by place and id keeps it, the other gets the next free one. The manager does the same.
+# Guests come last, so that they never push a station of the player's away.
 func _give_places() -> void:
 	var taken := {}
-	if stations.has("ambience"):
-		stations.ambience.dial = 45.0
+	if stations.has(AMBIENCE):
+		stations[AMBIENCE].dial = 45.0
 		taken[90] = true
-	var all := stations.values().filter(func(s: Dictionary) -> bool: return s.id != "ambience")
-	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return [a.place, a.id] < [b.place, b.id])
-	for s in all:
-		var at := roundi(s.dial * 2.0)
-		if at < LOWEST or at > HIGHEST:
-			at = LOWEST
+	var first := func(a: Dictionary, b: Dictionary) -> bool: return a.place < b.place or a.place == b.place and a.id < b.id
+	var own := _own.values().filter(func(s: Dictionary) -> bool: return s.id != AMBIENCE)
+	own.sort_custom(first)
+	var guests := []
+	for id in _guests:
+		if not _own.has(id):
+			guests.append(stations[id])
+	guests.sort_custom(first)
+	for s in own + guests:
+		var to := roundi(s.dial * 2.0)
+		if to < LOWEST or to > HIGHEST:
+			to = LOWEST
 		for i in HIGHEST - LOWEST + 1:
-			if at not in TAKEN and not taken.has(at):
+			if to not in TAKEN and not taken.has(to):
 				break
-			at = at + 1 if at < HIGHEST else LOWEST
-		taken[at] = true
-		s.dial = at / 2.0
+			to = to + 1 if to < HIGHEST else LOWEST
+		taken[to] = true
+		s.dial = to / 2.0
 
 
-## The station that plays, "" for silence.
-func station() -> String:
-	if tuned != AUTO:
-		return tuned                     # "" between two stations
-	var id: Variant = moments.get(moment)
-	if id == "":
-		return ""
-	return id if id != null and stations.has(id) else "ambience" if stations.has("ambience") else ""
-
-
-## Right onto a station.
-func tune(id: String) -> void:
-	tuned = id if stations.has(id) else AUTO
-	at = stations[tuned].dial if tuned != AUTO else AUTO_AT
-	strength = 1.0
-
+# --- The dial -----------------------------------------------------------------------------------------------
 
 ## The places on the dial, from left to right.
 func dial() -> Array:
@@ -96,6 +191,26 @@ func place_of(id: String) -> float:
 	return AUTO_AT if id == AUTO else stations[id].dial
 
 
+## Right onto a station, chosen from the list.
+func tune(id: String) -> void:
+	wish = ""
+	_onto(id if stations.has(id) else AUTO)
+
+
+func _onto(id: String) -> void:
+	tuned = id
+	at = place_of(id)
+	strength = 1.0
+	if wish == id:
+		wish = ""
+	_note_home()
+
+
+func _note_home() -> void:
+	if tuned != "" and not is_mission(tuned):
+		_home = {"tuned": tuned, "at": at}
+
+
 ## The knob: anywhere.
 func turn_to(place: float) -> void:
 	at = clampf(place, AUTO_AT, RIGHT_END)
@@ -104,95 +219,181 @@ func turn_to(place: float) -> void:
 	var all := dial()
 	for i in all.size():
 		var here := place_of(all[i])
-		var other := i + (1 if at > here else -1)
-		var reach := minf(REACH, absf(place_of(all[other]) - here) / 2.0) if other >= 0 and other < all.size() else REACH
+		var reach := _half_way(all, i, REACH)
 		var away := absf(at - here) / reach
 		if away < 1.0:
 			tuned = all[i]
 			strength = clampf((1.0 - away) / (1.0 - CLEAN), 0.0, 1.0)
+			_note_home()
 			return
+
+
+func turn(by: float) -> void:
+	wish = ""
+	turn_to(at + by)
+
+
+# `most`, or half the way to the nearer neighbour.
+func _half_way(all: Array, i: int, most: float) -> float:
+	for other in [i - 1, i + 1]:
+		if other >= 0 and other < all.size():
+			most = minf(most, absf(place_of(all[other]) - place_of(all[i])) / 2.0)
+	return most
 
 
 ## The buttons: the nearest station to the right (1) or left (-1). At the end of the dial nothing happens.
 func seek(way: int) -> bool:
+	var to := to_seek(way)
+	if to != "":
+		tune(to)
+	return to != ""
+
+
+## Where a button would go, "" for nowhere.
+func to_seek(way: int) -> String:
 	var all := dial()
-	if way < 0:
-		all.reverse()
 	for i in all.size():
-		var here := place_of(all[i])
-		var buffer := BUFFER
-		for other in [i - 1, i + 1]:
-			if other >= 0 and other < all.size():
-				buffer = minf(buffer, absf(place_of(all[other]) - here) / 2.0)
-		if (here - at) * way >= buffer:
-			tune(all[i])
-			return true
-	return false
+		var n := i if way > 0 else all.size() - 1 - i
+		if (place_of(all[n]) - at) * way >= _half_way(all, n, BUFFER):
+			return all[n]
+	return ""
 
 
-# The songs that are there. In a line of Auto only those made for it, if the station has any with such a mark.
-func fitting(id: String) -> Array:
-	var all: Array = stations[id].songs.filter(func(s: String) -> bool: return songs.has(s) and s not in skip) if stations.has(id) else []
+# --- What plays ---------------------------------------------------------------------------------------------
+
+## The station that plays, "" for silence.
+func station() -> String:
+	if tuned != AUTO:
+		return tuned                     # "" between two stations
+	var id: Variant = moments.get(moment)
+	if id == "":
+		return ""
+	return id if id != null and stations.has(id) else AMBIENCE if stations.has(AMBIENCE) else ""
+
+
+## What remembers a song of its own: each station, and each line of Auto.
+func line() -> String:
+	return "auto " + moment if tuned == AUTO else tuned
+
+
+## A new match: its lines begin with a new song, not in the middle of the last match's.
+func new_match() -> void:
+	for one in ["before", "battle", "end"]:
+		kept.erase("auto " + one)
+
+
+## The songs that can be played now. In a line of Auto only those made for it, if the station has any with such a mark.
+func fitting() -> Array:
+	var id := station()
+	if not stations.has(id):
+		return []
+	var all: Array = stations[id].songs.filter(func(s: String) -> bool: return songs.has(s) and not _skip.has(s))
 	if tuned != AUTO:
 		return all
 	var some := all.filter(func(s: String) -> bool: return songs[s].moment in ["", moment])
 	return some if not some.is_empty() else all
 
 
-## The song after `last` on this station, "" for the end.
-func next(id: String, last := "", by_hand := false) -> String:
-	var list := fitting(id)
+func fits(song: String) -> bool:
+	return song != "" and song in fitting()
+
+
+## The song after `last`, "" for the end.
+func next(last := "", by_hand := false) -> String:
+	var list := fitting()
 	if list.is_empty():
 		return ""
-	var s: Dictionary = stations[id]
+	var s: Dictionary = stations[station()]
 	if s.repeat == "one" and last in list and not by_hand:
 		return last
 	if not s.shuffle:
 		var i := list.find(last) + 1
 		return "" if i >= list.size() and s.repeat == "off" and not by_hand else list[i % list.size()]
-	var bag: Array = _bags.get(id, []).filter(func(one: String) -> bool: return one in list)
+	var there := {}
+	for one in list:
+		there[one] = true
+	var bag: Array = left.get(line(), []).filter(func(one: String) -> bool: return there.has(one))
 	if bag.is_empty():
-		if _bags.has(id) and s.repeat == "off" and not by_hand:
+		if left.has(line()) and s.repeat == "off" and not by_hand:
+			left.erase(line())           # whoever presses "next song" afterwards hears all of them again
 			return ""
-		bag = list.duplicate()
-		for i in range(bag.size() - 1, 0, -1):
-			var j := _dice.randi_range(0, i)
-			var x: String = bag[i]
-			bag[i] = bag[j]
-			bag[j] = x
-	if bag[0] == last and bag.size() > 1:
-		bag.append(bag.pop_front())
-	elif bag[0] == last and list.size() > 1:
-		bag = list.filter(func(one: String) -> bool: return one != last)
+		bag = _mixed(list)
+	if bag[0] == last and list.size() > 1:
+		if bag.size() == 1:
+			bag = _mixed(list.filter(func(one: String) -> bool: return one != last))
+		else:
+			bag.append(bag.pop_front())
 	var out: String = bag.pop_front()
-	_bags[id] = bag
+	left[line()] = bag
 	return out
+
+
+func _mixed(list: Array) -> Array:
+	var bag := list.duplicate()
+	for i in range(bag.size() - 1, 0, -1):
+		var j := _dice.randi_range(0, i)
+		var x: String = bag[i]
+		bag[i] = bag[j]
+		bag[j] = x
+	return bag
+
+
+# Songs that were just added don't have to wait until all others have had their turn.
+func _mix_in(id: String, before: Array) -> void:
+	var old := {}
+	for one in before:
+		old[one] = true
+	var new: Array = stations[id].songs.filter(func(s: String) -> bool: return not old.has(s))
+	for one in left:
+		if one == id or one.begins_with("auto ") and moments.get(one.trim_prefix("auto "), AMBIENCE) == id:
+			for song in new:
+				if song not in left[one]:
+					left[one].insert(_dice.randi_range(0, left[one].size()), song)
 
 
 ## What will come, for the window. Changes nothing.
-func coming(id: String, last: String, count := 3) -> Array:
-	var bags := _bags.duplicate(true)
+func coming(last: String, count := 3) -> Array:
+	var here := line()
+	var was: Variant = left[here].duplicate() if left.has(here) else null
 	var state := _dice.state
 	var out := []
 	for i in count:
-		last = next(id, last)
+		last = next(last)
 		if last == "":
 			break
 		out.append(last)
-	_bags = bags
+	# What was mixed for the look ahead comes just like that later: the dice stand where they stood.
 	_dice.state = state
+	if was == null:
+		left.erase(here)
+	else:
+		left[here] = was
 	return out
 
 
-func played(id: String, song: String) -> void:
-	_past.append([id, song])
-	if _past.size() > 50:
+func played(on_line: String, song: String) -> void:
+	_past.append([on_line, song])
+	if _past.size() > MOST_PAST:
 		_past.pop_front()
 
 
-## The one before, or "".
-func back() -> String:
-	if _past.size() < 2:
+## The one before on this station, or "".
+func before() -> String:
+	var there := fitting()
+	var here := _past.filter(func(p: Array) -> bool: return p[0] == line() and p[1] in there)
+	if here.size() < 2:
 		return ""
-	_past.pop_back()
-	return _past.pop_back()[1]
+	_past.erase(here[-1])
+	_past.erase(here[-2])
+	return here[-2][1]
+
+
+func _forget(id: String) -> void:
+	kept.erase(id)
+	left.erase(id)
+
+
+## Whether the radio has the music. Between two stations, paused or on a silent line it still does: whoever turned it there doesn't want
+## to hear the game's. Only a radio without a single song gives it back.
+func has_the_music() -> bool:
+	return not songs.is_empty()

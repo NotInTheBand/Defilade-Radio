@@ -1,12 +1,12 @@
 extends Node
-## Defilade - Radio. Puts the parts together: what the game does (game.gd, moments.gd), which song comes
-## (stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key and the window, and missions (missions.gd).
+## Defilade - Radio. Puts the parts together: what the game does (game.gd, moments.gd), what is tuned in and played (tuner.gd,
+## stations.gd), where it lies (songs.gd), how it sounds (player.gd), the key and the window, and missions (missions.gd).
 
-const PARTS := ["media", "jobs", "songs", "stations", "moments", "player", "game", "hands", "knob", "window", "missions"]
+const PARTS := ["media", "jobs", "songs", "stations", "kept", "tuner", "moments", "player", "game", "hands", "knob", "window", "missions"]
 const EVERY := 0.2                   # seconds between two looks at the game
 const LOOKS := 1.0                   # and at the files
 const WRITES := 5.0
-const RESTS := 0.12                  # seconds the needle stands before a station's song is fetched
+const WRITES_NOW := 0.3              # after a change: a knob that is turned doesn't write in every picture
 
 var folder := "user://mod_music/defilade_radio"
 var api: Object
@@ -14,6 +14,8 @@ var s := {}                          # the scripts
 var jobs: Node
 var songs: RefCounted
 var stations: RefCounted
+var kept: RefCounted
+var tuner: RefCounted
 var moments: RefCounted
 var player: Node
 var game: RefCounted
@@ -21,15 +23,10 @@ var hands: Node
 var window: CanvasLayer
 var missions: RefCounted
 var problems := []
-var _bad := {}                       # songs that can't be played, until their file is another one
 var _since_look := 0.0
 var _since_files := 99.0
 var _since_wrote := 0.0
 var _looking := false
-var _asked := 0                      # which request for a song counts
-var _station := ""                   # the one that plays
-var _song_line := ""                 # what the song that plays belongs to: another one may still be on its way
-var _line_now := ""                  # it, or the line of Auto: what `kept` remembers a place for
 var _heard_ask := 0
 var _began := 0.0
 var _files_problems := []
@@ -58,6 +55,7 @@ func _mod_init(the_api: Object) -> void:
 	songs.folder = ProjectSettings.globalize_path(folder)
 	songs.ambience = api.resolve_path("ambience")
 	stations = s.stations.new()
+	kept = s.kept.new()
 	moments = s.moments.new()
 	game = s.game.new()
 	player = _add("player")
@@ -67,7 +65,16 @@ func _mod_init(the_api: Object) -> void:
 		if got != null and "loop" in got:
 			got.loop = true
 		return got, func(got: Variant) -> void: player.static_sound = got)
-	player.over.connect(func() -> void: _play(stations.next(_station, player.song)))
+	tuner = s.tuner.new()
+	tuner.stations = stations
+	tuner.kept = kept
+	tuner.player = player
+	tuner.jobs = jobs
+	tuner.prepare = songs.prepare
+	tuner.begin()
+	tuner.changed.connect(func() -> void:
+		_show()
+		_to_write = true)
 	missions = s.missions.new()
 	missions.say.connect(func(m: Dictionary) -> void: api.emit("defilade_radio", m))
 	missions.changed.connect(_mission_changed)
@@ -75,7 +82,9 @@ func _mod_init(the_api: Object) -> void:
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
-		_show())
+		kept.open[_where()] = window.visible
+		_show()
+		_to_write = true)
 	hands.next_song.connect(func() -> void: _do("next", null))
 	hands.tuned.connect(func(way: int) -> void: _do("forward" if way > 0 else "back", null))
 	hands.louder.connect(func(steps: int) -> void: set_volume(player.volume + steps * 0.05))
@@ -89,11 +98,11 @@ func _mod_init(the_api: Object) -> void:
 	api.on("scenario_box_music", missions.hear)
 	api.on("setting_changed", _setting_changed)
 	missions.here()
-	jobs.run(_read_kept.bind(s.songs, songs.folder + "/kept.json"), func(kept: Variant) -> void:
-		stations.kept = kept.stations
+	jobs.run(_read_kept, func(got: Variant) -> void:
+		tuner.remember(got)
 		missions.remembered = kept.missions
-		_tune_first = kept.tuned
-		_dial_first = kept.dial)
+		_heard_ask = kept.heard
+		_open_as_left())
 
 
 func _add(name_: String) -> Node:
@@ -106,33 +115,24 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"tune":
+		"tune", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
-			var before: float = stations.at
-			stations.turn_to(before + value)
-			player.turned(stations.strength)
-			_since_turned = 0.0          # the song is only fetched once the needle has rested there for a moment
-			_turning = true
-		"forward", "back":
-			if missions.has_music() and missions.is_locked:
-				return
-			if stations.seek(1 if what == "forward" else -1):
-				player.turned(1.0)
-				_tuned()
-		"next":
-			if not (missions.has_music() and missions.is_locked):
-				_play(stations.next(stations.station(), player.song, true))
+			match what:
+				"tune": tuner.turn(value)
+				"forward": tuner.seek(1)
+				"back": tuner.seek(-1)
+				"next": tuner.next_song()
+				"station": tuner.tune(value)
 		"pause": player.pause(not player.is_paused())
 		"let it": missions.decide(true)
 		"keep my music", "take back": missions.decide(false)
 	_show()
-	_write_state()
+	_to_write = true
 
 
-var _turning := false
+var _to_write := false                # something has changed since state and memory were written
 var _since_louder := 99.0
-var _since_turned := 0.0
 
 
 func set_volume(to: float) -> void:
@@ -160,60 +160,7 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		missions.choice = str(value)
 
 
-# --- What plays ----------------------------------------------------------------------------------------
-
-# The dial or the match has moved: another station, or the same one with other songs. Each line of Auto remembers its own song.
-func _tuned() -> void:
-	var to: String = stations.station()
-	var line: String = "auto " + stations.moment if stations.tuned == stations.AUTO else to
-	if line == _line_now and to == _station and player.song in stations.fitting(to):
-		return
-	_keep()
-	var fits: Array = stations.fitting(to)
-	_line_now = line
-	if to == _station and player.song in fits:
-		_song_line = line
-		return                           # the next line of Auto has the same song: it just goes on
-	_station = to
-	if to == "":
-		player.stop()
-		return
-	var was: Dictionary = stations.kept.get(line, {})
-	if was.get("song", "") in fits:
-		_play(was.song, float(was.get("at", 0.0)), true)
-	else:
-		_play(stations.next(to, player.song, true), 0.0, true)
-
-
-func _keep() -> void:
-	if player.song != "" and _song_line != "":
-		stations.kept[_song_line] = {"song": player.song, "at": player.at()}
-
-
-func _play(id: String, from := 0.0, keep := false) -> void:
-	_asked += 1
-	var mine := _asked
-	if id == "":
-		player.stop()
-		return
-	if keep and player.go_on(id, true):
-		_song_line = _line_now
-		return
-	var song: Dictionary = stations.songs[id]
-	jobs.run(songs.prepare.bind(song, from), func(got: Variant) -> void:
-		if mine != _asked:
-			return                       # somebody has turned on meanwhile
-		if not got is Dictionary or got.has("why"):
-			_bad[id] = {"file": song.file, "why": got.why if got is Dictionary else "damaged"}
-			stations.songs.erase(id)
-			_play(stations.next(_station, id, true))
-			return
-		player.play(id, got.stream, song.gain, got.from, got.cut, got.length, keep)
-		_song_line = _line_now
-		stations.played(_station, id)
-		_show()
-		_write_state())
-
+# --- Missions ---------------------------------------------------------------------------------------------
 
 func _mission_changed() -> void:
 	player.others_speak = missions.speaks
@@ -233,16 +180,12 @@ func _process(seconds: float) -> void:
 		g = null
 	# Paused by the player counts as playing: whoever turns the radio down doesn't want the other music.
 	# Static between two stations counts, too. Only without a single song is the game's own music there.
-	if not stations.songs.is_empty():
+	if stations.has_the_music():
 		game.hold_music(g)
 	else:
 		game.give_music_back(g)
 	player.is_open = window.visible
-	_since_turned += seconds
-	if _turning and _since_turned > RESTS:
-		_turning = false
-		_tuned()
-		_write_state()
+	tuner.tick(seconds)
 	if _since_louder < 0.5 and _since_louder + seconds >= 0.5:
 		_write_volume()
 	_since_louder += seconds
@@ -256,7 +199,7 @@ func _process(seconds: float) -> void:
 		_looking = true
 		jobs.run(_look_at_files, _files_seen)
 	_since_wrote += seconds
-	if _since_wrote >= WRITES and player.song != "" and not player.is_paused():
+	if _to_write and _since_wrote >= WRITES_NOW or _since_wrote >= WRITES and player.song != "" and not player.is_paused():
 		_write_state()
 
 
@@ -281,17 +224,22 @@ func _look(g: Variant) -> void:
 	if ground != _ground:
 		_ground = ground
 		moments.begin(not ground.is_empty())
-		_line()
+		tuner.moment(moments.now, not ground.is_empty())
+		_open_as_left()
 	elif not ground.is_empty() and game.runs(g):
 		var shots: bool = moments.now == "before" and (game.was_under_way(g) or game.first_shot(g))
 		if moments.step(shots, g.get("match_over") == true):
-			_line()
+			tuner.moment(moments.now, false)
 
 
-func _line() -> void:
-	stations.moment = moments.now
-	_tuned()
+# The radio is open or put away as the player left it: in the menu, and in battles.
+func _open_as_left() -> void:
+	window.visible = kept.open[_where()]
 	_show()
+
+
+func _where() -> String:
+	return "menu" if moments.now == "menu" else "battle"
 
 
 var _ground := []                        # the battle that is there
@@ -311,92 +259,52 @@ func _look_at_files() -> Dictionary:
 func _files_seen(got: Dictionary) -> void:
 	_looking = false
 	if got.new is Dictionary:
-		_bad.clear()
 		_files_problems = got.new.problems
-		var tuned: String = stations.tuned
-		stations.use(got.new)
-		if not _is_ready:
-			_is_ready = true
-			if _tune_first == "":
-				stations.turn_to(_dial_first)
-				player.strength = stations.strength
-			else:
-				stations.tune(_tune_first)
-		if player.song != "" and not stations.songs.has(player.song):
-			_station = ""                # it was taken out: fade over to another one now
-		if stations.station() != _station or player.song == "" or tuned != stations.tuned:
-			_tuned()
+		tuner.use(got.new)
 	if got.ask is Dictionary:
 		_hear(got.ask)
-
-
-var _is_ready := false
-var _tune_first := "auto"
-var _dial_first := 29.0
 
 
 func _hear(ask: Dictionary) -> void:
 	var number: int = int(ask.number) if ask.get("number") is float else 0
 	var at: float = ask.at if ask.get("at") is float else 0.0
-	if number == _heard_ask or at < _began or at < Time.get_unix_time_from_system() - 15.0:
+	if number == _heard_ask:
 		return
 	_heard_ask = number
+	# What was pressed while the game was closed is over, only not the choice of a station: it counts for the next start.
+	if ask.get("do") != "tune" and (at < _began or at < Time.get_unix_time_from_system() - 15.0):
+		return
 	match ask.get("do"):
 		"play":
-			if ask.get("playlist") is String and stations.stations.has(ask.playlist):
-				stations.tune(ask.playlist)
-				player.turned(1.0)
-				_station = stations.station()
-			if ask.get("song") is String and stations.songs.has(ask.song):
-				_play(ask.song)
-			else:
-				_play(stations.next(_station, player.song, true))
-			player.pause(false)
+			tuner.play(ask.song if ask.get("song") is String else "", ask.playlist if ask.get("playlist") is String else "")
 		"tune":
 			if ask.get("playlist") is String:
-				stations.tune(ask.playlist)
-				player.turned(1.0)
-				_tuned()
+				tuner.tune(ask.playlist)
 		"pause": player.pause(true)
 		"resume": player.pause(false)
-		"next": _do("next", null)
-		"back":
-			var before: String = stations.back()
-			if before != "":
-				_play(before)
-	_write_state()
+		"next": tuner.next_song()
+		"back": tuner.song_before()
+	_to_write = true
 
 
-static func _read_kept(reader: GDScript, path: String) -> Dictionary:
-	var got: Variant = reader.read_json(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	var out := {"tuned": "auto", "dial": 29.0, "stations": {}, "missions": {}}
-	if got is Dictionary:
-		if got.get("tuned") is String:
-			out.tuned = got.tuned
-		if got.get("dial") is float and is_finite(got.dial):
-			out.dial = got.dial
-		if got.get("stations") is Dictionary:
-			for id in got.stations:
-				var one: Variant = got.stations[id]
-				if one is Dictionary and one.get("song") is String and one.get("at") is float and is_finite(one.at) and one.at >= 0.0:
-					out.stations[id] = {"song": one.song, "at": one.at}
-		if got.get("missions") is Dictionary:
-			for id in got.missions:
-				if got.missions[id] is bool:
-					out.missions[id] = got.missions[id]
-	return out
+# On another core.
+func _read_kept() -> Variant:
+	var path: String = songs.folder + "/kept.json"
+	return s.songs.read_json(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 
 
 func _write_state() -> void:
 	_since_wrote = 0.0
-	_keep()
-	var state := {"written": int(Time.get_unix_time_from_system()), "heard": _heard_ask, "playing": player.song, "playlist": _station, "tuned": stations.tuned, "dial": stations.at,
-		"paused": player.is_paused(), "at": player.at(), "length": player.length, "moment": stations.moment, "problems": _files_problems + _bad.values()}
-	var kept := {"format": 1, "tuned": stations.tuned, "dial": stations.at, "stations": stations.kept.duplicate(true), "missions": missions.remembered.duplicate()}
+	_to_write = false
+	kept.heard = _heard_ask
+	var memory: Dictionary = tuner.to_keep()
+	var state := {"written": int(Time.get_unix_time_from_system()), "heard": _heard_ask, "playing": player.song, "playlist": tuner.station(), "tuned": stations.tuned, "dial": stations.at,
+		"paused": player.is_paused(), "at": player.at(), "length": player.length, "moment": stations.moment, "problems": _files_problems + tuner.bad.values()}
 	var to: String = songs.folder
 	jobs.run(func() -> void:
 		s.songs.write(to + "/state.json", state)
-		s.songs.write(to + "/kept.json", kept))
+		if not memory.is_empty():
+			s.songs.write(to + "/kept.json", memory))
 
 
 # --- The window ----------------------------------------------------------------------------------------------
@@ -405,7 +313,7 @@ func _show() -> void:
 	if window == null or not window.visible and not missions.asks():
 		return
 	var song: Dictionary = stations.songs.get(player.song, {})
-	var on: Dictionary = stations.stations.get(_station, {})
+	var on: Dictionary = stations.stations.get(tuner.station(), {})
 	var name_: String = on.get("name", "Silence")
 	var can := ["back", "forward", "next", "pause"]
 	var question := ""
