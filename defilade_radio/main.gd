@@ -79,6 +79,7 @@ func _mod_init(the_api: Object) -> void:
 	game = s.game.new()
 	player = _add("player")
 	player.voices = s.game.VOICES
+	door.channels.game_voices = s.game.VOICES
 	jobs.run(func() -> Variant:
 		var got: AudioStream = door.scripts.media.sound_from(FileAccess.get_file_as_bytes(api.resolve_path("sounds/static.ogg"))) if FileAccess.file_exists(api.resolve_path("sounds/static.ogg")) else null
 		if got != null and "loop" in got:
@@ -94,6 +95,7 @@ func _mod_init(the_api: Object) -> void:
 	tuner.changed.connect(func() -> void:
 		_show()
 		_to_write = true)
+	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 40})) / 100.0, 0.0, 1.0)
 	beside = s.beside.new()
 	beside.setup(api)
 	beside.kept_free = func() -> Array:
@@ -126,12 +128,11 @@ func _mod_init(the_api: Object) -> void:
 		api.log_error(problem)
 	window.said.connect(_do)
 	hands.window = window
-	player.volume = clampf(float(api.register_setting("volume", {"type": "float", "label": "Your music", "min": 0, "max": 100, "step": 5, "default": 70})) / 100.0, 0.0, 1.0)
 	for what in _others:
 		_others[what] = float(api.register_setting(what, {"type": "float", "label": "Mission voices" if what == "voices" else "Mission sounds", "min": 0, "max": 100, "step": 5, "default": _others[what]}))
 	_set_volumes()
 	_written = _volumes()
-	desk.rule = RULES.get(str(api.register_setting("missions", {"type": "choice", "label": "Missions with their own music", "options": RULES.keys(), "default": "Ask me"})), "ask")
+	desk.rule = RULES.get(str(api.register_setting("missions", {"type": "choice", "label": "Missions with their own music", "options": ["Ask me", "Always let them", "Keep mine"], "default": "Ask me"})), "ask")
 	_rule = desk.rule
 	guests = s.guests.new()
 	guests.setup(desk, tuner)
@@ -167,6 +168,8 @@ func _do(what: String, value: Variant) -> void:
 		"turn_to", "forward", "back", "station":
 			if desk.is_locked:
 				return
+			if desk.has_music():
+				desk.take_back()             # who tunes in a station wants to hear it. "Let it steer again" stands on the radio afterwards
 			match what:
 				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
@@ -429,7 +432,7 @@ func _hear(ask: Dictionary) -> void:
 		return
 	_heard_ask = number
 	# What was pressed while the game was closed is over, only not the choice of a station: it counts for the next start.
-	if ask.get("do") != "tune" and (at < _began or at < Time.get_unix_time_from_system() - 15.0):
+	if not is_same(ask.get("do"), "tune") and (at < _began or at < Time.get_unix_time_from_system() - 15.0):
 		return
 	match ask.get("do"):
 		"play":
@@ -450,13 +453,16 @@ func _read_kept() -> Variant:
 	return s.songs.read_json(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 
 
-func _write_state() -> void:
+func _write_state(closes := false) -> void:
 	_since_wrote = 0.0
 	_to_write = false
 	kept.heard = _heard_ask
 	var memory: Dictionary = tuner.to_keep()
-	var state := {"written": int(Time.get_unix_time_from_system()), "heard": _heard_ask, "playing": player.song, "playlist": tuner.station(), "tuned": stations.tuned, "dial": stations.at,
+	var state := {"written": 0 if closes else int(Time.get_unix_time_from_system()), "heard": _heard_ask, "playing": player.song, "playlist": tuner.station(), "tuned": stations.tuned, "dial": stations.at,
 		"paused": player.is_paused(), "at": player.at(), "length": player.length, "moment": stations.moment, "problems": _files_problems + tuner.bad.values()}
+	if guests.from(state.playlist) != "":
+		state["name"] = stations.stations[state.playlist].name     # the manager knows neither this station nor its songs
+		state["title"] = stations.songs.get(player.song, {}).get("title", "")
 	if desk.has_music():
 		state["mission"] = desk.title
 		state["title"] = desk.track.get("title", "")
@@ -486,7 +492,7 @@ func _mod_unload() -> void:
 	set_process(false)
 	if _since_louder < 0.5:
 		_write_volume()
-	_write_state()
+	_write_state(true)                   # so that the manager knows at once
 	jobs.let_go()
 	door.let_go()
 	player.let_go()

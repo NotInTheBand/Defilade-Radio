@@ -71,6 +71,7 @@ func test_music_of_a_mission() -> void:
 	var channels: Node = load(mods.path_join(RADIO + "/engine/channels.gd")).new()
 	add_child(channels)
 	channels.set_own("Try", 1.0)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Try"), AudioEffectPanner.new())     # another mod's, which must not matter
 	var one := AudioStreamPlayer.new()
 	one.stream = _tone()
 	one.bus = "Try"
@@ -80,8 +81,22 @@ func test_music_of_a_mission() -> void:
 	await _listen()
 	await _quiet(func() -> void: channels.speaks(self, 1.0), 0.8, "when somebody speaks")
 	channels.speaks(self, 0.0)
+	Engine.time_scale = 0.0              # the battle stands still, and the voice was over before
 	await _quiet(func() -> void: pass, 2.4, "when the music comes back")
+	Engine.time_scale = 1.0
+	same(channels._quiet, 0.0, "it is all there again, also while the battle stands still")
 	await _quiet(func() -> void: channels.use_three({"music": 30.0}), 0.5, "when the player turns it down")
+	channels.game_voices = {"RadioSpk": -7.0}
+	var soldier := AudioStreamPlayer.new()
+	soldier.stream = _tone()
+	soldier.bus = "RadioSpk"
+	add_child(soldier)
+	soldier.play()
+	await wait(0.4)
+	check(absf(channels._loud[channels.NAMES.music].volume_linear - 0.3 * db_to_linear(-7.0)) < 0.001, "it steps back for the game's soldiers, too")
+	await _quiet(func() -> void: soldier.volume_db = -80.0, 3.0, "when they are done")
+	check(absf(channels._loud[channels.NAMES.music].volume_linear - 0.3) < 0.001, "and comes back")
+	soldier.queue_free()
 	var fade := create_tween()
 	await _quiet(func() -> void: fade.tween_method(func(loud: float) -> void: channels.set_own("Try", loud), 1.0, 0.1, 0.5), 0.8, "while one mod's music gets softer")
 	one.queue_free()
