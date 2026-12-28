@@ -102,6 +102,7 @@ Hat eine Mission eigene Musik, fragt sie dich vorher:
   "Erlauben"               die Mission wählt die Musik, bis sie endet
   "Meine Musik behalten"   deine läuft weiter. Stimmen und Geräusche
                            der Mission hörst du trotzdem
+                           (am Radio selbst: "Ablehnen")
 
 Solange eine Mission steuert, steht der Zeiger auf dem Platz der
 Mission, und ein Bleistiftstrich merkt sich deinen. "Zurücknehmen"

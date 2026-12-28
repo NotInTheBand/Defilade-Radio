@@ -34,7 +34,6 @@
   "list.mission": "Aus dieser Mission",
   "list.mod": "Von {mod}",
   "list.own": "Eigene Lieder? Die fügst du in Defilade Mod Management hinzu. Kostenlos auf Nexus Mods.",
-  "list.own.have": "Eigene Lieder? Die fügst du in Defilade Mod Management hinzu, auf der Seite von Defilade - Radio.",
 
   "volume.music": "Deine Musik",
   "volume.voices": "Missionsstimmen",
@@ -51,9 +50,6 @@
   "note.key_game.about": "Deshalb lässt das Radio die Taste in Ruhe. Wähl unter F9 eine andere.",
   "note.auto_off": "Auto kann dem Gefecht nicht folgen",
   "note.auto_off.about": "Defilade hat sich geändert. Alle anderen Sender gehen. Sieh nach, ob es eine neuere Version des Radios gibt.",
-  "note.missing": "{station} ist nicht da",
-  "note.missing_any": "Ein Sender von Auto ist nicht da",
-  "note.missing.about": "Solange läuft Ambience. Ist der Sender wieder da, spielt Auto ihn wieder.",
   "note.others": "{mod} spielt eigene Musik",
   "note.others.about": "Stell einen Sender ein, um das Radio zu hören.",
   "note.no_station": "{station} ist nicht da",
