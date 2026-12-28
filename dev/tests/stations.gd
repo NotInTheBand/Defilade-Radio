@@ -108,7 +108,7 @@ func _init() -> void:
 
 
 func knob() -> void:
-	var s := dial_of([station("a", 49.5, ["1"]), station("b", 50.0, ["2"]), station("c", 87.5, ["3"])])
+	var s := dial_of([station("a", 49.5, ["1"]), station("b", 50.0, ["2"]), station("c", 62.0, ["3"])])
 	check(s.tuned == "auto" and s.at == 29.0 and s.strength == 1.0, "a new radio stands on Auto, all the way left")
 	s.turn_to(45.0)
 	check(s.tuned == "ambience" and s.strength == 1.0, "on its frequency a station is clear")
@@ -616,6 +616,14 @@ func without_auto() -> void:
 	check(was == [48.5, 50.0, 49.0, 49.5, 54.5, 55.0], "only the one whose place is taken goes elsewhere: %s" % [was])
 	s.send_away("b/s"); s.bring(station("b/s", 49.0, ["g"], 1000), {"g": song("g")})
 	check(places.call() == was, "off and on again: all stand as before")
+	# The more stands on the dial, the further the hand reaches
+	var eight := [["r", 33.5], ["d", 39.0], ["g", 60.0], ["f", 66.5], ["n", 73.0], ["c", 80.0], ["j", 85.5]].map(func(one: Array) -> Dictionary: return station(one[0], one[1], ["1"]))
+	s = dial_of(eight)
+	check(s.band == Vector2(32.0, 87.0), "eight stations of ours: the band goes from %.1f to %.1f" % [s.band.x, s.band.y])
+	s.turn_to(61.1); check(s.tuned == "g" and s.strength < 0.2, "1.1 beside a station is just heard, 5 degrees")
+	s.turn_to(61.2); check(s.tuned == "", "a little further it isn't")
+	s = dial_of(eight + [station("own", 61.0, ["1"])]); s.turn_to(60.6); check(s.tuned == "own", "a close neighbour: half the way"); s.turn_to(61.0 - 0.45); check(s.tuned == "own", "and it is that one")
+	s = dial_of([]); check(s.band == s.ROOMY and s.reach_of(s.dial(), 1) == s.REACH, "only Ambience: a roomy dial, and the reach of before")
 	# The place that a mission's needle turns to
 	s = dial_of([station("x", 54.5, ["1"]), station("y", 55.0, ["1"])])
 	check(dial_of([]).mission_place() == 54.5 and s.mission_place() == 55.5, "a mission without a station has its place on the dial, too")
