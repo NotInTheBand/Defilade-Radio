@@ -605,7 +605,8 @@ func _lay_paper() -> void:
 			_paper_parts.append({"id": "every", "rect": Rect2(x + 5.0, y + buttons + 2.0, wide - 10.0, tick)})
 		"steers":
 			# As wide as the strip below it, and the volume knob beside it stays free.
-			_paper_rect = Rect2(x, bottom - 82.0, 117.0, 82.0)
+			var high := maxf(82.0, 8.0 + minf(_high(bold, say.call("mission.steers", {"mission": view.mission.title}), 11.0, 103.0), 45.0) + 6.0 + 32.0)
+			_paper_rect = Rect2(x, bottom - high, 117.0, high)
 			_paper_parts.append({"id": "take back", "rect": Rect2(x + 8.0, bottom - 32.0, 101.0, 24.0)})
 		"given":
 			var body := _high(text, say.call("mission.taken_back.about"), 11.0, inner)
