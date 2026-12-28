@@ -8,21 +8,19 @@ const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
 const MARGIN := 24.0                 # to the edge of the screen: at the very edge the mouse moves the camera
 const GAP := 12.0                    # to what others have there
-const MOST_PLACES := 8               # of one mod
 const MOST := 3000                   # nodes of other mods in one look for their music
 const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has it as it is
 
 var api: Object
 var key: int = KEY_J
+var kept_free := Callable()           # gives the places that other mods want to keep free, a list of Rect2 (`room` in api/desk.gd, unless it is true)
 
 var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
-var _aside := {}                     # mod -> the places it wants to keep free
-var _all_of_it := {}                 # mods that fill the screen
 var _at := Vector2.INF               # where the radio stands, for this size and screen
-var _for := [Vector2.ZERO, Vector2.ZERO]
+var _for := []
 
 
 func setup(the_api: Object) -> void:
@@ -131,33 +129,29 @@ func _tell(what: String) -> void:
 
 # --- The place -------------------------------------------------------------------------------------------
 
-## Where a window of this size stands: at the bottom right, or at the free place nearest to it if the game's panels or something of another mod is
-## there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something else. Without a free place it
-## stands where it covers least.
-func place(size: Vector2, screen: Vector2, game: Variant = null) -> Vector2:
+## Where a window of this size stands: on the lower edge at the right, or at the free place on that edge nearest to it if the game's panels or
+## something of another mod is there. It stays where it is as long as that is free, so that it doesn't jump each time a panel shows something
+## else. Without a free place it stands where it covers least. The open radio's size counts for the hidden one too, so that it slides straight down.
+func place(size: Vector2, screen: Vector2, game: Variant = null, margin := Vector2(MARGIN, MARGIN)) -> Vector2:
 	var taken := _panels(game)
-	for places in _aside.values():
-		taken.append_array(places)
-	if _for[0] == size and _for[1] == screen and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
+	if kept_free.is_valid():
+		taken.append_array(kept_free.call())
+	if _for == [size, screen, margin] and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
 		return _at
-	_for = [size, screen]
-	var corner := (screen - size - Vector2(MARGIN, MARGIN)).max(Vector2.ZERO)
-	var xs := [corner.x]
-	var ys := [corner.y]
-	for r in taken:
-		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
-		ys.append_array([r.position.y - GAP - size.y, r.end.y + GAP])
+	_for = [size, screen, margin]
+	var corner := (screen - size - margin).max(Vector2.ZERO)
 	var least := INF
 	_at = corner
+	var xs := [corner.x]
+	for r in taken:
+		xs.append_array([r.position.x - GAP - size.x, r.end.x + GAP])
 	for x: float in xs:
-		for y: float in ys:
-			var at := Vector2(x, y)
-			if at != corner and (x < GAP or y < GAP or x > corner.x or y > corner.y):
-				continue
-			var worth := _covered(Rect2(at, size), taken) * 1000.0 + at.distance_to(corner)
-			if worth < least:
-				least = worth
-				_at = at
+		if x != corner.x and (x < GAP or x > corner.x):
+			continue
+		var worth := _covered(Rect2(Vector2(x, corner.y), size), taken) * 1000.0 + corner.x - x
+		if worth < least:
+			least = worth
+			_at = Vector2(x, corner.y)
 	return _at
 
 
@@ -186,34 +180,6 @@ static func _panels(game: Variant) -> Array[Rect2]:
 			if r is Rect2 and r.has_area():
 				out.append(r)
 	return out
-
-
-## Another mod needs the screen: true for all of it (Gods Eye View, an editor), or a list of Rect2 that it wants to keep free, such as its list of
-## goals. false or [] when it is over. The music goes on. False if `what` is none of these.
-func make_room(who: String, what: Variant) -> bool:
-	if what is bool:
-		if what:
-			_all_of_it[who] = true
-		else:
-			_all_of_it.erase(who)
-			_aside.erase(who)
-		return true
-	if not what is Array:
-		return false
-	var places: Array[Rect2] = []
-	for r in what.slice(0, MOST_PLACES):
-		if r is Rect2 and r.is_finite() and r.has_area():
-			places.append(r)
-	_all_of_it.erase(who)
-	_aside.erase(who)
-	if not places.is_empty():
-		_aside[who] = places
-	return places.size() == what.size()
-
-
-## Whether the radio puts itself away for now.
-func has_to_make_room() -> bool:
-	return not _all_of_it.is_empty()
 
 
 ## So that mods which restyle every window leave ours as it is.

@@ -11,20 +11,11 @@ func _tap(code: int) -> void:
 func test_make_room() -> void:
 	start_radio()
 	await until(func() -> bool: return radio.player.song != "")
-	check(radio.window.visible, "open in the menu")
-	radio.beside.make_room("editor", true)
-	await wait(0.4)
-	check(not radio.window.visible and radio.player.song != "" and not radio.player.is_paused(), "another mod fills the screen: put away, and it plays on")
-	await _tap(KEY_J)
-	check(radio.window.visible, "the key brings it back all the same")
-	await _tap(KEY_J)
-	radio.beside.make_room("editor", false)
-	await wait(0.4)
-	check(radio.window.visible, "afterwards it is open as before")
 	var at: Vector2 = radio.window.box.position
-	radio.beside.make_room("goals", [Rect2(900, 300, 370, 300)])
+	var goals: Array[Rect2] = [Rect2(900, 300, 370, 300)]
+	radio.beside.kept_free = func() -> Array[Rect2]: return goals
 	await wait(0.4)
-	check(radio.window.box.position != at and not radio.window.rect().intersects(Rect2(900, 300, 370, 300)), "a list of goals at the right: it goes aside")
+	check(radio.window.box.position != at and not radio.window.rect().intersects(goals[0]), "a list of goals at the right: the radio goes aside")
 	stop_radio()
 
 

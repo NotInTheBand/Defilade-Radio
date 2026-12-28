@@ -83,11 +83,12 @@ func _mod_init(the_api: Object) -> void:
 	beside.setup(api)
 	hands = _add("hands")
 	hands.is_ours = beside.is_ours
+	hands.is_asked = func() -> bool: return missions.asks()
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void:
 		window.visible = not window.visible
-		if not _has_made_room:
-			kept.open[_where()] = window.visible
+		kept.open[_where()] = window.visible
 		_show()
 		_to_write = true)
 	hands.next_song.connect(func() -> void: _do("next", null))
@@ -122,11 +123,12 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"tune", "forward", "back", "next", "station":
+		"tune", "turn_to", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
 				"tune": tuner.turn(value)
+				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)
 				"next": tuner.next_song()
@@ -194,7 +196,6 @@ func _hear_others() -> void:
 
 
 var _others := ""
-var _has_made_room := false
 
 
 # --- The game --------------------------------------------------------------------------------------------
@@ -249,12 +250,6 @@ var _game_fits := false
 
 func _look(g: Variant) -> void:
 	missions.look()
-	if beside.has_to_make_room() != _has_made_room:
-		_has_made_room = not _has_made_room
-		if _has_made_room:
-			window.visible = false           # another mod fills the screen. The key brings the radio back all the same
-		else:
-			_open_as_left()
 	if window.visible:
 		window.place()
 	var ground: Array = game.battle(g) if g != null else []
@@ -273,8 +268,6 @@ func _look(g: Variant) -> void:
 
 # The radio is open or put away as the player left it: in the menu, and in battles.
 func _open_as_left() -> void:
-	if _has_made_room:
-		return
 	window.visible = kept.open[_where()]
 	_show()
 
