@@ -41,6 +41,11 @@ func _process(_seconds: float) -> void:
 		then.call(out)
 
 
+# Also when nobody said so: a job may not outlive this node.
+func _exit_tree() -> void:
+	let_go()
+
+
 func let_go() -> void:
 	if _id >= 0:
 		WorkerThreadPool.wait_for_task_completion(_id)

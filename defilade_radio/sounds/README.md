@@ -1,0 +1,1 @@
+`static.ogg` is what the radio plays between two stations: 24 seconds of plain noise, repeated. We made it ourselves from random numbers with `dev/static.py`. No music, no recording and nothing of the game is in it.
