@@ -79,16 +79,17 @@ func _connect_mod(ask: Variant) -> void:
 	ask["why"] = _why_not(ask)
 	if ask.why != "":
 		return
-	var owner_ = _owner(ask.mod)
+	var mod: String = ask.api.mod_id
+	var owner_ = _owner(mod)
 	var owner_id: int = owner_.get_instance_id() if is_instance_valid(owner_) else 0
 	for n in _all.keys():
-		if _all[n].mod == ask.mod and not _all[n].found:
+		if _all[n].mod == mod and not _all[n].found:
 			var there: Object = _all[n].ref.get_ref()
 			if there != null and _all[n].owner == owner_id:
 				ask.radio = there                  # one for each mod, however often it asks
 				return
 			close(n)
-	ask.radio = make(ask.mod, owner_id, is_same(ask.get("debug"), true))
+	ask.radio = make(mod, owner_id, is_same(ask.get("debug"), true))
 
 
 ## A radio for one mod. `found`: for a station without a script, which Radio itself holds.
@@ -98,7 +99,7 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 	made._door = self
 	made._n = _last
 	var one := {"ref": weakref(made), "mod": mod, "owner": owner_id, "deck": scripts.deck.new(), "around": scripts.around.new(), "music": scripts.music.new(), "playing": [], "lists": [], "lines": 0,
-		"debug": debug, "found": found, "rests": false, "next": 0, "time": 0.0, "own_clock": false}
+		"debug": debug, "found": found, "rests": false, "rests_refused": false, "next": 0, "time": 0.0, "own_clock": false}
 	one.deck.channels = channels
 	one.deck.own_channel = "DefiladeRadioMod%d" % _last
 	one.around.bus = channels.NAMES.sounds
@@ -113,7 +114,7 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 
 
 func _why_not(ask: Dictionary) -> String:
-	if not ask.get("mod") is String or ask.mod == "" or not ask.get("version") is int and not ask.get("version") is float:
+	if not _is_known(ask.get("api")) or not ask.get("version") is int and not ask.get("version") is float:
 		return "wrong_request"
 	if not _screen:
 		return "no_screen"
@@ -125,6 +126,15 @@ func _why_not(ask: Dictionary) -> String:
 	if not needs is Array:
 		return "wrong_request"
 	return "" if needs.all(func(part: Variant) -> bool: return part in PARTS) else "radio_too_old"
+
+
+# Whether this is the `api` that DefiladeSE gave to the mod with that name. So nobody passes for another mod.
+func _is_known(its_api: Variant) -> bool:
+	if not is_instance_valid(its_api) or not its_api.get("mod_id") is String:
+		return false
+	var se = api.get_se()
+	var mods: Variant = se.get("mods") if is_instance_valid(se) else null
+	return mods is Dictionary and mods.get(its_api.mod_id) is Dictionary and is_same(mods[its_api.mod_id].get("api"), its_api)
 
 
 # What DefiladeSE runs for this mod, or null. It may have been deleted.
@@ -146,6 +156,7 @@ func close(n: int) -> void:
 	var one: Dictionary = _all.get(n, {})
 	if one.is_empty():
 		return
+	loader.forget(n)
 	_all.erase(n)                      # first, so that nothing below can begin something new for it
 	for list in one.lists.duplicate():
 		list._over()
