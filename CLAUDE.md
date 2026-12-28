@@ -22,6 +22,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `main.gd` | puts the parts together, looks at game and files, puts everything back at the end |
 | `stations.gd` | the dial: which station is on, which song comes next, also with a mission's or another mod's station on it. Knows no file, no sound, no game |
 | `tuner.gd` | whoever turns, presses or starts a match says it here. It decides which song is fetched and played |
+| `guests.gd` | stations of other mods and of missions, from the API onto the dial |
 | `kept.gd` | what is still known after a restart: `kept.json`, written only by the mod and trusted by nobody |
 | `moments.gd` | the four lines of Auto: `menu`, `before`, `battle`, `end`, each once in a match, only forward |
 | `songs.gd` | reads songs and stations from the disk and makes a song ready, always on another core |
