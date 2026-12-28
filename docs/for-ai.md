@@ -309,7 +309,7 @@ What you get when you connect, one for each mod. **Keep it in a variable of your
   - `mission` (a text): The title of the mission it belongs to. Then the player sees that it goes away with it.
   - `shuffle` (true or false; usual false): In another order each time.
 - `rest(on)`: The player's own music waits, for a film or while somebody listens to something in your window. Say `rest(false)` afterwards. The player can go on with their music at any time.
-- `make_room(on)`: A window of your own fills the screen and the radio is in its way: it stays away until `make_room(false)`, and the music goes on. The player's key J brings it back all the same. A mission asks with `hide_widget` instead.
+- `make_room(what)` → bool: The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key J brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
 
 ### A sound
 
