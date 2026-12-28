@@ -121,6 +121,7 @@ func test_too_much() -> void:
 		for j in 4:
 			one.add_station({"name": "S%d" % j, "dial": 60.0, "songs": [song]})
 	longest = 0.0
+	_last = Time.get_ticks_usec()       # making 160 stations takes a slow PC 100 ms, which isn't Radio's
 	await wait(0.5)
 	var places := {}
 	for id in s.dial():
