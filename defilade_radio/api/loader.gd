@@ -2,7 +2,7 @@ extends Node
 ## Reads sounds beside the game, for each mod one after the other, so that a slow one holds up only itself, and has media.gd look through each before the engine gets it. Keeps what was
 ## used last in memory.
 
-const MOST_KEPT := 128 * 1024 * 1024     # of sounds in memory, all mods together. What plays holds on to its own
+const MOST_KEPT := 64 * 1024 * 1024     # of sounds in memory, all mods together. What plays holds on to its own
 const LARGEST := 100 * 1024 * 1024       # one file
 const WAITS := 2000                  # ms for a mod's function that still reads while its mod goes
 const KINDS := ["ogg", "mp3", "wav", "qoa"]
