@@ -240,7 +240,7 @@ func _is_gone(one: Dictionary) -> bool:
 	return not is_instance_valid(now) or now.get_instance_id() != one.owner
 
 
-## One line in the log about a mistake of a mod. The first twenty, or all of them with `debug`.
+## One line in the log about a mistake of a mod. The first twenty in a minute, or all of them with `debug`.
 func tell(n: int, text: String) -> void:
 	var one: Dictionary = _all.get(n, {})
 	if not one.is_empty():

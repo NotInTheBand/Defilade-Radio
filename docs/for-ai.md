@@ -366,7 +366,7 @@ music.play("quiet", {"seed": number, "gone": 40.0})
 
 ## When it doesn't work
 
-Ask the person for DefiladeSE's log, `defiladese_runtime.log`. Radio writes one sentence there for each mistake, with the mod's name. `"debug": true` beside `"version"` writes all of them, not only the first 20.
+Ask the person for DefiladeSE's log, `defiladese_runtime.log`. Radio writes one sentence there for each mistake, with the mod's name. `"debug": true` beside `"version"` writes all of them, not only the first 20 in a minute.
 
 ## Every call
 

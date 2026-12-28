@@ -7,7 +7,7 @@
    "name": "defilade_radio_connect",
    "way": "you send it",
    "with": "{\"api\": api, \"version\": 1}",
-   "text": "Asks for the radio. The answer is written into the Dictionary you sent, and is there when `emit` returns. May also hold `\"needs\": [\"music\"]`, the parts you can't do without, and `\"debug\": true`, so that every mistake is written into the log and not only the first 20."
+   "text": "Asks for the radio. The answer is written into the Dictionary you sent, and is there when `emit` returns. May also hold `\"needs\": [\"music\"]`, the parts you can't do without, and `\"debug\": true`, so that every mistake is written into the log and not only the first 20 in a minute."
   },
   {
    "name": "defilade_radio_here",
