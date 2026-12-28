@@ -446,7 +446,6 @@ func _neighbour(way: int) -> String:
 
 
 func _draw_glass(c: Control) -> void:
-	_picture(c, "glass")
 	var g: Rect2 = look.rect("glass")
 	var t := _glass_text()
 	var ink := GOLD_INK if t.gold else GREEN_INK
@@ -654,9 +653,7 @@ func _button(c: Control, id: String, text: String, main: bool) -> void:
 # --- The tag on the handle ----------------------------------------------------------------------------------------------
 
 func _tag_rect() -> Rect2:
-	var tag: Array = look.spots.tag
-	var wide := minf(17.0 + _wide("hand", _tag_word(), 16.0) + 5.0 + 11.0 + 5.0 + _key_wide() + 6.0, tag[1] - tag[0])
-	return Rect2(tag[1] - wide, tag[2], wide, tag[3])
+	return look.rect("tag")
 
 
 func _tag_word() -> String:
@@ -670,26 +667,16 @@ func _key_wide() -> float:
 func _draw_tag(c: Control) -> void:
 	var r := _tag_rect()
 	var over: bool = hover in ["tag", "handle"]
-	var size_ := r.size
-	# The string goes from its hole to the foot of the handle.
-	var hole := r.position + Vector2(8.0, size_.y / 2.0 + 1.0)
-	var foot: Vector2 = Vector2(look.spots.handle[0] + look.spots.handle[2] - 8.0, look.spots.top - 9.0)
-	c.draw_polyline(PackedVector2Array([foot * k, (foot.lerp(hole, 0.5) + Vector2(0, 4)) * k, hole * k]), Color("cfc3a0"), 1.6 * k, true)
 	var down := 1.0 if pressed in ["tag", "handle"] else 0.0
+	_picture(c, "tag", Vector2(0, down), Color(1.12, 1.12, 1.1) if over else Color.WHITE)
 	c.draw_set_transform((r.get_center() + Vector2(0, down)) * k, deg_to_rad(-2.0))
-	var h := size_ / 2.0
-	var shape := PackedVector2Array()
-	for one in [Vector2(-h.x + 7.0, -h.y), Vector2(h.x, -h.y), h, Vector2(-h.x + 7.0, h.y), Vector2(-h.x, h.y * 0.44), Vector2(-h.x, -h.y * 0.44)]:
-		shape.append(one * k)
-	var shadow := PackedVector2Array()
-	for one in shape:
-		shadow.append(one + Vector2(0.8, 2.0) * k)
-	_shape(c, shadow, Color(0, 0, 0, 0.35))
-	_shape(c, shape, Color("fff8e4") if over else Color("e8dec3"))
-	c.draw_circle(Vector2(-h.x + 8.0, 0.5) * k, 2.5 * k, Color("3a3427"), true, -1.0, true)
-	var x := -h.x + 17.0
-	var word_wide := size_.x - 17.0 - 5.0 - 11.0 - 5.0 - _key_wide() - 6.0
-	_text(c, "hand", _tag_word(), Vector2(x, 5.0), 16.0, INK)
+	# Behind the hole: the word, the arrow and the key. What isn't needed stays free on both sides.
+	var left := -r.size.x / 2.0 + 14.0
+	var room := r.size.x - 14.0 - 4.0 - 21.0 - _key_wide()
+	var size_ := _fit("hand", _tag_word(), 16.0, room)
+	var word_wide := minf(_wide("hand", _tag_word(), size_), room)
+	var x := left + (room - word_wide) / 2.0
+	_text(c, "hand", _cut("hand", _tag_word(), size_, room + 0.5), Vector2(x, 5.0), size_, INK)
 	x += word_wide + 5.0
 	var way := 1.0 if is_open else -1.0
 	c.draw_polyline(PackedVector2Array([Vector2(x + 1.0, -2.4 * way) * k, Vector2(x + 5.5, 2.6 * way) * k, Vector2(x + 10.0, -2.4 * way) * k]), RED, 2.4 * k, true)
@@ -710,7 +697,7 @@ func _draw_slip(c: Control) -> void:
 		return
 	var text := _cut("bold", slip, 11.5, 300.0)
 	var wide := _wide("bold", text, 11.5) + 18.0
-	var middle := Vector2(look.spots.handle[0] - 6.0 - wide / 2.0, look.spots.tag[2] + 12.0)
+	var middle := Vector2(look.spots.handle[0] - 6.0 - wide / 2.0, look.spots.looks_out - 16.0)
 	c.draw_set_transform(middle * k, deg_to_rad(-0.6))
 	c.draw_rect(Rect2(Vector2(-wide / 2.0 + 0.8, -9.0) * k, Vector2(wide, 21.0) * k), Color(0, 0, 0, 0.35))
 	_sheet(c, Rect2(Vector2(-wide / 2.0, -11.0) * k, Vector2(wide, 21.0) * k), PAPER)
