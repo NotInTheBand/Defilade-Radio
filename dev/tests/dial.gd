@@ -81,8 +81,9 @@ func wrong() -> String:
 	if s.station() != "" and not s.fits(radio.player.song):
 		return "%s doesn't belong to %s" % [radio.player.song, s.station()]
 	var window: CanvasLayer = radio.window
-	if absf(window.tin.needle - window.dial.angle(at)) > 0.5:
-		return "the picture's needle is at %.1f instead of %.1f degrees" % [window.tin.needle, window.dial.angle(at)]
+	var heard_at: float = window._view.mission.get("at", at)       # a mission that steers has a place of its own
+	if absf(window.tin.needle - window.dial.angle(heard_at)) > 0.5:
+		return "the picture's needle is at %.1f instead of %.1f degrees" % [window.tin.needle, window.dial.angle(heard_at)]
 	if window._view.tuned != s.tuned or window._view.at != at:
 		return "the window shows %s at %s instead of %s at %s" % [window._view.tuned, window._view.at, s.tuned, at]
 	return ""
@@ -227,3 +228,24 @@ func _again(mods_there: Dictionary, lists: Array, takes: Array) -> void:
 	await wait(0.4)
 	same([radio.stations.tuned, snappedf(radio.stations.at, 0.01), radio.window.is_open], was, "after a restart everything is as it was left")
 	await agrees("and it plays")
+
+
+## One movement of the hand that takes the radio back from a mission goes on to its end, although the question of who has the radio is settled anew in the middle of it.
+func test_turned_away_from_a_mission() -> void:
+	await _with_stations()
+	battle()
+	await wait(0.5)
+	radio.window.set_open(true)
+	radio.tuner.tune("11111111")
+	await wait(0.5)
+	var there := another_mod("m")
+	var one: RefCounted = there.load_bytes(FileAccess.get_file_as_bytes(tones.path_join(Tone)), {"title": "Night"})
+	there.take_over({"title": "The Last Truck", "lists": {"night": [one]}}).play("night")
+	await wait(0.3)
+	radio._do("let it", false)
+	await wait(0.5)
+	check(radio.desk.has_music(), "the mission steers")
+	var before: float = radio.stations.at
+	await turn(80.0)
+	check(not radio.desk.has_music() and radio.stations.at > before + 6.0, "turned by 80 degrees, all of it counts (%.1f, then %.1f)" % [before, radio.stations.at])
+	end()

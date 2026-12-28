@@ -128,8 +128,9 @@ func _mod_init(the_api: Object) -> void:
 		api.log_error(problem)
 	window.said.connect(_do)
 	hands.window = window
-	for what in _others:
-		_others[what] = float(api.register_setting(what, {"type": "float", "label": "Mission voices" if what == "voices" else "Mission sounds", "min": 0, "max": 100, "step": 5, "default": _others[what]}))
+	# Our mod manager reads these lines as text, so every label and number stands there plainly.
+	_others.voices = float(api.register_setting("voices", {"type": "float", "label": "Mission voices", "min": 0, "max": 100, "step": 5, "default": 100}))
+	_others.sounds = float(api.register_setting("sounds", {"type": "float", "label": "Mission sounds", "min": 0, "max": 100, "step": 5, "default": 80}))
 	_set_volumes()
 	_written = _volumes()
 	desk.rule = RULES.get(str(api.register_setting("missions", {"type": "choice", "label": "Missions with their own music", "options": ["Ask me", "Always let them", "Keep mine"], "default": "Ask me"})), "ask")
@@ -166,10 +167,8 @@ func _add(name_: String) -> Node:
 func _do(what: String, value: Variant) -> void:
 	match what:
 		"turn_to", "forward", "back", "station":
-			if desk.is_locked:
+			if not _gets_it_back():
 				return
-			if desk.has_music():
-				desk.take_back()             # who tunes in a station wants to hear it. "Let it steer again" stands on the radio afterwards
 			match what:
 				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
@@ -197,6 +196,16 @@ func _do(what: String, value: Variant) -> void:
 			kept.open[_where()] = value
 	_show()
 	_to_write = true
+
+
+# Whoever tunes in a station wants to hear it, so a mission that steers has to let go. "Let it steer again" stands on the radio
+# afterwards. False: the mission has locked the radio, and only the button takes it back.
+func _gets_it_back() -> bool:
+	if desk.is_locked:
+		return false
+	if desk.has_music():
+		desk.take_back()
+	return true
 
 
 var _to_write := false                # something has changed since state and memory were written
@@ -370,10 +379,20 @@ func _knows(g: Object) -> bool:
 
 var _asked_game := 0
 var _game_fits := false
+var _said_auto_off := false
+
+
+# The player hears of it once, and only if they listen to Auto.
+func _tell_auto_off() -> void:
+	if _said_auto_off or _game_fits or _asked_game == 0 or stations.tuned != stations.AUTO:
+		return
+	_said_auto_off = true
+	window.note(words.say("note.auto_off"), words.say("note.auto_off.about"))
 
 
 func _look(g: Variant) -> void:
 	window.place()
+	_tell_auto_off()
 	var ground: Array = game.battle(g) if g != null else []
 	if ground != _ground:
 		_ground = ground
@@ -436,14 +455,18 @@ func _hear(ask: Dictionary) -> void:
 		return
 	match ask.get("do"):
 		"play":
-			tuner.play(ask.song if ask.get("song") is String else "", ask.playlist if ask.get("playlist") is String else "")
+			if _gets_it_back():
+				tuner.play(ask.song if ask.get("song") is String else "", ask.playlist if ask.get("playlist") is String else "")
 		"tune":
-			if ask.get("playlist") is String:
+			if ask.get("playlist") is String and _gets_it_back():
 				tuner.tune(ask.playlist)
 		"pause": player.pause(true)
 		"resume": player.pause(false)
 		"next": _do("next", null)
-		"back": tuner.song_before()
+		"back":
+			if not desk.has_music():
+				tuner.song_before()
+	_show()
 	_to_write = true
 
 

@@ -6,7 +6,8 @@ extends Control
 
 const INK := Color("1d2a4a")         # handwriting
 const RED := Color("a81f14")
-const GOLD := Color("8a5200")
+const GOLD := Color("734100")
+const PENCIL := Color("55514a")
 const PAPER := Color("ece3cd")
 const LINE := Color("cbc1a6")
 const DARK := Color("25231d")
@@ -49,6 +50,8 @@ var _layers := {}
 var _seen := {}                      # what each layer showed last
 var _names := []
 var _names_for := []
+var _places := []                    # what stands on the dial
+var _on := ""                        # which of them is on
 var _paper_parts := []               # [{id, rect}], from the last time the paper was laid out
 var _paper_rect := Rect2()
 var _through := false
@@ -80,17 +83,16 @@ func frame() -> Vector2:
 ## Draws whatever isn't as it was. Asked in each picture in which something may have changed; comparing costs next to nothing.
 func refresh() -> void:
 	size = frame() * k
-	var tuned: String = view.tuned
 	_find_names()
 	var rests := _is_locked()
-	_show("body", [k, pixels, look.is_plain, _names, view.places, tuned])
+	_show("body", [k, pixels, look.is_plain, _names, _places, _on, view.tuned, view.at if view.tuned != _on else 0.0])
 	_show("strips", [k, look.is_plain, pressed == "stations", hover == "stations"])
 	_show("keys", [k, view.paused, pressed, rests, hover if hover in ["back", "pause", "forward"] else ""])
 	_show("knob", [k, view.volumes[which] if glass_mode == "volumes" else view.volumes.music])
 	_show("cap", [k, snappedf(needle, 0.05)])
 	_show("glass", [k, _glass_text(), glass_mode, which, hover == "next", _has_song(), hiss_step if _hiss() > 0.0 else 0])
 	_lay_paper()
-	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, tuned])
+	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, _on])
 	_show("tip", [k, tip])
 	_show("tag", [k, look.is_plain, is_open, view.key, hover in ["tag", "handle"], pressed in ["tag", "handle"]])
 	_show("slip", [k, slip])
@@ -182,10 +184,6 @@ func degrees(at: Vector2) -> float:
 	return _degrees(at / k)
 
 
-func is_at_middle(at: Vector2) -> bool:
-	return (at / k).distance_to(look.point("dial")) < 6.0
-
-
 ## The dotted mark for the game's own radio, at the edge of the cardboard.
 func is_at_game_mark(at: Vector2) -> bool:
 	return _has_game_mark(dial) and (at / k).distance_to(look.point("dial")) > 58.0 and absf(wrapf(degrees(at) - dial.angle(dial.GAME), -180.0, 180.0)) < 4.0
@@ -247,12 +245,23 @@ func _hiss() -> float:
 
 # Names move only while the needle rests on a station, or they would jump about as it turns.
 func _find_names() -> void:
-	var now := [view.places, view.tuned, look.is_plain, k]
-	if now == _names_for or view.tuned == "" and _names_for.size() == 4 and _names_for[0] == view.places and _names_for[2] == look.is_plain and _names_for[3] == k:
+	# While a mission steers, it is the one that is on, also without a station of its own.
+	_on = view.tuned
+	_places = view.places
+	if view.mission.get("state") == "steers" and view.mission.has("at"):
+		_on = ""
+		for one in _places:
+			if one.from == "mission" and one.dial == view.mission.at:
+				_on = one.id
+		if _on == "":
+			_on = "mission"
+			_places = _places + [{"id": _on, "name": view.mission.title, "dial": view.mission.at, "from": "mission"}]
+	var now := [_places, _on, look.is_plain, k]
+	if now == _names_for or _on == "" and _names_for.size() == 4 and _names_for[0] == _places and _names_for[2] == look.is_plain and _names_for[3] == k:
 		return
 	_names_for = now.duplicate(true)
 	dial.use(view.places)
-	_names = dial.names(view.places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), view.tuned, say.call("auto"), func(name_: String) -> float:
+	_names = dial.names(_places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), _on, say.call("auto"), func(name_: String) -> float:
 		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0)     # as wide as it is drawn, and a little air
 
 
@@ -266,22 +275,27 @@ func _draw_body(c: Control) -> void:
 		for piece in 3:
 			_ray(c, middle, dial.angle(dial.GAME), 75.0 - piece * 3.6, 73.2 - piece * 3.6, 1.6, Color(INK, 0.8))
 	var all := [{"id": "auto", "dial": dial.AUTO_AT, "from": ""}]
-	all.append_array(view.places)
+	all.append_array(_places)
+	if view.tuned != _on:                    # a pencil mark where the player was, and will be again
+		var mine: float = dial.angle(view.at)
+		_ray(c, middle, mine, 65.0, 58.0, 1.4, Color(PENCIL, 0.9))
+		for side in [-1.0, 1.0]:
+			c.draw_line((middle + Vector2.from_angle(deg_to_rad(mine - 90.0)) * 65.0) * k, (middle + Vector2.from_angle(deg_to_rad(mine + side * 3.0 - 90.0)) * 61.5) * k, Color(PENCIL, 0.9), 1.4 * k, true)
 	for one in all:
-		var on: bool = one.id == view.tuned
+		var on: bool = one.id == _on
 		_ray(c, middle, dial.angle(one.dial), 76.0, 66.0, 3.0 if on else 2.4, RED if on else GOLD if one.from != "" else INK)
 	for one in _names:
 		var from: String = ""
-		for place in view.places:
+		for place in _places:
 			if place.id == one.id:
 				from = place.from
 		_around(c, one.name, one.angle, 56.0, 12.8, GOLD if from != "" else INK)
-		if one.id == view.tuned:             # not by its colour alone
+		if one.id == _on:                    # not by its colour alone
 			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, GOLD if from != "" else INK)
 			var half := rad_to_deg(_wide("hand", one.name, 12.8) / 2.0 / 56.0) + 1.0
-			c.draw_arc(middle * k, 53.0 * k, deg_to_rad(one.angle - half - 90.0), deg_to_rad(one.angle + half - 90.0), 24, RED, 1.8 * k, true)
+			c.draw_arc(middle * k, (66.0 if _is_below(one.angle) else 53.0) * k, deg_to_rad(one.angle - half - 90.0), deg_to_rad(one.angle + half - 90.0), 24, RED, 1.8 * k, true)
 		if one.id != "auto" and 11.5 * k * pixels >= 12.0:     # on a small screen nobody could read them, and the glass has the number
-			_around(c, "%.1f" % one.dial, one.angle, 43.0, 11.5, INK)
+			_around(c, "%.1f" % one.dial, one.angle, 40.0 if one.id == _on else 43.0, 11.5, INK)
 
 
 func _draw_strips(c: Control) -> void:
@@ -312,11 +326,16 @@ func _ray(c: Control, middle: Vector2, degrees_: float, from: float, to: float, 
 
 
 # Writing along the edge. On the lower half it stands the other way round, so that it can be read there, too.
+# There the words stand on their heads for the dial, so that they can be read.
+static func _is_below(degrees_: float) -> bool:
+	return absf(wrapf(degrees_, -180.0, 180.0)) > 100.0
+
+
 func _around(c: Control, text: String, degrees_: float, radius: float, size_: float, color: Color) -> void:
 	var font: Font = look.fonts.hand
 	var px := _px(size_ * look.size_of("hand"))
 	var whole := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var below := absf(wrapf(degrees_, -180.0, 180.0)) > 100.0
+	var below := _is_below(degrees_)
 	var r := (radius + (7.0 if below else 0.0)) * k
 	var way := -1.0 if below else 1.0
 	var at := -whole / 2.0
@@ -496,7 +515,7 @@ func _draw_glass(c: Control) -> void:
 			_text(c, "glass", _cut("glass", t.why, 11.0, wide - 12.0), Vector2(x, g.position.y + 39.3), 11.0, ink)
 		if t.time != "":
 			if t.why == "":
-				_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.5, soft)
+				_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.6, soft)
 				var from: float = x + look.fonts.glass.get_string_size(t.time, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10.5)).x / k + 5.0
 				var bar := Rect2(from, g.position.y + 34.8, g.end.x - 20.0 - from, 2.0)
 				c.draw_rect(Rect2(bar.position * k, bar.size * k), Color(ink, 0.25))
@@ -731,9 +750,9 @@ func _draw_tip(c: Control) -> void:
 	var by := rect_of(hover)
 	# Beside the radio, so that it never hides what it speaks of.
 	var at := Vector2(_beside(0.0, box.x / k) * k, clampf(by.get_center().y - box.y / 2.0, 0.0, size.y - box.y))
-	c.draw_rect(Rect2(at, box), Color(0.027, 0.039, 0.059, 0.92))
-	c.draw_rect(Rect2(at, Vector2(24.0 * k, 1.6 * k)), Color("6fb0ff"))
-	c.draw_multiline_string(font, at + Vector2(8.0 * k, 5.0 * k + font.get_ascent(px)), tip, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, Color("f0f2f5"))
+	c.draw_rect(Rect2(at + Vector2(0.8, 2.0) * k, box), Color(0, 0, 0, 0.35))
+	_sheet(c, Rect2(at, box), PAPER)
+	c.draw_multiline_string(font, at + Vector2(8.0 * k, 5.0 * k + font.get_ascent(px)), tip, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, DARK)
 
 
 # Where something so wide begins: left of `edge`, or right of the whole tin if the screen ends before that.

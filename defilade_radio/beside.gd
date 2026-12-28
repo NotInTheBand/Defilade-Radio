@@ -20,6 +20,8 @@ var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
+var say := Callable()                 # words.gd: (key, values) -> text in the player's language
+var note := Callable()                # window.gd: (head, body), a slip beside the radio
 var _at := Vector2.INF               # where the radio stands, for this size and screen
 var _for := []
 var _seen: Array[Rect2] = []         # what was in the way in this battle, see `place`
@@ -60,10 +62,10 @@ func is_ours(e: InputEventKey) -> bool:
 		return false
 	var other := _mod_before(now)
 	if other != "":
-		_tell("%s is also the key of the mod %s, which was there first. Choose another key for the radio under F9." % [OS.get_keycode_string(now), other])
+		_tell("note.key_mod", {"key": OS.get_keycode_string(now), "mod": _name_of(other)})
 		return false
 	if _game_uses(e):
-		_tell("The game has an order on %s, so the radio leaves the key alone. Choose another key for the radio under F9." % OS.get_keycode_string(now))
+		_tell("note.key_game", {"key": OS.get_keycode_string(now)})
 		return false
 	return true
 
@@ -119,14 +121,28 @@ func _game_uses(e: InputEventKey) -> bool:
 	return _of_game.has(int(e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode))
 
 
-func _tell(what: String) -> void:
-	if _told.has(what):
+# Once for each key and mod. On the radio's own slip if we have it, or as a message of DefiladeSE's.
+func _tell(key: String, about: Dictionary) -> void:
+	if _told.has([key, about]):
 		return
-	_told[what] = true
+	_told[[key, about]] = true
+	var head := str(say.call(key, about)) if say.is_valid() else "%s belongs to %s" % [about.key, about.get("mod", "the game")]
+	var body := str(say.call(key + ".about", about)) if say.is_valid() else "Choose another key for the radio under F9."
 	if api.has_method("log_warn"):
-		api.log_warn(what)
-	if api.has_method("show_toast"):
-		api.show_toast(what)
+		api.log_warn("%s. %s" % [head, body])
+	if note.is_valid():
+		note.call(head, body)
+	elif api.has_method("show_toast"):
+		api.show_toast("%s. %s" % [head, body])
+
+
+# As players know it.
+func _name_of(id: String) -> String:
+	var se: Variant = api.get_se() if api.has_method("get_se") else null
+	var mods: Variant = se.get("mods") if is_instance_valid(se) else null
+	var one: Variant = mods.get(id) if mods is Dictionary else null
+	var about: Variant = one.get("manifest") if one is Dictionary else null
+	return about.name.left(40) if about is Dictionary and about.get("name") is String and about.name != "" else id
 
 
 # --- The place -------------------------------------------------------------------------------------------

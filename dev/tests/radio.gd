@@ -409,6 +409,21 @@ func test_mission() -> void:
 	radio._do("turn_to", 45.0)
 	await wait(0.2)
 	check(take.answer() == "no" and state.call() == "given", "who turns the knob takes the radio back")
+	radio._do("let it", null)
+	var number := 100
+	for locked in [false, true]:
+		take.widget("locked" if locked else "shown")
+		number += 1
+		write("ask.json", {"number": number, "at": Time.get_unix_time_from_system(), "do": "tune", "playlist": "auto" if locked else "ambience"})
+		var tuned: String = radio.stations.tuned
+		await until(func() -> bool: return radio._heard_ask == number)
+		if locked:
+			check(take.answer() == "yes" and radio.stations.tuned == tuned, "locked: a station from the manager's page changes nothing")
+		else:
+			check(take.answer() == "no" and radio.stations.tuned == "ambience", "a station from the manager's page takes it back, too")
+			radio._do("let it", null)
+	take.widget("shown")
+	radio._do("take back", null)
 	take.end(); check(not radio.desk.can_give(), "over: nothing of the mission stays")
 	take = there.take_over(how); radio._do("let it", true)
 	check(radio.desk.rule == "always" and se.settings["defilade_radio/missions"] == "Always let them", "for every mission: the setting under F9 says so"); take.end()
@@ -503,9 +518,13 @@ func test_rough() -> void:
 	var gone := Game.new(); se.game = gone; gone.free()
 	await wait(0.5)
 	check(true, "the game's main object deleted: still running")
+	radio.stations.tuned = radio.stations.AUTO; radio.window._notes.clear(); radio.window.tin.paper = ""
 	var other := Node.new(); add_child(other); se.game = other; se.log.clear()
 	await wait(0.5)
 	check(se.log.size() == 1 and "cfg" in se.log[0], "an update took names away: said once (%s)" % [se.log])
+	var told: Array = ([radio.window.tin.note] if radio.window.tin.paper == "note" else [] as Array) + radio.window._notes
+	told = told.map(func(one: Dictionary) -> String: return one.head)
+	check(told == [radio.words.say("note.auto_off")], "and so does the radio on the screen, once: %s" % [told])
 	se.log.clear()
 	se.game = game
 

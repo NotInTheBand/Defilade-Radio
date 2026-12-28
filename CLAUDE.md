@@ -81,9 +81,3 @@ What passes there worked in a made-up game. Say so, and never that it works in D
 - Texts say only what was tried, and where. Plain words, no long dashes.
 - Version: 0.1.0 until it is published, then the smallest step each time.
 - Licence: GPL 3.0 only. `defilade_radio/LICENSE` is a copy of `LICENSE`.
-
-## Checks
-
-`godot --path dev/window` shows the window without game and music, `-- --pictures=<folder>` saves a picture of each state, and `-- --try` presses everything (`dev/check.py` does that, too). After a change to `window/`, look at the pictures, also with `--resolution 1280x720`.
-
-`godot --headless --script dev/tests/stations.gd` tries the dial, Auto, the order of songs and what is remembered, in about a second, with Godot 4.7.1. Every line has to say `ok`. Run it after a change to `stations.gd`, `tuner.gd` or `kept.gd`. It knows no sound and no game.
