@@ -129,3 +129,30 @@ func test_music_of_others() -> void:
 	check(await until(func() -> bool: return radio.player.mute_to == 0.0), "in a battle nobody is asked")
 	se.mods.erase("another")
 	stop_radio()
+
+
+## Switched on in a running game, by our manager or under F9, the radio still hears a key after the mods that go first in a normal start.
+func test_started_late() -> void:
+	var ids := {"early": 10, "with_page": 100}
+	for id: String in ids:
+		var dir := OS.get_user_data_dir().path_join("late").path_join(id)
+		DirAccess.make_dir_recursive_absolute(dir)
+		FileAccess.open(dir.path_join("mod.json"), FileAccess.WRITE).store_string(JSON.stringify({"id": id, "name": id, "version": "1", "priority": ids[id]}))
+		FileAccess.open(dir.path_join("main.gd"), FileAccess.WRITE).store_string(
+				"extends Node\nvar open := false\nvar heard := 0\nfunc _input(e: InputEvent) -> void:\n" +
+				"\tif open and e is InputEventKey:\n\t\theard += int(e.pressed)\n\t\tget_viewport().set_input_as_handled()\n")
+		check(se.start(dir) != null, "%s starts" % id)
+	var page: Node = se.mods.with_page.instance
+	start_radio()
+	await until(func() -> bool: return radio.player.song != "")
+	check(se.mods.early.instance.get_index() < radio.get_index() and radio.get_index() < page.get_index(), "the radio stands where a normal start puts it")
+	var was: bool = radio.window.is_open
+	page.open = true
+	await _tap(KEY_J)
+	await wait(0.2)
+	check(page.heard == 1 and radio.window.is_open == was, "J belongs to the open page")
+	page.open = false
+	await _tap(KEY_J)
+	await wait(0.2)
+	check(page.heard == 1 and radio.window.is_open != was, "and to the radio once that is closed")
+	stop_radio()

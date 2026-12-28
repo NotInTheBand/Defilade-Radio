@@ -29,6 +29,7 @@ var _seen: Array[Rect2] = []         # what was in the way in this battle, see `
 
 func setup(the_api: Object) -> void:
 	api = the_api
+	_hear_in_turn()
 	if ResourceLoader.exists(HOTKEYS):
 		var s: Variant = load(HOTKEYS)
 		if s is GDScript and "stamp" in s and s.has_method("ids") and s.has_method("slots"):
@@ -38,6 +39,35 @@ func setup(the_api: Object) -> void:
 	if api.has_method("register_hotkey"):
 		api.register_hotkey(ACTION, KEY_J, "Radio", Callable())
 	choose(str(api.register_setting("key", {"type": "choice", "label": "Key for the radio", "options": ["J", "I", "O", "Insert"], "default": "J"})))
+
+
+# Whoever stands last hears a key first. Started late (switched on under F9, or by our manager), the radio would hear its key before
+# mods that go first in a normal start, and take it from a page of theirs. So it goes to where it stands then.
+func _hear_in_turn() -> void:
+	var se: Variant = api.get_se() if api.has_method("get_se") else null
+	var mods: Variant = se.get("mods") if is_instance_valid(se) else null
+	if not mods is Dictionary:
+		return
+	var ours: Variant = null
+	for one: Variant in mods.values():
+		if one is Dictionary and is_same(one.get("api"), api):
+			ours = one
+	var node: Variant = ours.get("instance") if ours != null else null
+	if not is_instance_valid(node) or not node is Node or node.get_parent() == null:
+		return
+	var at: int = node.get_index()
+	for one: Variant in mods.values():
+		var other: Variant = one.get("instance") if one is Dictionary else null
+		if is_instance_valid(other) and other is Node and other.get_parent() == node.get_parent() and _place_in_line(one) > _place_in_line(ours):
+			at = mini(at, other.get_index())
+	if at < node.get_index():
+		node.get_parent().move_child(node, at)
+
+
+static func _place_in_line(one: Dictionary) -> float:
+	var about: Variant = one.get("manifest")
+	var place: Variant = about.get("priority", 100) if about is Dictionary else 100
+	return float(place) if place is float or place is int else 100.0
 
 
 # --- The key --------------------------------------------------------------------------------------------
