@@ -38,7 +38,7 @@ Ask the person for the names of their sound files if you don't know them, and ne
 ```json
 { "id": "my_station", "name": "My station", "version": "0.1.0", "author": "you",
   "description": "A station for Defilade - Radio.", "requires": ["defilade_radio"],
-  "battle_process": "works" }
+  "battle_process": "works", "lobby_mods": "visual" }
 ```
 
 `radio_station.json` beside it:
@@ -56,6 +56,8 @@ Ask the person for the names of their sound files if you don't know them, and ne
 ```
 
 `"battle_process": "works"` tells DefiladeSE that your mod works with solo battles in a program of their own. A mod without code always does. With code it is a promise: write it only after a try.
+
+`"lobby_mods": "visual"` tells our mod manager's modded lobbies that nobody else needs this mod. Without it, the mod counts as needed by everybody, and whoever joins such a lobby is told that it's missing. Write it only if your mod changes nothing but picture and sound: one that also changes the battle must not claim it. The same goes for mods with code.
 
 A mod with code may have this file, too, and then needs no `add_station`. `format` is always 1. `dial` is a wish from 30.0 to 87.5 in steps of 0.5, and may be left out. A song is a file inside the mod's folder, or an object with `file`, `title`, `artist`, `gain`, `from` and `to`.
 
