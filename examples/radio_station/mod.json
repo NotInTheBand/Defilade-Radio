@@ -1,0 +1,8 @@
+{
+	"id": "radio_station",
+	"name": "Radio example: station",
+	"version": "0.1.0",
+	"author": "you",
+	"description": "A station for Defilade - Radio, without a line of code.",
+	"requires": ["defilade_radio"]
+}

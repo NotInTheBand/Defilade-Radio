@@ -8,19 +8,17 @@ const HOTKEYS := "res://scripts/core/hotkeys.gd"
 const MODIFIERS := KEY_MASK_SHIFT | KEY_MASK_ALT | KEY_MASK_CTRL
 const MARGIN := 24.0                 # to the edge of the screen: at the very edge the mouse moves the camera
 const GAP := 12.0                    # to what others have there
-const MOST_PLACES := 8               # of one mod
 const MOST := 3000                   # nodes of other mods in one look for their music
 const MARK := "glass_ui_skip"        # Glass UI (Nexus Mods) leaves whatever has it as it is
 
 var api: Object
 var key: int = KEY_J
+var kept_free := Callable()           # gives the places that other mods want to keep free, a list of Rect2 (`kept_free` in api/desk.gd)
 
 var _hotkeys: Variant = null         # the game's own keys
 var _stamp := -1
 var _of_game := {}                   # the keys with an order of the game on them
 var _told := {}
-var _aside := {}                     # mod -> the places it wants to keep free
-var _all_of_it := {}                 # mods that fill the screen
 var _at := Vector2.INF               # where the radio stands, for this size and screen
 var _for := [Vector2.ZERO, Vector2.ZERO]
 
@@ -136,8 +134,8 @@ func _tell(what: String) -> void:
 ## stands where it covers least.
 func place(size: Vector2, screen: Vector2, game: Variant = null) -> Vector2:
 	var taken := _panels(game)
-	for places in _aside.values():
-		taken.append_array(places)
+	if kept_free.is_valid():
+		taken.append_array(kept_free.call())
 	if _for[0] == size and _for[1] == screen and _at != Vector2.INF and _covered(Rect2(_at, size), taken) == 0.0:
 		return _at
 	_for = [size, screen]
@@ -186,34 +184,6 @@ static func _panels(game: Variant) -> Array[Rect2]:
 			if r is Rect2 and r.has_area():
 				out.append(r)
 	return out
-
-
-## Another mod needs the screen: true for all of it (Gods Eye View, an editor), or a list of Rect2 that it wants to keep free, such as its list of
-## goals. false or [] when it is over. The music goes on. False if `what` is none of these.
-func make_room(who: String, what: Variant) -> bool:
-	if what is bool:
-		if what:
-			_all_of_it[who] = true
-		else:
-			_all_of_it.erase(who)
-			_aside.erase(who)
-		return true
-	if not what is Array:
-		return false
-	var places: Array[Rect2] = []
-	for r in what.slice(0, MOST_PLACES):
-		if r is Rect2 and r.is_finite() and r.has_area():
-			places.append(r)
-	_all_of_it.erase(who)
-	_aside.erase(who)
-	if not places.is_empty():
-		_aside[who] = places
-	return places.size() == what.size()
-
-
-## Whether the radio puts itself away for now.
-func has_to_make_room() -> bool:
-	return not _all_of_it.is_empty()
 
 
 ## So that mods which restyle every window leave ours as it is.

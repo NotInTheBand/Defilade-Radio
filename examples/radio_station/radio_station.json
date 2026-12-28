@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Example station",
+  "dial": 71.5,
+  "songs": [
+    { "file": "music/first.wav", "title": "The first one", "artist": "Nobody" },
+    "music/second.wav"
+  ]
+}

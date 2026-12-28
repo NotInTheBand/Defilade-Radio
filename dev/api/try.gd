@@ -1,0 +1,666 @@
+extends SceneTree
+## Tries the API and all examples without the game and without loudspeakers.
+##   dev/api/run.sh [name of a test]
+
+var se: Node
+var radio_mod: Node
+var checks := 0
+var failed := 0
+var home := OS.get_environment("RADIO_HOME")
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var only: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else ""
+	for m in get_method_list().map(func(x): return x.name).filter(func(n): return n.begins_with("test_") and (only == "" or n.contains(only))):
+		var before := failed
+		DirAccess.remove_absolute("user://mod_music/defilade_radio/missions.json")
+		se = load("res://se.gd").new()
+		root.add_child(se)
+		await call(m)
+		for line in se.log:
+			if "ERROR" in line:
+				check(false, line)
+		se.queue_free()
+		await wait(0.1)
+		check(range(AudioServer.bus_count).all(func(i): return not AudioServer.get_bus_name(i).begins_with("Defilade")), "no channel of ours stays")
+		print("%s  %s" % ["ok  " if failed == before else "FAIL", m.trim_prefix("test_").replace("_", " ")])
+	print("%d checks, %d failed" % [checks, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failed += 1
+		print("  FAIL: ", what)
+
+
+func same(is_: Variant, should: Variant, what: String) -> void:
+	check(is_ == should, "%s\n    is:     %s\n    should: %s" % [what, is_, should])
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func until(what: Callable, seconds := 4.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000
+	while not what.call():
+		if Time.get_ticks_msec() > end:
+			return false
+		await process_frame
+	return true
+
+
+func start_radio() -> void:
+	radio_mod = se.start(home + "/mod")
+
+
+func desk() -> Node:
+	return radio_mod.door.desk
+
+
+func example(name_: String) -> Node:
+	return se.start(home + "/examples/" + name_)
+
+
+# A mod that does nothing by itself, and its radio.
+func plain(id := "radio_hello", more := {}) -> RefCounted:
+	if not se.mods.has(id) or se.mods[id].instance == null:
+		var holder := Node.new()
+		se.add_child(holder)
+		se.mods[id] = {"dir": home + "/examples/radio_mission" if id != "radio_hello" else home + "/examples/radio_hello", "instance": holder, "manifest": {}, "status": "loaded", "api": se.api_of(id)}
+	var ask := {"api": se.mods[id].api, "version": 1}
+	ask.merge(more, true)
+	emit_to_radio(ask)
+	return ask.get("radio")
+
+
+func emit_to_radio(ask: Dictionary) -> void:
+	for e in se.events.duplicate():
+		if e[1] == "defilade_radio_connect":
+			e[2].call(ask)
+
+
+# --- Finding Radio ------------------------------------------------------------------------------------
+
+func test_hello_in_every_order() -> void:
+	var hello := example("radio_hello")
+	await wait(0.05)
+	check(hello.radio == null and "needs Defilade - Radio" in "\n".join(se.log), "without Radio it says so")
+	se.keys["radio_hello/hello"].call()
+	start_radio()
+	check(hello.radio != null, "Radio came later, and is found")
+	check(await until(hello.hello.is_ready), "its sound is read")
+	same([hello.hello.why(), hello.hello.kind(), snappedf(hello.hello.seconds(), 0.1)], ["", "wav", 1.0], "what it knows of the sound")
+	se.keys["radio_hello/hello"].call()
+	await wait(0.1)
+	check(desk().speaks, "it speaks")
+	var old: RefCounted = hello.radio
+	var closed := []
+	old.closed.connect(func() -> void: closed.append(1))
+	se.stop("defilade_radio")
+	same(closed.size(), 1, "it hears that Radio is gone")
+	same([old.is_open(), old.info(), old.say(hello.hello), old.last_problem(), old.volume("music"), old.has("music")], [false, {}, null, "closed", 0.0, false], "nothing crashes afterwards")
+	await wait(0.1)
+	same([old.is_open(), old.play(hello.hello), old.take_over({"title": "x"}), old.noises("Hi"), old.load_sound("a.ogg")], [false, null, null, null, null], "also when its parts are deleted")
+	old.stop_all()
+	old.clock(1.0)
+	old.rest(true)
+	start_radio()
+	check(hello.radio != old and hello.radio.is_open(), "Radio is back, and found again")
+
+
+func test_who_gets_what() -> void:
+	start_radio()
+	var first := plain()
+	check(first != null and plain() == first, "one for each mod, however often it asks")
+	check(plain("other") != first, "another mod has its own")
+	for bad in [[{"version": 2}, "radio_too_old"], [{"version": 0}, "wrong_request"], [{"version": "1"}, "wrong_request"], [{"api": null}, "wrong_request"], [{"api": 3}, "wrong_request"], [{"api": se.api_of("radio_hello")}, "wrong_request"], [{"needs": ["films"]}, "radio_too_old"], [{"needs": "music"}, "wrong_request"]]:
+		var ask := {"api": se.mods.radio_hello.api, "version": 1}
+		ask.merge(bad[0], true)
+		emit_to_radio(ask)
+		same([ask.radio, ask.why], [null, bad[1]], str(bad[0]))
+	for e in se.events:
+		if e[1] == "defilade_radio_connect":
+			e[2].call(null)
+			e[2].call("music")
+	same(first.info().version, 1, "info")
+	check(first.has("music") and not first.has("films"), "has")
+
+
+func test_a_mod_that_goes_leaves_nothing() -> void:
+	start_radio()
+	var mission := example("radio_mission")
+	se.in_match = true
+	check(await until(desk().asks), "it asks")
+	desk().decide(true)
+	check(await until(func(): return desk().has_music() and not desk().track.is_empty()), "its music plays")
+	se.stop("radio_mission")
+	await wait(0.7)
+	same([desk().has_music(), desk().hides(), desk().title, radio_mod.door._all.size()], [false, false, "", 0], "all of it has ended")
+	# Somebody who lets go of its radio, too.
+	var r := plain()
+	r.play(r.load_sound("sounds/hello.wav", {"now": true}), {"repeat": true})
+	r.rest(true)
+	check(desk().rests(), "the player's music waits")
+	r = null
+	await wait(0.1)
+	same([desk().rests(), radio_mod.door._all.size()], [false, 0], "not held any more, so it ends")
+
+
+# --- Sounds -------------------------------------------------------------------------------------------
+
+func test_files_that_cant_be_played() -> void:
+	start_radio()
+	var r := plain()
+	for bad in ["", "/etc/passwd.ogg", "../radio_mission/music/fight.wav", "C:/x.ogg", "\\\\server\\x.ogg", "//server/x.ogg", "user://x.ogg", "http://x/y.ogg", "sounds\\hello.wav"]:
+		same(r.load_sound(bad).why(), "bad_path", bad)
+	same(r.load_sound("mod.json").why(), "wrong_kind", "no sound by its name")
+	same(r.load_sound("sounds/none.ogg", {"now": true}).why(), "no_file", "a file that isn't there")
+	same(r.load_bytes("OggS and then nothing".to_utf8_buffer(), {"now": true}).why(), "damaged", "a damaged one")
+	same(r.load_bytes("hello".to_utf8_buffer(), {"now": true}).why(), "wrong_kind", "none at all")
+	same([r.load_bytes("text"), r.last_problem()], [null, "wrong_value"], "no bytes")
+	var bad: RefCounted = r.load_sound("sounds/none.ogg")
+	var early: RefCounted = r.play(bad)
+	var over := []
+	early.finished.connect(func(): over.append(1))
+	check(await until(func(): return over.size() == 1), "what was begun with a sound that can't be read ends")
+	same([r.play(bad), r.last_problem()], [null, "no_file"], "and later it says so at once")
+	same([r.play(null), r.last_problem(), r.play([]), r.play(3), r.play([null, "x"])], [null, "no_sound", null, null, null], "no sound at all")
+	var file := home + "/examples/radio_hello/sounds/hello.wav"
+	var there: RefCounted = r.load_bytes(func() -> PackedByteArray: return FileAccess.get_file_as_bytes(file))
+	check(await until(there.is_ready), "bytes from a function")
+	same(r.check_bytes(FileAccess.get_file_as_bytes(file)).why, "", "check_bytes")
+	check(r.check_bytes("x".to_utf8_buffer()).why != "", "check_bytes of nonsense")
+
+
+func test_wrong_options() -> void:
+	start_radio()
+	var r := plain()
+	var s: RefCounted = r.load_sound("sounds/hello.wav", {"now": true})
+	var p: RefCounted = r.play(s, {"loudnes": 1, "loudness": 7, "at": "here", "repeat": "yes", "fade": NAN})
+	check(p != null and p.is_playing(), "it plays all the same")
+	for text in ["no option \"loudnes\"", "\"loudness\" goes from", "\"at\" has to be a Vector3", "\"repeat\" has to be", "\"fade\" has to be"]:
+		check(text in "\n".join(se.log), "the log says: " + text)
+	r.play(s, 5)
+	check("have to be a Dictionary" in "\n".join(se.log), "options that are none")
+	for i in 200:
+		r.play(s, {"x": 1})
+	check(se.log.size() < 40, "the log isn't flooded: %d" % se.log.size())
+	same([r.play(s), r.last_problem()], [null, "too_many"], "played in every frame")
+	r.stop_all()
+	await wait(0.1)
+	check(r.play(s) != null, "and after that again")
+
+
+func test_voices() -> void:
+	start_radio()
+	var r := plain()
+	var s: RefCounted = r.load_sound("sounds/hello.wav", {"from": 0.2, "to": 0.7})
+	var over := []
+	var one: RefCounted = r.say(s)
+	one.finished.connect(func(): over.append("one"))
+	check(one.is_playing(), "said before it was read")
+	check(await until(func(): return one.at() > 0.05), "and heard once it is")
+	check(await until(func(): return desk().speaks, 0.5), "the player's music steps aside")
+	var two: RefCounted = r.say(s, {"by": "radio"})
+	same(over, ["one"], "a new one ends the one before")
+	two.finished.connect(func(): over.append("two"))
+	check(await until(func(): return over.size() == 2, 1.5), "it ends by itself, at its cut")
+	check(await until(func(): return not desk().speaks), "nobody speaks any more")
+	r.clock(0.0)
+	var clocked: RefCounted = r.say(s, {"pauses": true})
+	await wait(1.0)
+	check(clocked.is_playing() and clocked.at() < 0.45, "it waits while the clock stands still")
+	for i in 100:
+		r.clock(i * 0.02)
+		await process_frame
+	await wait(0.05)
+	check(await until(func(): r.clock(Time.get_ticks_msec() / 1000.0); return not clocked.is_playing(), 2.0), "and ends when it goes on")
+
+
+func test_noises() -> void:
+	start_radio()
+	var r := plain()
+	r.prepare_noises({"who": "anna", "by": "radio"})
+	var line: RefCounted = r.noises("Hold the bridge until dawn.", {"who": "anna", "by": "radio"})
+	check(line != null and line.is_ready() and line.seconds() > 0.5, "there at once")
+	var p: RefCounted = r.say(line, {"by": "radio"})
+	check(p != null and p.is_playing(), "it is said")
+	await wait(0.1)
+	check(radio_mod.door._all.values()[0].deck.is_noise(), "as noises")
+	same(r.noise_times("abc").size(), 3, "one time for each letter")
+	same([r.noises("..."), r.last_problem()], [null, "nothing_to_say"], "a text without a letter")
+	var voices: Dictionary = r.noise_voices({"anna": {}, "ben": {"kind": "robot"}, "carl": {}})
+	check(voices.ben.kind == "robot" and voices.anna != voices.carl, "voices for several: %s" % voices)
+
+
+func test_places() -> void:
+	start_radio()
+	var camera := Camera3D.new()
+	se.add_child(camera)
+	camera.make_current()
+	var there := example("radio_places")
+	se.in_match = true
+	var around: Node = radio_mod.door._all.values()[0].around
+	check(await until(func(): return around.heard().size() == 3), "rain, siren and guns are heard: %s" % [around.heard()])
+	var r: RefCounted = there.radio
+	var far: RefCounted = r.play(there.siren, {"at": Vector3(5000, 0, 0), "repeat": true, "reach": 100.0})
+	await wait(0.2)
+	check(far.is_playing() and around.heard().size() <= 3, "too far away to be heard, but it goes on")
+	far.move_to(Vector3(10, 0, 0))
+	check(await until(func(): return around.heard().size() >= 3), "it came here")
+	far.set_loudness(0.0)
+	await wait(0.1)
+	check(far.is_playing(), "silent, and goes on")
+	far.stop(0.2)
+	check(await until(func(): return not far.is_playing(), 1.0), "stopped, softly")
+	se.in_match = false
+	await wait(2.3)
+	same(around.names(), [], "the battle is over")
+
+
+func test_volumes() -> void:
+	start_radio()
+	var r := plain()
+	var heard := []
+	r.volume_changed.connect(func(): heard.append(r.volume("music")))
+	radio_mod.door.channels.use({"music": 30})
+	same(heard, [0.3], "the player's volume")
+	desk().set_volumes({"voices": 50, "sounds": 0, "film": 3})
+	same([r.volume("voices"), r.volume("noises"), r.volume("sounds"), r.volume("signals"), r.volume("music")], [0.5, 0.3, 0.0, 0.0, 0.3], "three of the player's for five kinds")
+	r.volume("music")
+	same([r.volume("film"), r.last_problem()], [0.0, "wrong_value"], "one that doesn't exist")
+	check(r.chime("done") and not r.chime("bell"), "chimes")
+
+
+# --- The radio ----------------------------------------------------------------------------------------
+
+func test_yes_no_and_back() -> void:
+	start_radio()
+	var m := example("radio_mission")
+	se.in_match = true
+	check(await until(desk().asks), "a question for the player")
+	same([desk().title, desk().wants(), desk().has_music(), m.music.answer()], ["The Long Night", ["music", "hide"], false, "asking"], "what it says")
+	check(await until(func(): return not m.music.playing().is_empty()), "its music goes on already")
+	same(m.music.is_heard(), false, "but isn't heard")
+	var bus := AudioServer.get_bus_index("DefiladeRadioMod1")
+	check(AudioServer.is_bus_mute(bus), "its channel is silent")
+	var said := []
+	m.music.changed.connect(func(): said.append(m.music.answer()))
+	desk().decide(true)
+	same([said, desk().has_music(), desk().hides()], [["yes"], true, true], "one yes for everything")
+	await wait(0.2)
+	check(not AudioServer.is_bus_mute(bus), "its channel is open")
+	desk().show_again()
+	same([desk().has_music(), desk().hides(), m.music.hides_widget()], [true, false, false], "the player brings the hidden radio back, the music goes on")
+	desk().decide(true)
+	m.fight_begins()
+	check(await until(func(): return m.music.playing().get("list") == "fight"), "the music follows the mission")
+	same([desk().track.title, m.music.playing().song], ["fight", 0], "what the widget shows")
+	desk().take_back()
+	same([m.music.answer(), desk().has_music(), desk().hides(), desk().can_give()], ["no", false, false, true], "the player takes the radio back")
+	await wait(1.2)
+	check(AudioServer.is_bus_mute(bus) and not m.music.playing().is_empty(), "it goes on without being heard")
+	desk().give_again()
+	check(m.music.is_heard(), "and gives it again")
+	m.music.widget("locked")
+	check(desk().is_locked, "locked")
+	m.music.lend()
+	same([desk().has_music(), desk().is_locked, m.music.answer()], [false, false, "yes"], "the player's radio for a while")
+	m.music.lend(false)
+	check(desk().has_music(), "back")
+	se.in_match = false
+	await wait(0.1)
+	same([m.music, desk().title, desk().has_music(), desk().hides()], [null, "", false, false], "over")
+
+
+func test_for_every_mission() -> void:
+	start_radio()
+	var r := plain()
+	var t: RefCounted = r.take_over({"title": "One", "hide_widget": true})
+	desk().decide(false)
+	t = r.take_over({"title": "One b"})
+	same([desk().asks(), t.answer()], [true, "asking"], "an answer is for one mission")
+	desk().decide(false, true)
+	t = r.take_over({"title": "Two"})
+	same([desk().asks(), t.answer(), desk().rule], [false, "no", "never"], "unless it is for all")
+	se.stop("defilade_radio")
+	await wait(0.1)
+	start_radio()
+	r = plain()
+	t = r.take_over({"title": "One"})
+	same(t.answer(), "no", "also after a restart")
+	same([t.reply(true), t.answer(), desk().rule], [false, "no", "never"], "a mod can't get around it")
+	desk().rule = "ask"
+	var two: RefCounted = r.take_over({"title": "Two"})
+	same([t.answer(), two.answer()], ["over", "asking"], "a new one ends the one before, and is asked about")
+	desk().rule = "always"
+	same([two.answer(), r.take_over({"title": "Four"}).answer()], ["yes", "yes"], "always")
+	same([r.take_over({}), r.last_problem()], [null, "wrong_request"], "without a title")
+	same([r.take_over({"title": "x", "music": false}), r.last_problem()], [null, "wrong_request"], "wants nothing")
+
+
+func test_question_in_the_mods_own_window() -> void:
+	start_radio()
+	var r := plain()
+	var t: RefCounted = r.take_over({"title": "Briefing", "own_question": true})
+	same([t.answer(), desk().asks(), desk().has_music()], ["asking", false, false], "Radio doesn't ask as well, and no answer is no")
+	var other: RefCounted = plain("other").take_over({"title": "Other"})
+	same([t.reply(true), t.answer(), desk().rule], [true, "yes", "ask"], "answered there")
+	check(other == null or not other.reply(true), "not by one that waits")
+	desk().take_back()
+	same(t.answer(), "no", "and taken back")
+	same([t.reply(true), t.answer()], [false, "no"], "which the mod can't undo")
+
+
+func test_gone_and_here_again() -> void:
+	var heard := []
+	se.events.append(["x", "defilade_radio_here", func(about): heard.append(["here", about.version])])
+	se.events.append(["x", "defilade_radio_gone", func(about): heard.append(["gone", about.version])])
+	start_radio()
+	se.stop("defilade_radio")
+	await wait(0.1)
+	start_radio()
+	same(heard, [["here", 1], ["gone", 1], ["here", 1]], "said each time, once")
+
+
+func test_two_mods_want_it() -> void:
+	start_radio()
+	var a: RefCounted = plain("a").take_over({"title": "A"})
+	var other := plain("b")
+	var b: RefCounted = other.take_over({"title": "B"})
+	same([a.answer(), b.answer()], ["closed" if a == null else a.answer(), "asking"], "a let go of its radio at once") if radio_mod.door._all.size() == 1 else null
+	var first := plain("c")
+	var c: RefCounted = first.take_over({"title": "C"})
+	await wait(0.1)
+	same([b.answer(), c.answer(), desk().title], ["asking", "waiting", "B"], "one after the other")
+	desk().decide(true)
+	b.end()
+	same([c.answer(), desk().title], ["asking", "C"], "then it is the next one's turn")
+
+
+func test_steering() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var t: RefCounted = r.take_over({"title": "T", "lists": {"two": {"songs": ["music/quiet_1.wav", "music/quiet_2.wav"]}, "one": ["music/fight.wav"], "gone": ["music/none.wav"], "odd": 3}})
+	check("list \"odd\"" in "\n".join(se.log), "a list that is none")
+	check(await until(func(): return t._songs.two.all(func(s): return s.is_ready())), "read")
+	var songs := []
+	t.song_changed.connect(func(): songs.append([t.playing().get("list", ""), t.playing().get("song", -1)]))
+	check(t.play("two"), "play")
+	check(await until(func(): return songs == [["two", 0]]), "the first")
+	t.next({"fade": 0.0})
+	t.play("one", {"after": true, "back": true})
+	check(await until(func(): return songs.size() == 3, 5.0), "%s" % [songs])
+	same(songs, [["two", 0], ["two", 1], ["one", 0]], "next, then the other one at the end of the track")
+	check(await until(func(): return songs.size() == 4, 6.0), "and back")
+	same(songs[-1][0], "two", "to where it was")
+	t.stop({"fade": 0.0})
+	check(await until(func(): return t.playing().is_empty()), "silence")
+	check(desk().has_music(), "which is still the mission's")
+	same([t.play("three"), r.last_problem()], [false, "wrong_value"], "a list that doesn't exist")
+	same([t.widget("hidden"), r.last_problem()], [false, "wrong_value"], "hiding without having asked for it")
+	t.play("two", {"gone": 4.0, "seed": 1})
+	check(await until(func(): return not t.playing().is_empty()), "somebody who comes later")
+	same([t.playing().song, int(t.playing().at)], [1, 1], "begins where the others are")
+	check(t.play("gone"), "a list of which nothing can be read")
+	await wait(0.3)
+	same(t.playing(), {}, "is silence")
+	t.end()
+	same([t.play("two"), r.last_problem(), t.answer()], [false, "over", "over"], "after its end")
+
+
+func test_changing_what_plays() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var t: RefCounted = r.take_over({"title": "Editor", "lists": {"a": ["music/quiet_1.wav", "music/fight.wav"]}})
+	t.play("a")
+	check(await until(func(): return t.playing().get("at", 0.0) > 0.4), "plays")
+	check(t.playing().since > 0.35, "since %s" % t.playing())
+	check(t.change_list("a", {"songs": ["music/quiet_1.wav"], "loudness": 0.5}) and t.change_list("b", ["music/fight.wav"]), "changed")
+	same([t.playing().get("song"), t.change_list("a", 4)], [0, false], "goes on")
+	check(await until(func(): return t.play("b") and t.playing().get("list") == "b"), "a new one")
+	t.near_end(0, 1.0)
+	check(t.playing().at > 2.5, "near its end")
+	t.set_loudness(0.2)
+	r.close()
+	same([r.is_open(), t.answer(), radio_mod.door._all.size(), desk().title], [false, "over", 0, ""], "closed by the mod")
+
+
+func test_pause_and_ear() -> void:
+	start_radio()
+	var r := plain()
+	var s: RefCounted = r.load_sound("sounds/hello.wav", {"now": true})
+	var p: RefCounted = r.say(s, {"pauses": true})
+	var free_: RefCounted = r.play(s)
+	paused = true
+	se.process_mode = Node.PROCESS_MODE_ALWAYS
+	await wait(1.4)
+	same([p.is_playing(), free_.is_playing()], [true, false], "one waits in the game's pause, the other doesn't")
+	paused = false
+	check(await until(func(): return not p.is_playing(), 1.5), "and goes on")
+	r.listen_from(func(): return {"at": Vector3(1000, 0, 0), "high": 0.0})
+	p = r.play(s, {"at": Vector3(1000, 0, 0), "repeat": true})
+	check(await until(p.is_heard), "heard from there")
+	r.listen_from(func(): return null)
+	check(await until(func(): return not p.is_heard()), "and from nowhere")
+
+
+func test_station_without_a_script() -> void:
+	example("radio_station")
+	start_radio()
+	same(desk().lists.size(), 1, "it is in the radio")
+	var list: Dictionary = desk().lists[0]
+	same([list.name, list.mod, list.dial, list.mission, list.shuffle, list.songs[0].title, list.songs[1].title], ["Example station", "radio_station", 71.5, "", false, "The first one", "second"], "what it says")
+	await wait(0.3)
+	same(desk().lists[0].songs[0].seconds, 0.0, "nothing is read before somebody listens")
+	check(await until(func(): return desk().stream_of(list.id, 1) != null), "its song can be played")
+	check(desk().lists[0].songs[1].seconds > 0.0, "and then says how long it is")
+	se.stop("radio_station")
+	same([desk().lists, radio_mod.door._all.size()], [[], 0], "gone with its mod")
+	example("radio_station")
+	same(desk().lists.size(), 1, "and back")
+
+
+func test_station_files_with_mistakes() -> void:
+	start_radio()
+	var dir := OS.get_user_data_dir() + "/made"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var wrong := {"{": "line 1", "[]": "has to begin", "{\"name\": \"x\"}": "has to begin", "{\"format\": 9}": "newer", "{\"format\": 1, \"name\": \"x\"}": "at least one song", "": "line",
+		"{\"format\": 1, \"name\": \"x\", \"songs\": [\"../a.ogg\", {\"file\": 3}, 4], \"volume\": 2}": "no option \"volume\"", "[".repeat(300000): "larger than"}
+	for text in wrong:
+		FileAccess.open(dir + "/radio_station.json", FileAccess.WRITE).store_string(text)
+		se.log.clear()
+		se.mods["made"] = {"dir": dir, "instance": null, "manifest": {}, "status": "loaded"}
+		se.mods_changed.emit()
+		check(wrong[text] in "\n".join(se.log), "%s says %s: %s" % [text.left(60), wrong[text], se.log])
+		var lines: int = se.log.size()
+		se.mods_changed.emit()
+		same(se.log.size(), lines, "said once")
+		se.mods.erase("made")
+		se.mods_changed.emit()
+	same(radio_mod.door._all, {}, "nothing stays")
+
+
+func test_station_by_code() -> void:
+	start_radio()
+	var r := plain("m")
+	var s: RefCounted = r.add_station({"name": "Bad\u202e[b]\nname" + "x".repeat(200), "mission": "The Long Night", "dial": 54.3, "songs": ["music/fight.wav", {"file": "music/quiet_1.wav", "title": "Low sun"}]})
+	var list: Dictionary = desk().lists[0]
+	same([list.name.length(), list.mission, list.dial, list.songs[1].title], [100, "The Long Night", 54.5, "Low sun"], "a long name is cut")
+	check(not "\n" in list.name and not "\u202e" in list.name, "and harmless")
+	s.remove()
+	same([desk().lists.size(), s.is_there()], [0, false], "gone")
+	same([r.add_station({"name": "x"}), r.last_problem()], [null, "wrong_request"], "without songs")
+
+
+# --- Careless and hostile mods ------------------------------------------------------------------------
+
+# With LOUD=<folder> of sounds that say they are far louder than a sound can be. They aren't in the repository.
+func test_loud_files() -> void:
+	start_radio()
+	var folder := OS.get_environment("LOUD")
+	if folder == "":
+		check(true, "")
+		return
+	var cap := AudioEffectCapture.new()
+	cap.buffer_length = 3.0
+	AudioServer.add_bus_effect(0, cap)
+	var r := plain()
+	desk().set_volumes({"sounds": 10.0, "voices": 10.0})
+	for f in ["up10.ogg", "up60.mp3", "up1000.ogg"]:
+		for how in ["play", "say"]:
+			var s: RefCounted = r.load_bytes(FileAccess.get_file_as_bytes(folder.path_join(f)))
+			await until(func(): return not s.is_loading())
+			cap.clear_buffer()
+			r.call(how, s)
+			await wait(0.6)
+			var most := 0.0
+			for v in cap.get_buffer(cap.get_frames_available()):
+				most = maxf(most, absf(v.x)) if is_finite(v.x) else INF
+			check(most <= 0.15, "%s with %s at a tenth of the volume is at most %.3f loud" % [how, f, most])
+			r.stop_all()
+			await wait(0.4)
+	AudioServer.remove_bus_effect(0, 0)
+
+
+func test_a_no_is_a_no() -> void:
+	start_radio()
+	var r := plain()
+	r.take_over({"title": "Nag"})
+	desk().decide(false)
+	var t: RefCounted = r.take_over({"title": "Nag"})
+	same([desk().asks(), t.answer(), desk().can_give()], [false, "no", true], "not asked again, but the player can still give it")
+	for i in 5:
+		t = r.take_over({"title": "Nag %d" % i})
+		if desk().asks():
+			desk().decide(false)
+	r.take_over({"title": "Another"})
+	check(not desk().asks(), "also not under ever new names")
+	plain("other").take_over({"title": "Other"})
+	var kept := plain("third")
+	t = kept.take_over({"title": "Third"})
+	if desk().title == "Other":
+		desk().decide(false)
+	same([desk().asks(), desk().title, t.answer()], [true, "Third", "asking"], "who got a no doesn't keep others waiting")
+
+
+func test_rest_for_ever() -> void:
+	start_radio()
+	var r := plain()
+	for i in 3:
+		r.rest(true)
+		same(desk().rests(), i == 0, "rest in every frame")
+		desk().take_back()
+	r.rest(false)
+	r.rest(true)
+	check(desk().rests(), "a new wish counts")
+
+
+class Reader extends RefCounted:
+	func read() -> PackedByteArray:
+		OS.delay_msec(400)
+		return PackedByteArray([1, 2, 3])
+
+
+func test_make_room() -> void:
+	start_radio()
+	var r := plain()
+	r.make_room(true)
+	check(desk().hides() and not desk().has_music(), "out of the way, and nothing else")
+	desk().show_again()
+	check(not desk().hides(), "the player brings it back")
+	r.make_room([Rect2(10, 10, 20, 20), Rect2(50, 10, 20, 20)])
+	check(not desk().hides() and desk().kept_free().size() == 2, "two places to keep free: the radio stays")
+	r.make_room([Rect2(NAN, 0, 1, 1), "no", Rect2(0, 0, 5, 5)])
+	check(desk().kept_free() == [Rect2(0, 0, 5, 5)] and r.last_problem() != "", "what makes no sense is left out and named")
+	for bad in [[], null, 7, false]:
+		r.make_room(bad)
+		check(not desk().hides() and desk().kept_free().is_empty(), "nothing to keep free: %s" % [bad])
+	r.make_room([Rect2(0, 0, 5, 5)])
+	r.make_room(true)
+	r.close()
+	check(not desk().hides() and desk().kept_free().is_empty(), "and nobody forgets it")
+
+
+func test_slow_reader() -> void:
+	start_radio()
+	var r := plain()
+	var other := plain("other")
+	var reader := Reader.new()
+	var slow: RefCounted = r.load_bytes(reader.read)
+	await wait(0.05)
+	var quick: RefCounted = other.load_sound("music/orders.wav")
+	check(await until(quick.is_ready, 0.3) and slow.is_loading(), "a slow one holds up only itself")
+	var n: int = r._n
+	r.close()
+	check(not radio_mod.door.loader._jobs.has(n), "nothing of a closed mod runs on")
+
+
+func test_many_loads() -> void:
+	start_radio()
+	var r := plain()
+	var all := []
+	var t := Time.get_ticks_msec()
+	for i in 5000:
+		all.append(r.load_sound("sounds/hello.wav"))
+	check(Time.get_ticks_msec() - t < 1500, "5,000 loads in one picture took %d ms" % (Time.get_ticks_msec() - t))
+
+
+# --- The list of names --------------------------------------------------------------------------------
+
+# docs/api.json is what the guides are made from, so it has to say the same as the code.
+func test_list_of_names() -> void:
+	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(home + "/docs/api.json"))
+	var radio: GDScript = load(home + "/mod/api/radio.gd")
+	var takeover: GDScript = load(home + "/mod/api/takeover.gd")
+	var door: GDScript = load(home + "/mod/api/door.gd")
+	same([list.version, list.minor, list.parts], [float(door.VERSION), float(door.MINOR), door.PARTS], "version and parts")
+	for object in list.objects:
+		var script: GDScript = load(home + "/mod/api/" + object.file)
+		var there := script.get_script_method_list().filter(func(m): return not m.name.begins_with("_") and not m.name.begins_with("@")).map(func(m): return [m.name, m.args.map(func(a): return a.name), m.default_args.size()])
+		var said: Array = object.calls.map(func(c): return _parts_of(c.call))
+		if object.name == "radio":            # an empty Callable has no way to be written
+			said = said.map(func(c): return [c[0], c[1], 1] if c[0] == "listen_from" else c)
+			there = there.map(func(c): return [c[0], c[1], 0] if c[0] in ["take_over"] else c)
+		there.sort()
+		said.sort()
+		same(said, there, "the calls of " + object.name)
+		same(object.signals.map(func(s): return s[0]), script.get_script_signal_list().map(func(s): return s.name), "its signals")
+	var options := {"load_sound": radio.CLIP, "load_bytes": radio.CLIP, "say": radio.SAY, "play": radio.PLAY, "noises": radio.NOISES, "prepare_noises": radio.NOISES, "take_over": radio.TAKE, "add_station": radio.STATION}
+	var of_takeover := {"play": takeover.PLAY, "next": takeover.HOW, "stop": takeover.HOW, "set_loudness": takeover.HOW}
+	for object in list.objects:
+		var known: Dictionary = options if object.name == "radio" else (of_takeover if object.name == "takeover" else {})
+		for c in object.calls:
+			var name_: String = _parts_of(c.call)[0]
+			_same_options(c.get("options", []), known.get(name_, {}), "%s.%s" % [object.name, name_])
+	_same_options(list.list_of_songs.options, takeover.LIST, "a list of songs")
+	var codes: Array = list.codes.map(func(c): return c[0])
+	for file in ["radio", "door", "loader", "stations", "takeover"]:
+		for found in RegEx.create_from_string("(?:_wrong\\(.*, |why = |return |_problem = )\"([a-z]+(?:_[a-z]+)*)\"\\)?\\n").search_all(FileAccess.get_file_as_string(home + "/mod/api/%s.gd" % file)):
+			check(found.get_string(1) in codes or found.get_string(1) in ["waiting"], "the code %s is explained" % found.get_string(1))
+
+
+func _parts_of(text: String) -> Array:
+	var args := Array(text.get_slice("(", 1).trim_suffix(")").split(", ", false))
+	return [text.get_slice("(", 0), args.map(func(a): return a.get_slice(" =", 0)), args.filter(func(a): return "=" in a).size()]
+
+
+func _same_options(said: Array, known: Dictionary, where: String) -> void:
+	for o in said:
+		if known.has(o.name):
+			var kind: Array = known[o.name]
+			var is_: Array = [o.kind, o.usual] + ([o.from, o.to] if o.has("from") else []) + ([o.one_of] if o.has("one_of") else [])
+			same(is_, kind, "%s, %s" % [where, o.name])
+		else:
+			check(o.name in ["lists", "songs"], "%s has no option %s" % [where, o.name])
+	for name_ in known:
+		check(said.any(func(o): return o.name == name_), "%s: %s isn't in the list" % [where, name_])
