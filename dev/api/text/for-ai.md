@@ -168,6 +168,24 @@ func _mod_unload() -> void:
 		radio.close()
 ```
 
+## The same music for everybody in a match
+
+Radio sends nothing to other players. If your mod plays in a match and everybody has it, your mod tells the others what to play, in the way it sends everything else, and each player's Radio works out the rest from a number that you choose:
+
+```gdscript
+var music = radio.take_over({"title": "Cold Engine", "lists": {"quiet": {"songs": ["music/orders.wav"], "shuffle": true}}})
+# On the host: make the number once, and send list and number to the others.
+var number := randi()
+music.play("quiet", {"seed": number})
+# At a player who joined 40 seconds later: the same call, and how long ago it was.
+music.play("quiet", {"seed": number, "gone": 40.0})
+```
+
+- Without `seed` every computer mixes in an order of its own.
+- For somebody who joins late, repeat every call since the last `play` without `after`, in the same order, each with its own `gone`.
+- Two computers may be a tenth of a second apart. So `next` close to the end of a song can lead to different songs. `stop()` and then `play` with a new `seed` brings everybody to the same one again. `play` alone changes nothing if that list plays already.
+- The answer, the volume and "Take back" belong to each player alone. Never send them, and never wait for them.
+
 ## What the examples use of DefiladeSE
 
 `api.on(event, function)`, `api.emit(event, Dictionary)`, `api.notify(text, "warn", seconds)` for the player, `api.log_info(text)` and `api.log_warn(text)` for the log, `api.register_hotkey(id, KEY_F8, "What it does", function)`, `api.is_in_match()`. For anything else read DefiladeSE's own guide, don't guess.

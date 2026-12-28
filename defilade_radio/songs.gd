@@ -121,7 +121,8 @@ static func _is_id(id: String) -> bool:
 
 
 static func _is_name(file: String) -> bool:
-	return file.length() <= 255 and file.validate_filename() == file and not file.begins_with(".")
+	var other := file.replace("%", "")          # Godot counts it as forbidden, but every system takes it, and so do the player's songs
+	return other != "" and file.length() <= 255 and other.validate_filename() == other and not file.begins_with(".")
 
 
 static func _text(value: Variant, otherwise: String) -> String:

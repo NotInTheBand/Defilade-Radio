@@ -147,6 +147,7 @@ func _ask(message: Dictionary) -> void:
 func _do(message: Dictionary, on: RefCounted, fade: float) -> bool:
 	match message.get("m"):
 		"music":
+			on.anew = message.get("anew") == true
 			return on.play(str(message.get("music", "")), int(_number(message.get("seed"), 0.0)), fade, message.get("after") == true, message.get("back") == true, maxi(int(_number(message.get("turn"), 0.0)), 0))
 		"next_track":
 			return on.next(fade)
@@ -158,7 +159,7 @@ func _do(message: Dictionary, on: RefCounted, fade: float) -> bool:
 # The queue goes on in the file that plays, with another entry.
 func _goes_on(before: Dictionary) -> bool:
 	var after: Dictionary = queue.now
-	if before.is_empty() or after.is_empty() or before.name == after.name or after.at != before.at or before.file != after.file or sound.music_now() != after.file:
+	if queue.anew or before.is_empty() or after.is_empty() or before.name == after.name or after.at != before.at or before.file != after.file or sound.music_now() != after.file:
 		return false
 	after.at = maxf(sound.music_at(), 0.0)
 	sound.music_loudness(after.loudness, queue.fade)

@@ -11,6 +11,7 @@ const STOP := -130.0                 # Auto
 const FIRST := -104.0                # where the band begins
 const BAND := 240.0
 const CATCH := 7.0                   # so near to the stop the cap clicks into it
+const NOTCH := 2.0                   # the same for a station
 const LOW := 42.5                    # the band that is always there. It grows for stations beyond it
 const HIGH := 64.0
 const GAME := 52.1                   # the game's own radio: a mark, never a stop
@@ -62,16 +63,32 @@ func at(degrees: float) -> float:
 	return low + minf(degrees - FIRST, BAND) / BAND * (high - low)
 
 
+## The same for a hand that turns: right beside a station the cap clicks in. Over a wide dial a station is less than a pixel wide otherwise.
+func caught(degrees: float, places: Array) -> float:
+	var here := at(degrees)
+	if here < low:
+		return here
+	var near := []
+	for one in places:
+		near.append([absf(angle(one.dial) - degrees), one.dial])
+	near.sort()
+	if near.is_empty() or near[0][0] > NOTCH:
+		return here
+	# Where two stand close together, there is something between them all the same.
+	return near[0][1] if near.size() < 2 or near[0][0] < absf(angle(near[1][1]) - angle(near[0][1])) * 0.3 else here
+
+
 ## Which names there is room for: [{id, name, dial, angle: where the name stands}]. The station that is on comes first, then Auto, then
-## whatever is near it. `wide` says how many degrees a name takes. `places` are the stations, `tuned` the id of the one that is on.
-func names(places: Array, tuned: String, auto_name: String, wide: Callable) -> Array:
+## whatever is near it. `wide` says how many degrees a name takes. `places` are the stations, `tuned` the id of the one that is on,
+## `own` the one the player had before a mission came.
+func names(places: Array, tuned: String, auto_name: String, wide: Callable, own := "") -> Array:
 	var all := [{"id": AUTO, "name": auto_name, "dial": AUTO_AT}] if has_auto else []
 	all.append_array(places)
 	var middle := LOW
 	for one in all:
 		if one.id == tuned:
 			middle = one.dial
-	var rank := func(one: Dictionary) -> float: return -2.0 if one.id == tuned else -1.0 if one.id == AUTO else absf(one.dial - middle)
+	var rank := func(one: Dictionary) -> float: return -2.0 if one.id == tuned else -1.5 if one.id == own else -1.0 if one.id == AUTO else absf(one.dial - middle)
 	var order := all.duplicate()
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank.call(a) < rank.call(b))
 	var out := []

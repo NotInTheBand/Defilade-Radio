@@ -4,7 +4,7 @@ extends Control
 ##   godot --path dev/window -- --pictures=<folder>            a picture of each state
 ##   godot --path dev/window -- --try                          presses everything and says what went wrong
 ##   godot --headless --path dev/window -- --cost              how long it takes
-## More for all: --radio=<folder of the mod>, --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5
+## More for all: --radio=<folder of the mod>, --back=<picture> (behind it), --only=<part of a state's name>, --language=de, --size=1.5, --places=<file.json> (other stations for the pictures of a full dial)
 
 var radio: String = ProjectSettings.globalize_path("res://../../defilade_radio/")
 

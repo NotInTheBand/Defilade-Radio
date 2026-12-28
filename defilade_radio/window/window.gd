@@ -18,6 +18,7 @@ signal said(what: String, value: Variant)
 const LAYER := 50                    # above the game's menus, below the pages of our other mods and every question about mods
 const SIZE := 1.045                  # on a screen of 1600 x 900. With it the tin fits below three rows of the game's panel for building
 const LARGEST := 1.23                # on a small one. Where it doesn't fit, beside.gd finds a place next to the panel
+const WIDEST := 0.298                # of the screen. A larger one would lie over the words in the middle of its lower edge
 const ABOVE := 7.0                   # so far the tag reaches above the frame
 const SLIDE := 0.18                  # seconds
 const TURN := 0.25                   # seconds the needle takes to a station that was chosen by a key
@@ -206,7 +207,7 @@ func place() -> void:
 	var pixels := get_viewport().get_screen_transform().get_scale().y
 	tin.pixels = pixels
 	var normal := clampf(1.0 / maxf(pixels, 0.1), SIZE, LARGEST)
-	tin.k = minf(maxf(normal * size, minf(normal, READABLE / maxf(pixels, 0.1))), minf(screen.x / 300.0, screen.y / 280.0) * 0.9)
+	tin.k = minf(maxf(normal * size, minf(normal, READABLE / maxf(pixels, 0.1))), minf(maxf(normal, screen.x * WIDEST / 300.0), screen.y / 280.0 * 0.9))
 	var above := Vector2(0, ABOVE * tin.k)
 	var whole: Vector2 = tin.frame() * tin.k + above
 	var edge := Vector2(24, 62) if _view.get("part") == "menu" else Vector2(6, 2)
@@ -401,7 +402,9 @@ func _turn(at: Vector2) -> void:
 	# Past the ends the hand goes on and the cap doesn't. Turned back, it takes hold where it stopped.
 	_turned_to = clampf(_turned_to, dial.stop() - 1.0, dial.FIRST + dial.BAND + 1.0)
 	tin.needle = clampf(_turned_to, dial.stop(), dial.FIRST + dial.BAND)
-	said.emit("turn_to", dial.at(tin.needle))
+	var to: float = dial.caught(tin.needle, _view.places)
+	tin.needle = dial.angle(to)
+	said.emit("turn_to", to)
 
 
 # Close to the middle a hair's breadth is half a turn. So a hand that goes across it turns nothing, and takes hold again on the other side.

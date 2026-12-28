@@ -15,6 +15,13 @@ func run(main: Control, to: String) -> void:
 	var many := []
 	for i in 15:
 		many.append(m._place("s%d" % i, ["Rain", "Long way home", "Winter road", "Old brass", "Kitchen", "Wire", "Slow ones", "Before dawn", "Radio play", "Mud", "Letters", "Only drums", "Night watch", "Harvest", "Last train"][i], 43.0 + i * 1.45))
+	# A full radio over a wide dial: stations of ours and of the player. --places=<file.json> shows others: [[name, dial, mod], ...]
+	var full := []
+	var given: Variant = JSON.parse_string(FileAccess.get_file_as_string(m.asked.places)) if m.asked.has("places") else null
+	for one in given if given is Array else many.map(func(place: Dictionary) -> Array: return [place.name, 33.5 + (place.dial - 43.0) * 2.5, ""]):
+		full.append(m._place(one[0].to_lower(), one[0], snappedf(one[1], 0.5), one[2]))
+	var mid: Dictionary = full[full.size() / 2]
+	var on_mid := {"places": full, "tuned": mid.id, "on": mid.id, "at": mid.dial}
 	var asks := {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}
 	await _one("station")
 	await _one("auto", {"tuned": "auto", "at": 29.0, "on": "ambience"})
@@ -27,6 +34,11 @@ func run(main: Control, to: String) -> void:
 	await _one("stations", {}, func() -> void: m.window._do("stations"))
 	await _one("stations-15", {"places": many, "tuned": "s9", "on": "s9", "at": 56.05}, func() -> void: m.window._do("stations"))
 	await _one("no-manager", {"places": [m._place("ambience", "Ambience", 47.2)], "tuned": "ambience", "on": "ambience", "at": 47.2, "has_manager": false}, func() -> void: m.window._do("stations"))
+	await _one("full-on", on_mid)
+	await _one("full-auto", {"places": full, "tuned": "auto", "on": mid.id, "at": 29.0})
+	await _one("full-between", {"places": full, "tuned": "", "on": "", "at": mid.dial + 0.6, "strength": 0.0, "song": {}})
+	await _one("full-list", on_mid, func() -> void: m.window._do("stations"))
+	await _one("full-mission", on_mid.merged({"places": full + [m._place("mission", "The Last Truck", 54.5, "mission")], "mission": asks.merged({"state": "steers", "at": 54.5}, true)}, true))
 	await _one("asks", {"mission": asks})
 	await _one("steers", {"mission": asks.merged({"state": "steers", "at": 54.5}, true), "places": m.player.places + [m._place("mission", "The Last Truck", 54.5, "mission")]})
 	await _one("steers-no-station", {"mission": asks.merged({"state": "steers", "at": 53.5}, true)})
