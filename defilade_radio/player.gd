@@ -78,23 +78,25 @@ func has_resting(id: String) -> bool:
 
 
 ## `keep`: the song that plays now waits in memory, to go on there later. `takes`: seconds for the change, 0 for what fits.
-func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := false, whole := 0.0, keep := false, takes := 0.0) -> void:
+## `part`: from where to where in the sound the song lies, if that isn't all of it. `from` is then counted from there.
+func play(id: String, stream: AudioStream, gain := 0.0, from := 0.0, is_cut := false, whole := 0.0, keep := false, takes := 0.0, part := Vector2.ZERO) -> void:
 	_channel()
 	_go(keep, takes)
 	song = id
 	length = whole if whole > 0.0 else stream.get_length()
-	_offset = from if is_cut else 0.0
+	_offset = from if is_cut else -part.x
 	_now = AudioStreamPlayer.new()
 	_now.stream = stream
 	_now.bus = TUNER
 	_now.volume_linear = SILENT
 	_now.set_meta("loud", db_to_linear(gain))
+	_now.set_meta("ends", part.y > 0.0 and part.y < stream.get_length() - 0.05)      # before the sound does
 	_now.finished.connect(_is_over.bind(_now))
 	add_child(_now)
 	_said_over = false
 	_said_soon = false
 	_turn(_now, 1.0, takes)
-	_now.play(0.0 if is_cut else from)
+	_now.play(0.0 if is_cut else from + part.x)
 	_now.stream_paused = _held
 
 
@@ -241,9 +243,14 @@ func _process(seconds: float) -> void:
 	if _now != null and not _said_soon and at() > length - SOON:
 		_said_soon = true
 		soon.emit()
-	if _now != null and not _said_over and not _held and length > 3.0 * fade and at() > length - fade:
-		_said_over = true
-		over.emit()
+	if _now != null and not _said_over and not _held:
+		var ends: bool = _now.get_meta("ends")
+		var goes := fade if length > 3.0 * fade else length / 3.0
+		if at() > length - goes and (ends or length > 3.0 * fade):
+			_said_over = true
+			if ends:
+				_turn(_now, 0.0, length - at())      # nothing behind its end is heard, even if the next one is late
+			over.emit()
 	var wanted := _spoken()
 	_since_said = 0.0 if wanted < 0.0 else _since_said + seconds
 	if wanted < 0.0:

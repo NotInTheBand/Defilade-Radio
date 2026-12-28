@@ -48,7 +48,8 @@ func test_put_away() -> void:
 	check(not radio.window.is_open, "put away in the menu by hand")
 	await wait(0.6)
 	end(); begin()
-	await wait(0.6)
+	await until(func() -> bool: return radio.player.song != "" and not radio.window.is_open)     # a slow computer reads the files later
+	await wait(0.3)
 	check(not radio.window.is_open, "after a restart, too")
 	game.cfg = Game.Settings.new()
 	await wait(0.4)
