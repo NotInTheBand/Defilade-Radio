@@ -139,6 +139,7 @@ func _mod_init(the_api: Object) -> void:
 	_fit_window("size", api.register_setting("size", {"type": "float", "label": "Size of the radio in %", "min": 80, "max": 150, "step": 5, "default": 100}))
 	_fit_window("slips", api.register_setting("slips", {"type": "bool", "label": "While the radio is hidden, show the name of a new song", "default": true}))
 	_fit_window("calm", api.register_setting("calm", {"type": "bool", "label": "Less motion", "default": false}))
+	_fit_window("plain", api.register_setting("plain", {"type": "bool", "label": "Printed letters on the radio instead of handwriting", "default": false}))
 	api.on("setting_changed", _setting_changed)
 	door.open()
 	jobs.run(_read_kept, func(got: Variant) -> void:
@@ -252,7 +253,7 @@ func _setting_changed(mod_id: Variant, key: Variant = null, value: Variant = nul
 		_set_volumes()
 	elif key == "missions" and value is String:
 		desk.rule = RULES.get(value, "ask")
-	elif key in ["size", "slips", "calm"]:
+	elif key in ["size", "slips", "calm", "plain"]:
 		_fit_window(key, value)
 	elif key == "key":
 		beside.choose(str(value))
@@ -266,6 +267,9 @@ func _fit_window(key: String, value: Variant) -> void:
 			window.place()
 		"slips": window.has_slips = value != false
 		"calm": window.is_calm = value == true
+		"plain":
+			window.look.use_plain(value == true)
+			window.place()
 
 
 # --- Missions and other mods --------------------------------------------------------------------------------

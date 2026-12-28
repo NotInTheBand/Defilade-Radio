@@ -39,6 +39,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `jobs.gd` | work beside the picture, one job after another |
 | `media.gd` | looks through every sound before the engine gets it: the player's songs, missions and other mods. The same as in The Scenario Box |
 | `engine/` | plays what missions and other mods hand over. Its sounds go through `media.gd`, too |
+| `manager_page.json` | tells our mod manager to show its page for songs and stations. Without it the manager shows nothing for Radio |
 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
 

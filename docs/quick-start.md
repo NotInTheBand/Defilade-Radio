@@ -134,7 +134,7 @@ radio.add_station({"name": "Night patrol", "mission": "The Long Night", "dial": 
 
 - Yes or no to a takeover, and "Take back" at any time. A no counts until the game is closed.
 - Three volumes: music, voices, sounds.
-- The key J brings a hidden radio back.
+- The player's key (J, if they haven't changed it) brings a hidden radio back.
 - In a match each player's radio is their own. Radio sends nothing to others, and nobody else needs your mod's sounds.
 
 ## When something goes wrong
