@@ -149,6 +149,15 @@ func use(what: Dictionary) -> void:
 	_look_again()
 
 
+## The player switches Auto on or off. Also before the files were read.
+func use_auto(yes: bool) -> void:
+	if yes == stations.has_auto:
+		return
+	_keep()
+	stations.switch_auto(yes)
+	_look_again()
+
+
 func bring(station: Dictionary, songs: Dictionary, is_mission := false) -> bool:
 	return bring_all([[station, songs, is_mission]]) == 1
 

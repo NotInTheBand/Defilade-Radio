@@ -100,6 +100,7 @@ func _init() -> void:
 	memory()
 	hand()
 	changes()
+	without_auto()
 	rough()
 	speed()
 	print("done, %d bad" % bad)
@@ -553,13 +554,59 @@ func changes() -> void:
 
 
 ## Anything at any time. What plays always belongs to where the needle is.
+## The player has switched Auto off, and on again.
+func without_auto() -> void:
+	var all := [station("a", 49.5, ["1", "2"]), station("b", 60.0, ["3"])]
+	var t := radio(all, null, {"battle": "a", "end": ""})
+	var s: RefCounted = t.stations
+	t.jobs.work(); t.moment("battle", true); t.jobs.work()
+	var song_: String = t.player.song
+	check(song_ in ["1", "2"] and s.tuned == "auto", "Auto plays in a battle")
+	t.use_auto(false); t.jobs.work()
+	check(s.tuned == "a" and s.at == 49.5 and t.player.song == song_ and t.station() == "a", "switched off: the needle stands on the station that played there, and the song goes on")
+	check(s.dial() == ["ambience", "a", "b"], "it is gone from the dial")
+	t.moment("end", false); t.jobs.work()
+	check(t.player.song == song_, "the match goes on and changes nothing")
+	t.seek(-1); check(s.tuned == "ambience", "back: Ambience"); check(not t.seek(-1) and s.tuned == "ambience", "further back is nothing")
+	t.turn(-60.0); check(s.tuned == "" and s.at == s.NO_AUTO_AT, "nor at the left end")
+	t.tune("auto"); check(s.tuned == "", "nor for the manager's page")
+	t.tick(0.2); check(t.player.song == "", "only static there")
+	t.use_auto(true); check(s.tuned == "" and s.dial()[0] == "auto", "on again: it is back, and the needle stays where it was")
+	t.tune("auto"); check(s.moments == {"battle": "a", "end": ""} and s.station() == "", "with its lines")
+	t.use_auto(false); check(s.tuned == "ambience", "off on a line that is silent: Ambience")
+	# Behind a mission's station
+	t.use_auto(true); t.tune("auto"); t.moment("battle", true)
+	t.bring(station("m", 54.5, ["m1"]), {"m1": song("m1")}, true); t.lend("m")
+	t.use_auto(false); check(s.tuned == "m", "a mission's station stays on"); t.send_away("m")
+	check(s.tuned == "a", "and afterwards it is the station that would have played on Auto")
+	t.send_away("m"); t.use(library([all[1]])); check(s.tuned == "ambience" and s.wish == "a", "a station that is gone: Ambience, until it comes back")
+	t.use(library(all)); check(s.tuned == "a", "it is back, and on")
+	var kept: Dictionary = t.to_keep()
+	away(t)
+	# After a restart, with Auto still off or off since then
+	t = T.new(); t.stations = S.new(); t.kept = K.new(); t.player = Player.new(); t.jobs = Jobs.new(); root.add_child(t.player); root.add_child(t.jobs)
+	t.prepare = func(_one: Dictionary, from: float) -> Dictionary: return {"stream": AudioStreamWAV.new(), "from": from, "cut": false, "length": 100.0}
+	t.begin(); t.use_auto(false); t.remember(null); t.use(library(all)); t.jobs.work()
+	check(t.stations.tuned == "ambience" and t.player.song != "", "the very first start without it: Ambience plays")
+	# Not a single station
+	t.use({"songs": {}, "stations": {}, "moments": {}, "skip": [], "problems": []})
+	check(t.stations.tuned == "" and t.stations.dial() == [] and not t.seek(1), "without any station: nothing, and nothing breaks")
+	t.use(library(all)); t.jobs.work(); check(t.stations.tuned == "ambience", "the first one that comes is on")
+	away(t)
+	t = radio(all, kept); check(t.stations.tuned == "a", "what was tuned in is there after a restart"); away(t)
+	# The place that a mission's needle turns to
+	s = dial_of([station("x", 54.5, ["1"]), station("y", 55.0, ["1"])])
+	check(dial_of([]).mission_place() == 54.5 and s.mission_place() == 55.5, "a mission without a station has its place on the dial, too")
+	s.bring(station("m", 70.0, ["m1"]), {"m1": song("m1")}, true); check(s.mission_place() == 70.0, "with one, it is that")
+
+
 func rough() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var wrong := 0
 	var t := radio([station("a", 49.5, ["1", "2"], 0, true), station("b", 50.0, ["3"]), station("c", 60.0, ["bad", "4"], 0, true, "off")])
 	for i in 4000:
-		match dice.randi_range(0, 14):
+		match dice.randi_range(0, 15):
 			0, 1, 2: t.turn(dice.randf_range(-6.0, 6.0))
 			3: t.seek(1)
 			4: t.seek(-1)
@@ -580,6 +627,7 @@ func rough() -> void:
 			12: t.go_home()
 			13: t.song_before()
 			14: t.player.soon.emit()
+			15: t.use_auto(dice.randf() < 0.5)
 		if dice.randf() < 0.6:
 			t.jobs.work()
 		if dice.randf() < 0.5:
@@ -588,6 +636,8 @@ func rough() -> void:
 			var kept: Dictionary = t.to_keep()
 			if kept.tuned == "m" or kept.lines.has("m") or kept.left.has("m"):
 				wrong += 1
+		if t.stations.tuned == "auto" and not t.stations.has_auto or t.stations._home.tuned == "auto" and not t.stations.has_auto:
+			wrong += 1
 		if i % 20 == 0:
 			t.tick(0.2)
 			t.jobs.work()
