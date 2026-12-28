@@ -134,7 +134,8 @@ func clock(seconds: Variant) -> void:
 
 
 ## From where sounds with a place are heard, if not from the game's camera: a function that gives {"at": Vector3, "high": metres above
-## it}, or null for nowhere. Then no side is heard. Without an argument the camera counts again.
+## it}, or null for nowhere. Then no side is heard, except with "side": true in it (since 1.1): left and right as they are on the
+## screen, fully from there at "wide" metres. Without an argument the camera counts again.
 func listen_from(where: Variant = Callable()) -> void:
 	if _takes("listen_from", where, [TYPE_CALLABLE], "a function"):
 		_one().around.ear = where

@@ -1,6 +1,6 @@
 # Every call of Radio's API
 
-Version 1.0. **Draft, 28 December 2026: Radio isn't published yet.** Made from [api.json](api.json) by `dev/api/guide.py`, so change it there. Begin with [quick-start.md](quick-start.md).
+Version 1.1. **Draft, 28 December 2026: Radio isn't published yet.** Made from [api.json](api.json) by `dev/api/guide.py`, so change it there. Begin with [quick-start.md](quick-start.md).
 
 No call ever stops your mod. What can't be done gives `null`, `false` or 0, and `radio.last_problem()` says why. Every signal comes without arguments. Numbers outside of their range are brought back into it, and what is unknown is left out; both are named in DefiladeSE's log.
 
@@ -136,7 +136,7 @@ Only for a mod with a battle time of its own: call it in every step. What has `p
 
 ### `listen_from(where)`
 
-From where sounds with a place are heard, if not from the game's camera: a function that gives `{"at": Vector3, "high": metres above it}`, or null for nowhere. Without an argument the camera counts again.
+From where sounds with a place are heard, if not from the game's camera: a function that gives `{"at": Vector3, "high": metres above it}`, or null for nowhere. Radio asks it in every picture, so it may follow somebody who walks. No side is heard then, except with `"side": true` in it: left and right as they are on the screen. `"wide"` goes with that: the metres at which a sound comes fully from one side (1 to 10000, usual 60; about 15 for somebody on foot). `side` and `wide` came with 1.1. Radio 1.0 leaves them out, and then no side is heard. Without an argument the camera counts again.
 
 ### `stop_all(fade = 0.0)`
 

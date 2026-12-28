@@ -797,6 +797,15 @@ func test_pause_and_ear() -> void:
 	check(await until(p.is_heard), "heard from there")
 	r.listen_from(func(): return null)
 	check(await until(func(): return not p.is_heard()), "and from nowhere")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	var players := func(): return radio_mod.door.find_children("*", "AudioStreamPlayer3D", true, false).filter(func(a): return a.playing)
+	r.listen_from(func(): return {"at": Vector3(990, 0, 0), "high": 0.0, "side": true, "wide": 10.0})
+	check(await until(func(): return p.is_heard() and players.call().size() == 1 and players.call()[0].position.x > 9.0), "to the right, although the camera is far away")
+	r.listen_from()
+	check(await until(func(): return not p.is_heard()), "the camera counts again")
+	camera.free()
 
 
 func test_station_without_a_script() -> void:

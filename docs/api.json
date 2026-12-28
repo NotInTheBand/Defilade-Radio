@@ -1,6 +1,6 @@
 {
  "version": 1,
- "minor": 0,
+ "minor": 1,
  "about": "Every name that a mod may use. docs/api.md and the lists in docs/for-ai.md are made from this file (dev/api/guide.py), and dev/check.py compares it with the code. Within version 1 nothing here changes its meaning or goes away. New things raise `minor` and say so in `since`.",
  "events": [
   {
@@ -443,7 +443,7 @@
      "call": "listen_from(where)",
      "gives": "",
      "since": "1.0",
-     "text": "From where sounds with a place are heard, if not from the game's camera: a function that gives `{\"at\": Vector3, \"high\": metres above it}`, or null for nowhere. Without an argument the camera counts again."
+     "text": "From where sounds with a place are heard, if not from the game's camera: a function that gives `{\"at\": Vector3, \"high\": metres above it}`, or null for nowhere. Radio asks it in every picture, so it may follow somebody who walks. No side is heard then, except with `\"side\": true` in it: left and right as they are on the screen. `\"wide\"` goes with that: the metres at which a sound comes fully from one side (1 to 10000, usual 60; about 15 for somebody on foot). `side` and `wide` came with 1.1. Radio 1.0 leaves them out, and then no side is heard. Without an argument the camera counts again."
     },
     {
      "call": "stop_all(fade = 0.0)",
