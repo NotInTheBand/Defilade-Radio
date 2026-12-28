@@ -25,7 +25,8 @@ const DOWN := 48.0                   # dB a second
 const UP := 5.0
 const WAITS := 1.2                   # seconds of silence before it comes back
 
-var volume := 0.7                    # the player's, 0 to 1
+var volume := 0.4                    # the player's, 0 to 1
+var rises := 3.0                     # seconds for the very first song after the start, so that nobody is startled
 var fade := 2.5                      # seconds, when a song has ended or the match has gone on to another line of Auto
 var voices := {}                     # channel -> dB that we step back while something is heard there
 var others_speak := false            # another mod lets somebody speak through the radio
@@ -55,6 +56,7 @@ var _clear := 1.0                    # `strength`, a moment later, so that nothi
 var _dulled := 1.0
 var _mute := 0.0                     # 0 to 1: the way to silence, for a mission that has the music
 var mute_to := 0.0
+var _risen := 0.0                    # 0 to 1
 
 
 func _ready() -> void:
@@ -250,6 +252,8 @@ func _process(seconds: float) -> void:
 		_back_to = 0.0
 	_back = move_toward(_back, _back_to, seconds * (DOWN if _back_to < _back else UP))
 	_mute = move_toward(_mute, mute_to, seconds)
+	if (_now != null or _static != null) and not _held:
+		_risen = move_toward(_risen, 1.0, seconds / rises)
 	if _now != null and _now.stream_paused != (_held or _mute >= 1.0):
 		_now.stream_paused = _held or _mute >= 1.0       # it goes on where it was
 	_set_loudness(seconds)
@@ -265,7 +269,7 @@ func _spoken() -> float:
 
 
 func loudness() -> float:
-	return volume * db_to_linear(_back) * (1.0 - _mute)
+	return volume * db_to_linear(_back) * (1.0 - _mute) * _risen
 
 
 # Behind all of the game's, so that none of those gets another number.

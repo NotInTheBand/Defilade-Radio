@@ -6,6 +6,7 @@ extends "res://help.gd"
 func begin() -> void:
 	start_radio()
 	radio.player.fade = 0.4
+	radio.player.rises = 0.1
 
 
 func end() -> void:
@@ -183,7 +184,7 @@ func test_keys() -> void:
 	key(KEY_J, false)
 	check(absf(loud - 0.1 - radio.player.volume) < 0.001 and not radio.window.is_open, "J held and the wheel: softer, and the window stays closed")
 	await wait(0.7)
-	check(se.settings["defilade_radio/volume"] == 60 and se.wrote == 1, "and the setting under F9 says so")
+	check(se.settings["defilade_radio/volume"] == 30 and se.wrote == 1, "and the setting under F9 says so")
 	check(game.heard.is_empty(), "the camera and the orders heard nothing of it")
 	wheel.call(true)
 	check(game.heard.size() == 2, "without J the wheel is the camera's")
@@ -387,6 +388,15 @@ func test_mission() -> void:
 	check(take.answer() == "no", "taken back: the mission hears it")
 	await wait(1.2)
 	check(radio.player.loudness() > 0.1 and state.call() == "given", "ours is there again, and the player could still let it")
+	radio._do("let it", null)
+	await wait(0.2)
+	check(state.call() == "steers", "and lets it")
+	radio._write_state()
+	await wait(0.4)
+	check(read("state.json").get("mission") == "Cold Engine" and read("state.json").get("title") == "Night on the Ridge", "the manager's page learns who steers")
+	radio._do("turn_to", 45.0)
+	await wait(0.2)
+	check(take.answer() == "no" and state.call() == "given", "who turns the knob takes the radio back")
 	take.end(); check(not radio.desk.can_give(), "over: nothing of the mission stays")
 	take = there.take_over(how); radio._do("let it", true)
 	check(radio.desk.rule == "always" and se.settings["defilade_radio/missions"] == "Always let them", "for every mission: the setting under F9 says so"); take.end()
@@ -417,6 +427,9 @@ func test_mission() -> void:
 	check(radio.stations.dial().back() == id and radio.stations.stations[id].dial == 54.5, "its station stands at 54.5: %s" % [radio.stations.dial()])
 	radio._do("turn_to", 54.5)
 	check(await until(func() -> bool: return title() == "Night on the Ridge"), "tuned in, it plays")
+	radio._write_state()
+	await wait(0.4)
+	check(read("state.json").get("name") == "Cold Engine soundtrack" and read("state.json").get("title") == "Night on the Ridge", "and the manager's page can name it")
 	list.remove()
 	await until(func() -> bool: return not radio.stations.stations.has(id))
 	check(not radio.stations.stations.has(id) and radio.stations.tuned == "ambience", "taken away: the station is gone, and the dial is where it was before")
@@ -498,3 +511,23 @@ func test_rests() -> void:
 		radio.player.play("tone %d" % i, AudioStreamOggVorbis.load_from_file(tones.path_join("ambience/low-sun.ogg")), 0.0, 0.0, false, 0.0, true)
 		await wait(0.4)
 	same(songs_there(), 3, "six songs one after the other: one plays, two wait")
+
+
+func test_first_start() -> void:
+	start_radio()
+	same(se.settings["defilade_radio/volume"], 40, "at first not loud")
+	await until(func() -> bool: return radio.player.song != "")
+	await wait(1.0)
+	var early: float = radio.player.loudness()
+	check(early > 0.05 and early < 0.25, "and it comes up slowly (%.2f)" % early)
+	await wait(2.6)
+	same(snappedf(radio.player.loudness(), 0.01), 0.4, "then as set")
+	radio._write_state()
+	await wait(0.4)
+	check(read("state.json").written > 0.0, "the manager sees that the game runs")
+	stop_radio()
+	same(int(read("state.json").written), 0, "and at once that it doesn't")
+	write("ask.json", {"number": 9, "at": 5, "do": 7})
+	start_radio()
+	await wait(1.5)
+	check(radio.player.song != "", "a wish that is none does no harm")
