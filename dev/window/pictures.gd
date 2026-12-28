@@ -41,6 +41,7 @@ func run(main: Control, to: String) -> void:
 	await _one("full-mission", on_mid.merged({"places": full + [m._place("mission", "The Last Truck", 54.5, "mission")], "mission": asks.merged({"state": "steers", "at": 54.5}, true)}, true))
 	await _one("asks", {"mission": asks})
 	var far := "The Long Way Home Across the Frozen River at Night"
+	await _one("list-after-a-no", {"mission": asks.merged({"state": "no"}, true)}, func() -> void: m.window._do("stations"))
 	await _one("asks-long", {"mission": asks.merged({"title": far}, true)})
 	await _one("steers-long", {"mission": asks.merged({"title": far, "state": "steers", "at": 53.5}, true)})
 	await _one("steers", {"mission": asks.merged({"state": "steers", "at": 54.5}, true), "places": m.player.places + [m._place("mission", "The Last Truck", 54.5, "mission")]})

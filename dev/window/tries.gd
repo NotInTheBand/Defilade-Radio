@@ -326,6 +326,33 @@ func test_hidden_under_the_hand() -> void:
 	same(_said(), [], "and nothing turns afterwards")
 
 
+# Whoever kept their music in a mission finds the way back in the list.
+func test_change_of_mind() -> void:
+	var many := []
+	for i in 9:
+		many.append(m._place("s%d" % i, "Station %d" % i, 43.0 + i * 1.4))
+	for state in ["no", "given"]:
+		m.show_({"places": many, "tuned": "s8", "at": 54.2, "mission": {"state": state, "title": "The Last Truck", "locked": false, "hides": false}})
+		if m.window.tin.paper == "given":
+			m.window._set_paper("")
+		_click(_on("stations"))
+		await _wait(0.6)
+		var ids: Array = m.window.tin._paper_parts.map(func(p: Dictionary) -> String: return p.id)
+		same([ids[0], ids.size(), "row s8" in ids], ["let it again", 4, true], "%s: the mission stands above the stations" % state)
+		_roll(_on("let it again"), 1)
+		same(m.window.tin._paper_parts[0].id, "let it again", "and stays there while they move")
+		for part in ["back", "pause", "forward"]:
+			same(m.window.tin.part_at(m.window.tin.rect_of(part).get_center() + Vector2(0, 11) * m.window.tin.k), part, "%s stays free" % part)
+		m.heard.clear()
+		_click(_on("let it again"))
+		await _frames(2)
+		same([_said(), m.window.tin.paper], [["let it"], "steers"], "a press gives it the radio")
+		await _wait(0.6)
+	m.show_({"mission": {}})
+	_click(_on("stations"))
+	same(m.window.tin._paper_parts[0].id.begins_with("row "), true, "without a mission there are only stations")
+
+
 func test_long_list() -> void:
 	var many := []
 	for i in 15:
