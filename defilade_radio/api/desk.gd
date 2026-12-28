@@ -163,7 +163,8 @@ func stream_of(list_id: int, song: int) -> AudioStream:
 	for one in door._all.values():
 		for list in one.lists:
 			if list.get_instance_id() == list_id and song >= 0 and song < list._songs.size():
-				return door.loader.stream_of(list._songs[song])
+				var stream: AudioStream = door.loader.stream_of(list._songs[song])
+				return door.scripts.deck.not_for_music(stream) if stream != null else null      # a mission's own music may turn round and round, and this mustn't
 	return null
 
 

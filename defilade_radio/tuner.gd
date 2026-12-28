@@ -337,9 +337,11 @@ func _ask_the_guest(seconds: float) -> void:
 	one["for"] += seconds
 	if stream is AudioStream:
 		_waiting = {}
+		# The mod may have said where in the sound its song begins and ends, and how loud it is.
+		var part := Vector2(stream.get_meta("from", 0.0), minf(stream.get_meta("to", INF), stream.get_length()))
 		# A place in an .mp3 can't be found without the picture standing still, so such a song begins anew.
-		var from: float = one.from if not stream is AudioStreamMP3 and one.from < stream.get_length() - 5.0 else 0.0
-		_got({"stream": stream, "from": from, "cut": false, "length": stream.get_length()}, one.asked, one.song, one.keep)
+		var from: float = one.from if not stream is AudioStreamMP3 and one.from < part.y - part.x - 5.0 else 0.0
+		_got({"stream": stream, "from": from, "cut": false, "length": part.y - part.x, "part": part, "gain": clampf(stream.get_meta("gain", 0.0), -24.0, 12.0)}, one.asked, one.song, one.keep)
 	elif why != "":
 		_waiting = {}
 		_got({"why": why}, one.asked, one.song, one.keep)
@@ -357,7 +359,7 @@ func _got(got: Variant, asked: int, song: Dictionary, keep: bool) -> void:
 		stations.songs.erase(song.id)
 		_play(stations.next(song.id, true), 0.0, keep)
 		return
-	player.play(song.id, got.stream, song.gain, got.from, got.cut, got.length, keep, _takes)
+	player.play(song.id, got.stream, got.get("gain", song.gain), got.from, got.cut, got.length, keep, _takes, got.get("part", Vector2.ZERO))
 	_song_line = _line
 	stations.played(_line, song.id)
 	changed.emit()
