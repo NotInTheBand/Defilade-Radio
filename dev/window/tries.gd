@@ -433,3 +433,8 @@ func test_rough() -> void:
 	m.heard.clear()
 	_click(_on("pause"))
 	same(_said(), ["pause"], "after 1500 random things the keys still work")
+
+
+func test_mission_music_without_a_name() -> void:
+	m.show_({"mission": {"state": "steers", "title": "The Last Truck"}, "song": {}})
+	same(m.window.tin._glass_text().big, m.words.say("mission.music"), "a mission's music without a name isn't called a station without songs")

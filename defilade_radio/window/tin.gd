@@ -432,6 +432,8 @@ func _glass_text() -> Dictionary:
 			out_.why = say.call("glass.paused")
 		elif view.volumes.music <= 0.0 and not steers:
 			out_.why = say.call("glass.volume_off")
+	elif steers:                         # it has the radio, but its music has no name
+		out_.big = say.call("mission.music")
 	else:
 		out_.big = view.others if view.tuned == "auto" and view.get("others", "") != "" else say.call("glass.silence" if view.on == "" else "glass.empty")
 	return out_
