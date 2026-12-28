@@ -201,7 +201,7 @@ func _process(passed: float) -> void:
 	for e: Dictionary in wanted:
 		if e.player == null and not (e.with_battle and _still) and not e.ends:
 			_begin(e, _now(e.with_battle))
-		elif e.player != null and e.spot != null and e.beside != (_turned != null) and not e.player.stream_paused:
+		elif e.player != null and e.spot != null and (e.beside != (_turned != null) or (e.player is Node3D) != (_turned != null or not ear.is_valid())) and not e.player.stream_paused:
 			_other_ears(e)
 		if e.player != null:
 			e.player.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)

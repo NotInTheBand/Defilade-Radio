@@ -287,6 +287,16 @@ func test_heard_from_somebody() -> void:
 	a.ear = Callable()
 	run(a, 1.7, 1.8)
 	check(e.player is AudioStreamPlayer3D and not e.beside and e.player.position == Vector3(520, 0, 300) and is_equal_approx(e.player.panning_strength, 20.0 / 60.0), "the camera listens again")
+	says.erase("side")
+	a.ear = func(): return says
+	run(a, 1.8, 1.8)
+	a.step(1.8)
+	a._process(0.05)
+	check(e.player is AudioStreamPlayer, "from the camera to a place without `side`: none is heard at once")
+	a.ear = Callable()
+	a.step(1.8)
+	a._process(0.05)
+	check(e.player is AudioStreamPlayer3D and not e.beside, "and back")
 	for bad in [null, 4, {}, {"at": 3}, {"at": Vector3(NAN, 0, 0)}, {"at": Vector3.ZERO}]:
 		a.ear = func(): return bad
 		run(a, 1.8, 1.9)

@@ -125,7 +125,7 @@ Anything else: a click, rain, a siren in a town. One sound, or an Array of them 
 | `seed` | a number, from 0 | -1 | The same number gives the same order and silences on every PC. -1: chance. |
 | `pauses` | true or false | false | Waits while the battle is paused. |
 | `starts` | a number, from 0 | -1 | The second of your `clock` at which it began, for a player who joins late. -1: now. |
-| `speed` | a number, 0.8 to 1.25 | 1 | Since 1.1. Faster and higher, or slower and lower, so that ten steps out of three files don't sound alike. It is over sooner or later with it. Radio 1.0 plays it as usual and names the option in the log. |
+| `speed` | a number, 0.8 to 1.25 | 1 | Since 1.1. 1.25 is a quarter faster and higher, 0.8 a fifth slower and lower, so that ten steps out of three files don't sound alike. It is over sooner or later with it. An older Radio leaves it out and names it in the log. |
 
 ### `chime(kind, urgent = false)` → bool
 
@@ -137,7 +137,7 @@ Only for a mod with a battle time of its own: call it in every step. What has `p
 
 ### `listen_from(where)`
 
-From where sounds with a place are heard, if not from the game's camera: a function that gives `{"at": Vector3, "high": metres above it}`, or null for nowhere. Radio asks it in every picture, so it may follow somebody who walks. No side is heard then, except with `"side": true` in it: left and right as they are on the screen. `"wide"` goes with that: the metres at which a sound comes fully from one side (1 to 10000, usual 60; about 15 for somebody on foot). `side` and `wide` came with 1.1. Radio 1.0 leaves them out, and then no side is heard. Without an argument the camera counts again.
+From where sounds with a place are heard, if not from the game's camera: a function that gives `{"at": Vector3, "high": metres above it}`, or null for nowhere. Radio calls it in every picture, so it may follow somebody who walks, and should be quick. Without `side`, nobody hears whether a sound is left or right. Since 1.1 it may also give `"side": true`: left and right are as on the screen then, and `"wide"` is how many metres away a sound comes fully from one side (1 to 10000, usual 60, about 15 for somebody on foot). An older Radio leaves both out. Without an argument the camera counts again.
 
 ### `stop_all(fade = 0.0)`
 

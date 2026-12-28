@@ -31,9 +31,13 @@ def usual(o):
     return value(o["usual"]) if "usual" in o else ""
 
 
+def text(o):
+    return (f"Since {o['since']}. " if o.get("since", "1.0") != "1.0" else "") + o["text"]
+
+
 def options(all_, head="Option"):
     out = [f"| {head} | Kind | Usual | |", "| --- | --- | --- | --- |"]
-    return out + [f"| `{o['name']}` | {kind(o)} | {usual(o)} | {o['text']} |" for o in all_]
+    return out + [f"| `{o['name']}` | {kind(o)} | {usual(o)} | {text(o)} |" for o in all_]
 
 
 def api_md():
@@ -73,14 +77,14 @@ def short_list():
         out += [f"### {ob['title']}", "", ob["text"], ""]
         out += [f"- signal `{s[0]}`: {s[1]}" for s in ob["signals"]]
         for c in ob["calls"]:
-            out.append(f"- `{c['call']}`" + (f" → {c['gives']}" if c["gives"] else "") + f": {c['text']}")
+            out.append(f"- `{c['call']}`" + (f" → {c['gives']}" if c["gives"] else "") + f": {text(c)}")
             if "options" in c:
                 key = json.dumps(c["options"])
                 if key in seen:
                     out.append(f"  - options as for `{seen[key]}`")
                     continue
                 seen[key] = c["call"].split("(")[0]
-                out += [f"  - `{o['name']}` ({kind(o)}" + (f"; usual {usual(o)}" if usual(o) not in ("", "none", '""') else "") + f"): {o['text']}" for o in c["options"]]
+                out += [f"  - `{o['name']}` ({kind(o)}" + (f"; usual {usual(o)}" if usual(o) not in ("", "none", '""') else "") + f"): {text(o)}" for o in c["options"]]
         out.append("")
     s = LIST["list_of_songs"]
     out += ["### A list of songs", "", s["text"], ""] + [f"- `{o['name']}` ({kind(o)}; usual {usual(o)}): {o['text']}" for o in s["options"]]
