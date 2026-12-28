@@ -101,6 +101,9 @@ radio back at any time, and the needle returns to your station.
 Without the mouse: hold J and press 1 for "Let it" or 2 for "Keep my
 music", while the radio asks.
 
+Changed your mind after a no? Press "stations" on the radio. The
+mission stands at the top of the list, with "Let it".
+
 
 IF YOU HEAR NOTHING
 
