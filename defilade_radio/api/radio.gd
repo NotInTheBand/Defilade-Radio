@@ -13,7 +13,7 @@ const CLIP := {"gain": ["a number", 0.0, -24.0, 12.0], "from": ["a number", 0.0,
 const SAY := {"by": ["a text", "near", ["near", "radio", "shout", "thought"]], "from": ["a number", 0.0, 0.0, 36000.0], "pauses": ["true or false", false], "loudness": ["a number", 1.0, 0.0, 1.0]}
 const PLAY := {"loudness": ["a number", 1.0, 0.0, 1.0], "fade": ["a number", 0.0, 0.0, 600.0], "at": ["a Vector3", null], "radius": ["a number", 0.0, 0.0, 100000.0], "reach": ["a number", 200.0, 1.0, 100000.0],
 	"repeat": ["a number or true", 1.0, 1.0, 1000.0], "shuffle": ["true or false", false], "one": ["true or false", false], "pause": ["a number", 0.0, 0.0, 36000.0], "pause_up_to": ["a number", 0.0, 0.0, 36000.0],
-	"seed": ["a number", -1.0, 0.0, 9.0e15], "pauses": ["true or false", false], "starts": ["a number", -1.0, 0.0, 1.0e9]}
+	"seed": ["a number", -1.0, 0.0, 9.0e15], "pauses": ["true or false", false], "starts": ["a number", -1.0, 0.0, 1.0e9], "speed": ["a number", 1.0, 0.8, 1.25]}
 const NOISES := {"kind": ["a text", "", ["blip", "soft", "mumble", "gruff", "squeak", "robot", "teletype", "whisper"]], "pitch": ["a number", 0.0, 50.0, 200.0], "who": ["a text", ""], "by": ["a text", "near", ["near", "radio", "shout", "thought"]],
 	"seconds": ["a number", 0.0, 0.0, 600.0]}
 const TAKE := {"title": ["a text", ""], "music": ["true or false", true], "hide_widget": ["true or false", false], "own_question": ["true or false", false]}

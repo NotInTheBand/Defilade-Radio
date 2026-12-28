@@ -15,6 +15,8 @@ const TAIL := 0.25                   # seconds in which one goes that the next o
 const SHORTEST := 0.1                # seconds from one file to the next, however short it is
 const STEPS := 1500                  # files that may be gone through in a frame, by all together, for whoever comes hours later
 const HIGH_UP := 0.4                 # how much of the camera's height counts as distance
+const SLOWEST := 0.8                 # `speed` in a message, so that ten steps out of three files don't sound alike. It is higher or lower with it, too
+const FASTEST := 1.25
 const EVERY := 1.0                   # seconds of battle until it is told anew where a moving one is
 const TOO_FAR := 150.0               # metres in that time: it was set down somewhere else and doesn't glide there
 const TO_ONE_SIDE := 60.0            # metres from its edge at which a place is heard fully from one side
@@ -69,7 +71,7 @@ func play(message: Dictionary, entry: Dictionary, streams: Array, with_battle :=
 		"rounds": (1 << 40) if is_same(again, true) else int(clampf(_number(again, 1.0), 1.0, 1000.0)), "pause": pause, "pause_up_to": maxf(seconds(entry.get("pause_up_to")), pause),
 		"dice": RandomNumberGenerator.new(), "order": [], "last": -1, "stream": null, "begins": starts, "until": starts, "endless": false,
 		"spot": spot, "there": spot, "speed_there": 0.0, "radius": clampf(_number(message.get("radius"), 0.0), 0.0, 100000.0) if spot != null else 0.0, "reach": clampf(_number(entry.get("reach"), 200.0), 1.0, 100000.0),
-		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "player": null, "beside": false}
+		"loud": 0.0 if fade > 0.0 and now < starts + fade else loud, "wanted": loud, "speed": loud / fade if fade > 0.0 else INF, "ends": false, "pace": clampf(_number(message.get("speed"), 1.0), SLOWEST, FASTEST), "player": null, "beside": false}
 	e.dice.seed = int(_number(message.get("seed"), n))
 	if streams.size() == 1 and e.pause_up_to <= 0.0 and is_same(again, true) and long(streams[0]) >= streams[0].get_length():
 		e.stream = looped(streams[0])            # by itself, so that nobody hears where it begins anew
@@ -246,7 +248,7 @@ func _go_on(e: Dictionary, now: float) -> bool:
 		e.last = e.order.pop_front()
 		e.stream = e.streams[e.last]
 		e.begins = e.until
-		e.until += maxf(long(e.stream), SHORTEST)
+		e.until += maxf(long(e.stream) / e.pace, SHORTEST)
 	return true
 
 
@@ -269,7 +271,7 @@ static func _order_of(e: Dictionary) -> Array:
 
 func _begin(e: Dictionary, now: float) -> void:
 	var from: float = maxf(now - e.begins, 0.0)
-	var length := long(e.stream)
+	var length: float = long(e.stream) / e.pace
 	if e.endless:
 		from = fmod(from, length)
 	elif from > length - 0.05:
@@ -291,7 +293,8 @@ func _begin(e: Dictionary, now: float) -> void:
 	made.bus = bus
 	made.volume_linear = maxf(e.now * gain_of(e.stream), 0.0001)
 	add_child(made)
-	made.play((from if from > 0.15 else 0.0) + e.stream.get_meta("from", 0.0))      # what begins now is heard from its very start
+	made.pitch_scale = e.pace
+	made.play((from * e.pace if from > 0.15 else 0.0) + e.stream.get_meta("from", 0.0))      # what begins now is heard from its very start
 	e.player = made
 
 

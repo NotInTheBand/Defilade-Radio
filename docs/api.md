@@ -125,6 +125,7 @@ Anything else: a click, rain, a siren in a town. One sound, or an Array of them 
 | `seed` | a number, from 0 | -1 | The same number gives the same order and silences on every PC. -1: chance. |
 | `pauses` | true or false | false | Waits while the battle is paused. |
 | `starts` | a number, from 0 | -1 | The second of your `clock` at which it began, for a player who joins late. -1: now. |
+| `speed` | a number, 0.8 to 1.25 | 1 | Since 1.1. Faster and higher, or slower and lower, so that ten steps out of three files don't sound alike. It is over sooner or later with it. Radio 1.0 plays it as usual and names the option in the log. |
 
 ### `chime(kind, urgent = false)` → bool
 

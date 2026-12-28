@@ -204,6 +204,30 @@ func test_a_place() -> void:
 	a.free()
 
 
+func test_faster_and_slower() -> void:
+	var a := new_around()
+	var on := func(n: int) -> bool: return a._all.any(func(e: Dictionary) -> bool: return e.n == n)
+	a.step(0.0)
+	a.play(message({"n": 1, "starts": 0.0, "speed": 1.25}), {"repeat": 3}, [sound(1.0)])
+	a.play(message({"n": 2, "starts": 0.0, "speed": 0.8}), {}, [sound(1.0)])
+	a.play(message({"n": 3, "starts": 0.0, "speed": 9}), {"repeat": true}, [sound(1.0)])
+	a.play(message({"n": 4, "starts": 0.0, "speed": "x"}), {}, [sound(1.0)])
+	run(a, 0.0, 0.1)
+	check(a._all.map(func(e): return snappedf(e.player.pitch_scale, 0.01)) == [1.25, 0.8, 1.25, 1.0], "no faster or slower than that")
+	check(a._all.slice(0, 2).map(func(e): return snappedf(e.until, 0.01)) == [0.8, 1.25], "and over sooner or later")
+	run(a, 0.1, 1.1)
+	check(not on.call(4) and on.call(2) and on.call(1), "the usual one is over, the slow one isn't")
+	run(a, 1.1, 2.3)
+	check(on.call(1) and not on.call(2), "the fast one still has its third time to go")
+	run(a, 2.3, 2.5)
+	check(not on.call(1), "that is over after 2.4 s, not 3")
+	a.play(message({"n": 5, "starts": 0.5, "speed": 1.25}), {}, [sound(5.0)])
+	a.step(2.5)
+	a._process(0.05)
+	check(absf(a._all[-1].player.get_playback_position() - 2.5) < 0.1, "whoever comes 2 s late hears it from the right place: %s" % a._all[-1].player.get_playback_position())
+	a.free()
+
+
 # Somebody in the picture hears it, not the camera, and left and right are as on the screen.
 func test_heard_from_somebody() -> void:
 	var camera := Camera3D.new()

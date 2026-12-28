@@ -797,6 +797,9 @@ func test_pause_and_ear() -> void:
 	check(await until(p.is_heard), "heard from there")
 	r.listen_from(func(): return null)
 	check(await until(func(): return not p.is_heard()), "and from nowhere")
+	var fast: RefCounted = r.play(s, {"speed": 1.25, "repeat": true})
+	check(await until(fast.is_heard) and radio_mod.door.find_children("*", "AudioStreamPlayer", true, false).any(func(a): return a.pitch_scale == 1.25), "a little faster")
+	fast.stop()
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true
