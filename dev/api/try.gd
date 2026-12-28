@@ -850,7 +850,7 @@ func test_code_in_the_guides() -> void:
 	var whole := 0
 	var parts := 0
 	for file in ["quick-start.md", "for-ai.md", "api.md"]:
-		var text := FileAccess.get_file_as_string(home + "/docs/" + file)
+		var text := FileAccess.get_file_as_string(home + "/docs/" + file).replace("\r\n", "\n")     # as Windows checks it out
 		for found in RegEx.create_from_string("(?s)```(gdscript|json)\\n(.*?)\\n```").search_all(text):
 			var code := found.get_string(2)
 			if found.get_string(1) == "json":
