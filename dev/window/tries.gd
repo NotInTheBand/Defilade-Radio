@@ -544,3 +544,40 @@ func test_without_auto() -> void:
 	m.show_({"has_auto": true})
 	await _wait(0.05)
 	same(named.call(), true, "switched on again, it is back")
+
+
+func test_name_when_the_needle_is_near() -> void:
+	var many := range(15).map(func(i: int) -> Dictionary: return m._place("s%d" % i, "Station %d" % i, 43.0 + i * 1.4))
+	m.show_({"places": many, "tuned": "s5", "on": "s5", "at": 50.0})
+	await _wait(0.05)
+	var named := func() -> Array: return m.window.tin._names.map(func(one: Dictionary) -> String: return one.id)
+	var without: Array = many.filter(func(one: Dictionary) -> bool: return not one.id in named.call())
+	same(without.size() > 3, true, "with fifteen stations not every name has room")
+	var there: Array = named.call()
+	var with: Dictionary = many.filter(func(one: Dictionary) -> bool: return one.id in there)[0]
+	m.show_({"places": many, "tuned": "", "on": "", "at": with.dial + 0.4})
+	await _wait(0.05)
+	same(named.call(), there, "the needle passes one with a name: nothing moves")
+	for one in without:
+		m.show_({"places": many, "tuned": "", "on": "", "at": one.dial - 0.5})
+		await _wait(0.02)
+		same(one.id in named.call(), true, "near %s its name appears" % one.name)
+
+
+func test_catching_a_station_by_hand() -> void:
+	var many := range(15).map(func(i: int) -> Dictionary: return m._place("s%d" % i, "Station %d" % i, 31.5 + i * 4.0))
+	m.show_({"places": many, "tuned": "", "on": "", "at": 45.0})
+	await _wait(0.05)
+	var dial_: RefCounted = m.window.dial
+	for off: float in [-1.8, 1.8]:
+		same(dial_.caught(dial_.angle(47.5) + off, many), 47.5, "a little beside a station (%s degrees) the cap clicks in" % off)
+	same(dial_.caught(dial_.angle(45.5), many) == 45.5, true, "between two it doesn't")
+	m.heard.clear()
+	_move(_dial(0.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	for i in 90:                             # slowly, degree by degree
+		_move(_dial(float(i + 1), 40.0))
+	_button(MOUSE_BUTTON_LEFT, false, _at)
+	var places: Array = many.map(func(one: Dictionary) -> float: return one.dial)
+	var clean := places.filter(func(place: float) -> bool: return m.heard.any(func(one: Array) -> bool: return one[1] == place))
+	same(clean.size() >= 5, true, "turned slowly by hand, every station on the way is heard clean (%s)" % clean.size())

@@ -401,7 +401,9 @@ func _turn(at: Vector2) -> void:
 	# Past the ends the hand goes on and the cap doesn't. Turned back, it takes hold where it stopped.
 	_turned_to = clampf(_turned_to, dial.stop() - 1.0, dial.FIRST + dial.BAND + 1.0)
 	tin.needle = clampf(_turned_to, dial.stop(), dial.FIRST + dial.BAND)
-	said.emit("turn_to", dial.at(tin.needle))
+	var to: float = dial.caught(tin.needle, _view.places)
+	tin.needle = dial.angle(to)
+	said.emit("turn_to", to)
 
 
 # Close to the middle a hair's breadth is half a turn. So a hand that goes across it turns nothing, and takes hold again on the other side.

@@ -20,6 +20,7 @@ const GOLD_INK := Color("3d2900")
 const LAYERS := ["body", "keys", "knob", "strips", "cap", "glass", "paper", "tag", "slip", "tip"]
 const ROW := 21.0                    # of the card with the stations
 const MOST_ROWS := 5
+const NEAR := 1.0                      # so close to a station the needle asks for its name
 const LONGEST := 84.0                # a name on the dial, or it would go around to Auto
 
 var look: RefCounted                 # look.gd
@@ -49,6 +50,7 @@ var hiss_step := 0
 var _layers := {}
 var _seen := {}                      # what each layer showed last
 var _names := []
+var _names_first := ""
 var _names_for := []
 var _places := []                    # what stands on the dial
 var _on := ""                        # which of them is on
@@ -243,7 +245,7 @@ func _hiss() -> float:
 
 # --- The dial --------------------------------------------------------------------------------------------------
 
-# Names move only while the needle rests on a station, or they would jump about as it turns.
+# While the needle turns, names stay where they are, or they would jump about. Only a station without room gets its name once the needle comes near.
 func _find_names() -> void:
 	# While a mission steers, it is the one that is on, also without a station of its own.
 	_on = view.tuned
@@ -256,13 +258,26 @@ func _find_names() -> void:
 		if _on == "":
 			_on = "mission"
 			_places = _places + [{"id": _on, "name": view.mission.title, "dial": view.mission.at, "from": "mission"}]
-	var now := [_places, _on, look.is_plain, k, view.has_auto]
-	if now == _names_for or _on == "" and _names_for.size() == 5 and _names_for[0] == _places and _names_for[2] == look.is_plain and _names_for[3] == k and _names_for[4] == view.has_auto:
+	var now := [_places, look.is_plain, k, view.has_auto]
+	var first := _on if _on != "" else _near()
+	if now == _names_for and (first == _names_first or _on == "" and (first == "" or _names.any(func(one: Dictionary) -> bool: return one.id == first))):
 		return
 	_names_for = now.duplicate(true)
+	_names_first = first
 	dial.use(view.places, view.has_auto)
-	_names = dial.names(_places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), _on, say.call("auto"), func(name_: String) -> float:
+	_names = dial.names(_places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), first, say.call("auto"), func(name_: String) -> float:
 		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0)     # as wide as it is drawn, and a little air
+
+
+# The station that the needle is about to reach or has just left.
+func _near() -> String:
+	var out_ := ""
+	var least := NEAR
+	for one in _places:
+		if absf(one.dial - view.at) < least:
+			least = absf(one.dial - view.at)
+			out_ = one.id
+	return out_
 
 
 func _draw_body(c: Control) -> void:
@@ -283,15 +298,15 @@ func _draw_body(c: Control) -> void:
 			c.draw_line((middle + Vector2.from_angle(deg_to_rad(mine - 90.0)) * 65.0) * k, (middle + Vector2.from_angle(deg_to_rad(mine + side * 3.0 - 90.0)) * 61.5) * k, Color(PENCIL, 0.9), 1.4 * k, true)
 	for one in all:
 		var on: bool = one.id == _on
-		_ray(c, middle, dial.angle(one.dial), 76.0, 66.0, 3.0 if on else 2.4, RED if on else GOLD if one.from != "" else INK)
+		_ray(c, middle, dial.angle(one.dial), 76.0, 66.0, 3.0 if on else 2.4, RED if on else GOLD if one.from == "mission" else INK)
 	for one in _names:
 		var from: String = ""
 		for place in _places:
 			if place.id == one.id:
 				from = place.from
-		_around(c, one.name, one.angle, 56.0, 12.8, GOLD if from != "" else INK)
+		_around(c, one.name, one.angle, 56.0, 12.8, GOLD if from == "mission" else INK)
 		if one.id == _on:                    # not by its colour alone
-			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, GOLD if from != "" else INK)
+			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, GOLD if from == "mission" else INK)
 			var half := rad_to_deg(_wide("hand", one.name, 12.8) / 2.0 / 56.0) + 1.0
 			c.draw_arc(middle * k, (66.0 if _is_below(one.angle) else 53.0) * k, deg_to_rad(one.angle - half - 90.0), deg_to_rad(one.angle + half - 90.0), 24, RED, 1.8 * k, true)
 		if one.id != "auto" and 11.5 * k * pixels >= 12.0:     # on a small screen nobody could read them, and the glass has the number

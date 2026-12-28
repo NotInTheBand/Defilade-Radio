@@ -11,6 +11,7 @@ const STOP := -130.0                 # Auto
 const FIRST := -104.0                # where the band begins
 const BAND := 240.0
 const CATCH := 7.0                   # so near to the stop the cap clicks into it
+const NOTCH := 2.0                   # the same for a station
 const LOW := 42.5                    # the band that is always there. It grows for stations beyond it
 const HIGH := 64.0
 const GAME := 52.1                   # the game's own radio: a mark, never a stop
@@ -60,6 +61,21 @@ func at(degrees: float) -> float:
 	if degrees < FIRST:
 		return remap(degrees, STOP, FIRST, AUTO_AT, low)
 	return low + minf(degrees - FIRST, BAND) / BAND * (high - low)
+
+
+## The same for a hand that turns: right beside a station the cap clicks in. Over a wide dial a station is less than a pixel wide otherwise.
+func caught(degrees: float, places: Array) -> float:
+	var here := at(degrees)
+	if here < low:
+		return here
+	var near := []
+	for one in places:
+		near.append([absf(angle(one.dial) - degrees), one.dial])
+	near.sort()
+	if near.is_empty() or near[0][0] > NOTCH:
+		return here
+	# Where two stand close together, there is something between them all the same.
+	return near[0][1] if near.size() < 2 or near[0][0] < absf(angle(near[1][1]) - angle(near[0][1])) * 0.3 else here
 
 
 ## Which names there is room for: [{id, name, dial, angle: where the name stands}]. The station that is on comes first, then Auto, then
