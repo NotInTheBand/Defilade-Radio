@@ -59,7 +59,7 @@ The player's own songs and stations lie in `user://mod_music/defilade_radio/`, w
 - `dev/static.py` made `defilade_radio/sounds/static.ogg`, the noise between stations. It is plain noise of our own.
 - `examples/`: small mods that use Radio's API. The checks copy them beside Radio: `se.start(mods.path_join("<folder>"))`.
 - `pack.py` makes the download in `build/`, with `--songs <folder>` the one with Ambience.
-- `dev/ambience.py <folder with songs> <new folder>` makes that folder: equally loud, without silence at the ends, as .ogg, with `library.json`. Its four numbers for loudness are the manager's, so change them only together.
+- `dev/ambience.py <folder with songs> <new folder>` makes that folder, or with `--station`, `--style` and `--dial` any other station of ours as a mod without code (`defilade_radio_<style>`): equally loud, without silence at the ends, as .ogg, with `library.json`. Its four numbers for loudness are the manager's, so change them only together.
 - `dev/tests/clicks.gd` listens for clicks. The volume of a channel jumps, so whatever changes loudness while something plays does it with a player's own volume or an `AudioEffectAmplify` behind the limiter.
 
 What passes there worked in a made-up game. Say so, and never that it works in Defilade.
