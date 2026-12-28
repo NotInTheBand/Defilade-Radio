@@ -86,7 +86,8 @@ func _input(e: InputEvent) -> void:
 		_take()
 		if e.pressed and not e.echo:
 			_answered = _digit(e)
-			answered.emit(_answered == 1)
+			if not window.is_paper_new():        # nobody can have read a question that has just come
+				answered.emit(_answered == 1)
 	elif e is InputEventKey and e.keycode == KEY_ESCAPE:
 		# Closes the card with the stations, if it is there. Otherwise Esc is the game's.
 		if e.pressed and not e.echo and window.close_paper():

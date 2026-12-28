@@ -230,6 +230,11 @@ func place() -> void:
 	_paint()
 
 
+## Whether what lies on a paper came only just now, also for an answer by key.
+func is_paper_new() -> bool:
+	return _paper_rests > 0.0
+
+
 # --- What a mission wants ------------------------------------------------------------------------------------------
 
 func _mission(before: Dictionary) -> void:

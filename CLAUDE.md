@@ -41,13 +41,13 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `engine/` | plays what missions and other mods hand over. Its sounds go through `media.gd`, too |
 | `manager_page.json` | tells our mod manager to show its page for songs and stations. Without it the manager shows nothing for Radio |
 
-The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
+The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. `docs/files.md` has every file, field and rule of it. Change it together with the manager's side, and read on with what older versions wrote.
 
 ## Checks
 
 `godot --path dev/window` shows the window without game and music, `-- --pictures=<folder>` saves a picture of each state, and `-- --try` presses everything (`dev/check.py` does that, too). After a change to `window/`, look at the pictures, also with `--resolution 1280x720`.
 
-`python3 dev/check.py` runs all of them in under a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
+`python3 dev/check.py` runs all of them in about a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
 
 - `dev/tests/*.gd`: a file begins with `extends "res://help.gd"`, and each function `test_...` in it runs in a program of its own, with a folder of its own for the player's files. `help.gd` says what a test can do: start Radio, write what the manager writes, press keys, wait. A file with `extends SceneTree` brings everything itself.
 - `dev/tests/dial.gd` turns the tin with the mouse and does everything else at random, with other mods, battles and restarts. `SEED=<number>` gives another order. Run it after changes to the dial, the tuner, the guests or the window.
@@ -67,6 +67,9 @@ What passes there worked in a made-up game. Say so, and never that it works in D
 ## Rules
 
 - **The radio plays the station it is tuned to. Only Auto follows the match.** The knob turns freely, with static between the stations. Forward and back go to the nearest station in that direction.
+- **Who may move the needle:** the player. The radio moves it by itself only if its station is gone or Auto is switched off, and goes back once that station is there again (`wish`, `by_itself` in `stations.gd`). A choice of the player's always ends that.
+- How far the hand reaches and how wide the dial is comes from one place, `reach_of` and `band` in `stations.gd`, for sound and picture alike. The dial grows by itself with the outermost station.
+- Everything that turns, tunes or plays goes through `tuner.gd`, also in a test. Whoever changes `stations.gd` past it leaves music, window and `state.json` behind.
 - Only the player hears their radio. Send nothing, and leave the game's online checks alone. Advise, never block.
 - The mod works without our mod manager. Only own songs and stations need it.
 - Every name of the game goes into `NEEDS` in `game.gd`, because the released game skips a missing one and says nothing.
