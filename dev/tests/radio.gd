@@ -551,6 +551,37 @@ func test_rests() -> void:
 	same(songs_there(), 3, "six songs one after the other: one plays, two wait")
 
 
+## Whoever hears nothing, or something else than expected, reads why. Once, and never at a normal start.
+func test_told_why() -> void:
+	var heads := func() -> Array:
+		var all: Array = ([radio.window.tin.note] if radio.window.tin.paper == "note" else [] as Array) + radio.window._notes
+		return all.map(func(one: Dictionary) -> String: return one.head)
+	begin()
+	await wait(3.8)
+	same(heads.call(), [], "a normal start: nothing to tell")
+	end()
+	add_song("mine.mp3")
+	write("playlists/11111111.json", {"place": 1, "dial": 49.5, "name": "Winter road", "songs": ["a1", "b2", "c3"], "shuffle": false})
+	write("library.json", {"songs": [{"id": "a1", "file": "gone.mp3", "title": "Gone"}, {"id": "b2", "file": "gone_too.mp3", "title": "Gone, too"}, {"id": "c3", "file": "mine.mp3", "title": "Mine"}]})
+	begin()
+	await until(func() -> bool: return radio.stations.dial().has("11111111"))
+	radio.tuner.tune("11111111")
+	check(await until(func() -> bool: return title() == "Mine"), "two songs are passed over, the third plays")
+	await wait(0.3)
+	same(heads.call(), [radio.words.say("note.skipped", {"song": "Gone"})], "the first of them is told, and no more")
+	end()
+	var f := FileAccess.open(folder.path_join("library.json"), FileAccess.WRITE); f.store_string("{ not one"); f.close()
+	begin()
+	check(await until(func() -> bool: return radio.words.say("note.library") in heads.call()), "the player's songs can't be read: told")
+	end()
+	DirAccess.remove_absolute(folder.path_join("library.json"))
+	DirAccess.remove_absolute(folder.path_join("playlists/11111111.json"))
+	begin()
+	radio.songs.ambience = folder.path_join("nothing_here")
+	check(await until(func() -> bool: return radio.words.say("note.no_music") in heads.call()), "no Ambience and no station: told")
+	end()
+
+
 func test_first_start() -> void:
 	start_radio()
 	same(se.settings["defilade_radio/volume"], 40, "at first not loud")
