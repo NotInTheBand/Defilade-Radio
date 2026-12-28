@@ -16,7 +16,7 @@ const GREEN_GLASS := Color("a9c68b")
 const GREEN_INK := Color("16240f")
 const GOLD_GLASS := Color("e6b64a")
 const GOLD_INK := Color("3d2900")
-const LAYERS := ["body", "keys", "knob", "cap", "glass", "paper", "tag", "slip", "tip"]
+const LAYERS := ["body", "keys", "knob", "strips", "cap", "glass", "paper", "tag", "slip", "tip"]
 const ROW := 21.0                    # of the card with the stations
 const MOST_ROWS := 5
 const LONGEST := 84.0                # a name on the dial, or it would go around to Auto
@@ -25,6 +25,7 @@ var look: RefCounted                 # look.gd
 var dial: RefCounted                 # dial.gd
 var say := Callable()                # words.gd
 var k := 1.0
+var pixels := 1.0                    # of the screen for each unit of the window
 var view := {}
 var is_open := true
 var out := 1.0                       # 0: only the handle and its tag look out, 1: the whole tin
@@ -81,20 +82,21 @@ func refresh() -> void:
 	var tuned: String = view.tuned
 	_find_names()
 	var rests := _is_locked()
-	_show("body", [k, _names, view.places, tuned, pressed == "stations", hover == "stations"])
+	_show("body", [k, pixels, look.is_plain, _names, view.places, tuned])
+	_show("strips", [k, look.is_plain, pressed == "stations", hover == "stations"])
 	_show("keys", [k, view.paused, pressed, rests, hover if hover in ["back", "pause", "forward"] else ""])
 	_show("knob", [k, view.volumes[which] if glass_mode == "volumes" else view.volumes.music])
 	_show("cap", [k, snappedf(needle, 0.05)])
 	_show("glass", [k, _glass_text(), glass_mode, which, hover == "next", _has_song(), hiss_step if _hiss() > 0.0 else 0])
 	_lay_paper()
-	_show("paper", [k, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, tuned])
+	_show("paper", [k, look.is_plain, is_open, paper, note, first_row, every, _paper_parts, hover, pressed, view.places, tuned])
 	_show("tip", [k, tip])
-	_show("tag", [k, is_open, view.key, hover in ["tag", "handle"], pressed in ["tag", "handle"]])
+	_show("tag", [k, look.is_plain, is_open, view.key, hover in ["tag", "handle"], pressed in ["tag", "handle"]])
 	_show("slip", [k, slip])
 	var gone := (1.0 - out) * drop * k
-	for name_ in ["body", "keys", "knob", "cap", "glass", "paper", "tag"]:
+	for name_ in ["body", "keys", "knob", "strips", "cap", "glass", "paper", "tag"]:
 		_layers[name_].position.y = gone
-	for name_ in ["body", "keys", "knob", "cap", "glass"]:
+	for name_ in ["body", "keys", "knob", "strips", "cap", "glass"]:
 		_layers[name_].visible = name_ == "body" or out > 0.0
 	_layers.paper.visible = _paper_is_there()
 	_layers.slip.position.y = drop * k
@@ -235,14 +237,13 @@ func _hiss() -> float:
 
 # Names move only while the needle rests on a station, or they would jump about as it turns.
 func _find_names() -> void:
-	var now := [view.places, view.tuned, say.call("auto"), k]
-	if now == _names_for or view.tuned == "" and _names_for.size() == 4 and _names_for[0] == view.places and _names_for[3] == k:
+	var now := [view.places, view.tuned, look.is_plain, k]
+	if now == _names_for or view.tuned == "" and _names_for.size() == 4 and _names_for[0] == view.places and _names_for[2] == look.is_plain and _names_for[3] == k:
 		return
 	_names_for = now.duplicate(true)
 	dial.use(view.places)
-	var font: Font = look.fonts.hand
 	_names = dial.names(view.places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), view.tuned, say.call("auto"), func(name_: String) -> float:
-		return rad_to_deg(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 0.132 / 56.0) + 9.0)     # as wide as it is drawn, and a little air
+		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 9.0)     # as wide as it is drawn, and a little air
 
 
 func _draw_body(c: Control) -> void:
@@ -264,17 +265,30 @@ func _draw_body(c: Control) -> void:
 		for place in view.places:
 			if place.id == one.id:
 				from = place.from
-		_around(c, one.name, one.angle, 56.0, 12.8, RED if one.id == view.tuned else GOLD if from != "" else INK)
-		if one.id != "auto":
-			_around(c, "%.1f" % one.dial, one.angle, 44.5, 11.5, Color(INK, 0.8))
-	# The paper strip that opens the card with all stations.
-	var strip: Rect2 = look.rect("stations")
-	c.draw_set_transform(strip.get_center() * k + (Vector2(0, k) if pressed == "stations" else Vector2.ZERO), deg_to_rad(-1.5))
+		_around(c, one.name, one.angle, 56.0, 12.8, GOLD if from != "" else INK)
+		if one.id == view.tuned:             # not by its colour alone
+			_around(c, one.name, one.angle + 0.45, 56.0, 12.8, GOLD if from != "" else INK)
+			var half := rad_to_deg(_wide("hand", one.name, 12.8) / 2.0 / 56.0) + 1.0
+			c.draw_arc(middle * k, 53.0 * k, deg_to_rad(one.angle - half - 90.0), deg_to_rad(one.angle + half - 90.0), 24, RED, 1.8 * k, true)
+		if one.id != "auto" and 11.5 * k * pixels >= 12.0:     # on a small screen nobody could read them, and the glass has the number
+			_around(c, "%.1f" % one.dial, one.angle, 43.0, 11.5, INK)
+
+
+func _draw_strips(c: Control) -> void:
+	_strip(c, "stations", -1.5, 14.5, Vector2(0, 1) if pressed == "stations" else Vector2.ZERO, hover == "stations")
+	_strip(c, "volume", 1.0, 13.0)
+
+
+# A strip of paper tape with a word on it.
+func _strip(c: Control, name_: String, turn: float, size_: float, by := Vector2.ZERO, over := false) -> void:
+	var strip: Rect2 = look.rect(name_)
+	c.draw_set_transform((strip.get_center() + by) * k, deg_to_rad(turn))
 	var half_size := strip.size * k / 2.0
 	c.draw_rect(Rect2(-half_size + Vector2(k, 1.6 * k), half_size * 2.0), Color(0, 0, 0, 0.35))
-	_sheet(c, Rect2(-half_size, half_size * 2.0), Color("e6dfc6") if hover == "stations" else Color("d6cfb4"))
-	var word: String = look.cut(look.fonts.hand, say.call("label.stations"), _px(14.5), strip.size.x * k - 6.0 * k)
-	_text(c, "hand", word, Vector2(-half_size.x / k, 4.4), 14.5, INK, strip.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_sheet(c, Rect2(-half_size, half_size * 2.0), Color("e6dfc6") if over else Color("d6cfb4"))
+	var word: String = say.call("label." + name_)
+	size_ = minf(size_, size_ * (strip.size.x - 5.0) / maxf(_wide("hand", word, size_), 1.0))     # a longer word is written smaller
+	_text(c, "hand", word, Vector2(-half_size.x / k, size_ * 0.3), size_, INK, strip.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	c.draw_set_transform(Vector2.ZERO)
 
 
@@ -290,7 +304,7 @@ func _ray(c: Control, middle: Vector2, degrees_: float, from: float, to: float, 
 # Writing along the edge. On the lower half it stands the other way round, so that it can be read there, too.
 func _around(c: Control, text: String, degrees_: float, radius: float, size_: float, color: Color) -> void:
 	var font: Font = look.fonts.hand
-	var px := _px(size_)
+	var px := _px(size_ * look.size_of("hand"))
 	var whole := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var below := absf(wrapf(degrees_, -180.0, 180.0)) > 100.0
 	var r := (radius + (7.0 if below else 0.0)) * k
@@ -381,7 +395,7 @@ func _sign(c: Control, points: Array, middle: Vector2, way: float, color: Color)
 
 # What stands on it, also to notice whether anything has changed.
 func _glass_text() -> Dictionary:
-	var out_ := {"gold": false, "top": "", "big": "", "time": "", "share": 0.0, "left": "", "right": "", "faint": 1.0, "hiss": snappedf(_hiss(), 0.05), "rows": []}
+	var out_ := {"gold": false, "top": "", "big": "", "time": "", "share": 0.0, "left": "", "right": "", "faint": 1.0, "why": "", "hiss": snappedf(_hiss(), 0.05), "rows": []}
 	if glass_mode == "volumes":
 		for one in _volumes():
 			out_.rows.append([say.call("volume." + one), roundi(view.volumes[one])])
@@ -414,7 +428,10 @@ func _glass_text() -> Dictionary:
 		out_.time = "%d:%02d" % [int(view.song.at) / 60, int(view.song.at) % 60]
 		out_.share = snappedf(view.song.at / maxf(view.song.seconds, 1.0), 0.02)
 		if view.paused:
-			out_.faint = 0.5
+			out_.faint = 0.6
+			out_.why = say.call("glass.paused")
+		elif view.volumes.music <= 0.0 and not steers:
+			out_.why = say.call("glass.volume_off")
 	else:
 		out_.big = view.others if view.tuned == "auto" and view.get("others", "") != "" else say.call("glass.silence" if view.on == "" else "glass.empty")
 	return out_
@@ -463,12 +480,15 @@ func _draw_glass(c: Control) -> void:
 		var soft := Color(ink, t.faint)
 		var size_ := 15.0 if look.fonts.glass.get_string_size(t.big, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(15.0)).x <= wide * k else 13.0
 		_text(c, "glass", _cut("glass", t.big, size_, wide), Vector2(x, g.position.y + 26.0), size_, soft)
+		if t.why != "":
+			_text(c, "glass", _cut("glass", t.why, 11.0, wide - 12.0), Vector2(x, g.position.y + 39.3), 11.0, ink)
 		if t.time != "":
-			_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.5, soft)
-			var from: float = x + look.fonts.glass.get_string_size(t.time, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10.5)).x / k + 5.0
-			var bar := Rect2(from, g.position.y + 34.8, g.end.x - 20.0 - from, 2.0)
-			c.draw_rect(Rect2(bar.position * k, bar.size * k), Color(ink, 0.25))
-			c.draw_rect(Rect2(bar.position * k, Vector2(bar.size.x * clampf(t.share, 0.0, 1.0), 2.0) * k), soft)
+			if t.why == "":
+				_text(c, "glass", t.time, Vector2(x, g.position.y + 39.3), 10.5, soft)
+				var from: float = x + look.fonts.glass.get_string_size(t.time, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10.5)).x / k + 5.0
+				var bar := Rect2(from, g.position.y + 34.8, g.end.x - 20.0 - from, 2.0)
+				c.draw_rect(Rect2(bar.position * k, bar.size * k), Color(ink, 0.25))
+				c.draw_rect(Rect2(bar.position * k, Vector2(bar.size.x * clampf(t.share, 0.0, 1.0), 2.0) * k), soft)
 			var arrow := Vector2(g.end.x - 10.0, g.position.y + 35.8)
 			if hover == "next":
 				c.draw_rect(Rect2((arrow - Vector2(8, 6.5)) * k, Vector2(16, 13) * k), Color(ink, 0.18))
@@ -722,11 +742,11 @@ func _px(size_: float) -> int:
 
 
 func _cut(font: String, text: String, size_: float, width: float) -> String:
-	return look.cut(look.fonts[font], text, _px(size_), width * k)
+	return look.cut(look.fonts[font], text, _px(size_ * look.size_of(font)), width * k)
 
 
 func _text(c: Control, font: String, text: String, at: Vector2, size_: float, color: Color, width := -1.0, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	c.draw_string(look.fonts[font], at * k, text, side, width * k if width > 0.0 else -1.0, _px(size_), color)
+	c.draw_string(look.fonts[font], at * k, text, side, width * k if width > 0.0 else -1.0, _px(size_ * look.size_of(font)), color)
 
 
 # Filled, with a soft edge: Godot smooths only lines.
@@ -743,7 +763,7 @@ func _sheet(c: Control, r: Rect2, color: Color) -> void:
 
 
 func _wide(font: String, text: String, size_: float) -> float:
-	return look.fonts[font].get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(size_)).x / k
+	return look.fonts[font].get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(size_ * look.size_of(font))).x / k
 
 
 func _high(font: Font, text: String, size_: float, width: float) -> float:

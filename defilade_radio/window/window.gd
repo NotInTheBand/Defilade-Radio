@@ -188,6 +188,7 @@ func place() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	# On a small screen everything of the game shrinks. The radio shrinks less, or nobody could read it.
 	var pixels := get_viewport().get_screen_transform().get_scale().y
+	tin.pixels = pixels
 	var normal := clampf(1.0 / maxf(pixels, 0.1), SIZE, LARGEST)
 	tin.k = minf(maxf(normal * size, minf(normal, READABLE / maxf(pixels, 0.1))), minf(screen.x / 300.0, screen.y / 280.0) * 0.9)
 	var whole: Vector2 = tin.frame() * tin.k
