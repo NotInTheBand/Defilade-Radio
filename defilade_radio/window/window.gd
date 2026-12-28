@@ -6,7 +6,7 @@ extends CanvasLayer
 ##   part: "menu", "before", "battle" or "end"      at: the needle's place      tuned: "auto", a station's id, or "" for static
 ##   strength: 0 to 1      places: [{id, name, dial, from: "", "mission" or the name of a mod}]      on: the station that plays, also on Auto
 ##   song: {} or {title, at, seconds}      paused      volumes: {music, voices, sounds}, 0 to 100. Only those that are there are shown
-##   mission: {} or {state: "asks", "steers", "given" (taken back) or "no", title, locked, hides}      has_manager      key: "J"
+##   mission: {} or {state: "asks", "steers", "given" (taken back) or "no", title, locked, hides, at (its place on the dial while it steers)}      has_manager      key: "J"
 ##   others: "" or the mod whose own music plays instead of Auto
 ##
 ## said: turn_to (a place, 29.0 is Auto), station (id), back, forward, next, pause, volume ({which, to}), let it and keep my music (true:
@@ -15,8 +15,9 @@ extends CanvasLayer
 signal said(what: String, value: Variant)
 
 const LAYER := 50                    # above the game's menus, below the pages of our other mods and every question about mods
-const SIZE := 320.0 / 300.0          # on a screen of 1600 x 900
-const LARGEST := 1.23                # there the tin just fits below the game's panel for building
+const SIZE := 1.045                  # on a screen of 1600 x 900. With it the tin fits below three rows of the game's panel for building
+const LARGEST := 1.23                # on a small one. Where it doesn't fit, beside.gd finds a place next to the panel
+const ABOVE := 7.0                   # so far the tag reaches above the frame
 const SLIDE := 0.18                  # seconds
 const TURN := 0.25                   # seconds the needle takes to a station that was chosen by a key
 const VOLUMES_STAY := 2.0
@@ -46,6 +47,7 @@ var _view := {}
 var _song_at := -1.0
 var _rest_from := 0.0                # seconds since the last view, for the time of the song
 var _held := ""                      # the part the mouse went down on
+var _mouse_at := Vector2.ZERO         # on the tin
 var _last := 0.0
 var _last_at := Vector2.ZERO         # the same as a place in the tin
 var _turned_to := 0.0                # degrees, while the cap is held
@@ -99,7 +101,11 @@ func show_(view: Dictionary) -> void:
 	tin.view.song = view.song.duplicate()
 	if not view.volumes.has(tin.which):
 		tin.which = "music"
+	var band := [dial.low, dial.high]
+	var held_at: float = dial.at(_turned_to)
 	dial.use(view.places)
+	if _held == "dial" and band != [dial.low, dial.high]:
+		_turned_to = dial.angle(held_at)     # the dial grew under the hand: it keeps its number
 	if first:
 		tin.needle = _wanted_needle()
 		tin.is_open = is_open
@@ -152,6 +158,8 @@ func _hidden_by_mission() -> bool:
 
 ## Another mod needs the whole screen for a while. The music plays on.
 func make_room(yes: bool) -> void:
+	if yes == _is_aside:
+		return                               # said again and again, also while the hand turns the cap
 	_is_aside = yes
 	_let_go()
 	_paint()
@@ -197,14 +205,15 @@ func place() -> void:
 	tin.pixels = pixels
 	var normal := clampf(1.0 / maxf(pixels, 0.1), SIZE, LARGEST)
 	tin.k = minf(maxf(normal * size, minf(normal, READABLE / maxf(pixels, 0.1))), minf(screen.x / 300.0, screen.y / 280.0) * 0.9)
-	var whole: Vector2 = tin.frame() * tin.k
+	var above := Vector2(0, ABOVE * tin.k)
+	var whole: Vector2 = tin.frame() * tin.k + above
 	var edge := Vector2(24, 62) if _view.get("part") == "menu" else Vector2(6, 2)
 	var at := screen - whole - edge
 	if place_of.is_valid():
 		var wish: Variant = place_of.call(whole, screen, edge)
 		if wish is Vector2:
 			at = wish
-	tin.position = at.clamp(Vector2.ZERO, (screen - whole).max(Vector2.ZERO)).round()
+	tin.position = at.clamp(Vector2.ZERO, (screen - whole).max(Vector2.ZERO)).round() + above.round()
 	tin.room = tin.position.x / tin.k
 	tin.drop = maxf((screen.y - tin.position.y) / tin.k - look.spots.looks_out, 0.0)
 	_paint()
@@ -278,6 +287,8 @@ func _set_paper(which: String, stays := 0.0) -> void:
 # --- The mouse --------------------------------------------------------------------------------------------------------
 
 func _mouse(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		_mouse_at = e.position
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
@@ -373,11 +384,6 @@ func _to_tuned() -> void:
 
 
 func _turn(at: Vector2) -> void:
-	if tin.is_at_middle(at):
-		_last = NAN
-		return                               # there, half the dial is one small movement
-	if is_nan(_last):
-		_last = tin.degrees(at)
 	var now: float = tin.degrees(at)
 	var by := wrapf(now - _last, -180.0, 180.0)
 	if _is_across("dial", at):
@@ -425,7 +431,7 @@ func _wheel(part: String, way: int, fast: bool) -> void:
 		tin.first_row -= way
 	elif part == "dial" or part.begins_with("name "):
 		if not (_view.mission.get("state") == "steers" and _view.mission.get("locked") == true):
-			var to := clampf(snappedf(_view.at + way * WHEEL * (5.0 if fast else 1.0), 0.1), dial.AUTO_AT, dial.high)
+			var to := clampf(snappedf(_at() + way * WHEEL * (5.0 if fast else 1.0), 0.1), dial.AUTO_AT, dial.high)
 			if to < dial.low:                # nothing lies between Auto and the band, so one step takes the needle across
 				to = dial.low if way > 0 else dial.AUTO_AT
 			said.emit("turn_to", to)
@@ -479,7 +485,12 @@ func _leave() -> void:
 # --- As time goes by ----------------------------------------------------------------------------------------------------
 
 func _wanted_needle() -> float:
-	return dial.angle(_view.at)
+	return dial.angle(_at())
+
+
+# The needle shows what is heard: a mission that steers has a place of its own.
+func _at() -> float:
+	return _view.mission.get("at", _view.at) if _view.mission.get("state") == "steers" else _view.at
 
 
 func _process(seconds: float) -> void:
@@ -519,6 +530,8 @@ func _process(seconds: float) -> void:
 		if _slip_left <= 0.0:
 			tin.slip = ""
 			paint = true
+	if tin.hover != "" and _held == "":
+		_hover(tin.part_at(_mouse_at))       # a paper came over it, or the tin went down under a hand that stands still
 	if tin.hover != "" and _held == "" and tin.tip == "":
 		_hover_for += seconds
 		if _hover_for > TIP_AFTER:
@@ -544,7 +557,7 @@ func _process(seconds: float) -> void:
 func _tip(part: String) -> String:
 	if part == "pause":
 		return say.call("tip.play" if _view.paused else "tip.pause")
-	if part == "dial" and tin.is_at_game_mark(tin.get_local_mouse_position()):
+	if part == "dial" and tin.is_at_game_mark(_mouse_at):
 		return say.call("tip.game")
 	return say.call(PARTS_SAY[part], {"key": _view.key}) if PARTS_SAY.has(part) else ""
 
