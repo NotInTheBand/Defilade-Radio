@@ -8,6 +8,7 @@ signal closed                        # Radio is gone, or your mod is. Nothing he
 signal volume_changed                # the player moved one of the volumes
 
 const KINDS := ["music", "voices", "noises", "sounds", "signals"]
+const MOST_PLACES := 8
 const CLIP := {"gain": ["a number", 0.0, -24.0, 12.0], "from": ["a number", 0.0, 0.0, 36000.0], "to": ["a number", 0.0, 0.0, 36000.0], "now": ["true or false", false], "title": ["a text", ""], "artist": ["a text", ""]}
 const SAY := {"by": ["a text", "near", ["near", "radio", "shout", "thought"]], "from": ["a number", 0.0, 0.0, 36000.0], "pauses": ["true or false", false], "loudness": ["a number", 1.0, 0.0, 1.0]}
 const PLAY := {"loudness": ["a number", 1.0, 0.0, 1.0], "fade": ["a number", 0.0, 0.0, 600.0], "at": ["a Vector3", null], "radius": ["a number", 0.0, 0.0, 100000.0], "reach": ["a number", 200.0, 1.0, 100000.0],
@@ -242,12 +243,23 @@ func rest(on: bool) -> void:
 		_door.desk.look()
 
 
-## A window of your own fills the screen, and the radio is in its way. It stays away until `false`, and the music goes on. The player's key
-## brings it back all the same.
-func make_room(on: bool) -> void:
-	if _may("make_room"):
-		_one().room = on
-		_door.desk.look()
+## The radio is in the way of something of yours. `true`: a window of your own fills the screen, so the radio stays away until `false`, and the
+## player's key brings it back all the same. A list of up to 8 Rect2: these places on the screen have to stay free, so the radio stands beside
+## them, until `false` or []. The music goes on.
+func make_room(what: Variant) -> void:
+	if not _may("make_room"):
+		return
+	var one := _one()
+	var places: Array[Rect2] = []
+	if what is Array:
+		for r in what.slice(0, MOST_PLACES):
+			if r is Rect2 and r.is_finite() and r.has_area():
+				places.append(r)
+	if not what is bool and (not what is Array or places.size() != what.size()):
+		_wrong("make_room: say true, false, or a list of up to %d Rect2 that aren't empty." % MOST_PLACES, null)
+	one.room = is_same(what, true)
+	one.places = places
+	_door.desk.look()
 
 
 # --- For Radio itself ---------------------------------------------------------------------------------

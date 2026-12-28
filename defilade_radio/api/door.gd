@@ -99,7 +99,7 @@ func make(mod: String, owner_id: int, debug := false, found := false) -> RefCoun
 	made._door = self
 	made._n = _last
 	var one := {"ref": weakref(made), "mod": mod, "owner": owner_id, "deck": scripts.deck.new(), "around": scripts.around.new(), "music": scripts.music.new(), "playing": [], "lists": [], "lines": 0,
-		"debug": debug, "found": found, "rests": false, "room": false, "rests_refused": false, "next": 0, "time": 0.0, "own_clock": false}
+		"debug": debug, "found": found, "rests": false, "room": false, "places": [], "rests_refused": false, "next": 0, "time": 0.0, "own_clock": false}
 	one.deck.channels = channels
 	one.deck.own_channel = "DefiladeRadioMod%d" % _last
 	one.around.bus = channels.NAMES.sounds

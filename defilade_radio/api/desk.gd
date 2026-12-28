@@ -140,6 +140,14 @@ func hides() -> bool:
 	return not _line.is_empty() and _line[0].hides_widget() or door._all.values().any(func(one: Dictionary) -> bool: return one.room)
 
 
+## The places on the screen that mods want to keep free. The radio's window stands beside them.
+func kept_free() -> Array[Rect2]:
+	var all: Array[Rect2] = []
+	for one in door._all.values():
+		all.append_array(one.places)
+	return all
+
+
 ## The prepared stream of a song out of `lists`, or null while it is being read: then ask again in the next picture.
 func stream_of(list_id: int, song: int) -> AudioStream:
 	for one in door._all.values():

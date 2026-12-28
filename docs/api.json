@@ -652,10 +652,10 @@
      "text": "The player's own music waits, for a film or while somebody listens to something in your window. Say `rest(false)` afterwards. The player can go on with their music at any time."
     },
     {
-     "call": "make_room(on)",
+     "call": "make_room(what)",
      "gives": "",
      "since": "1.0",
-     "text": "A window of your own fills the screen and the radio is in its way: it stays away until `make_room(false)`, and the music goes on. The player's key J brings it back all the same. A mission asks with `hide_widget` instead."
+     "text": "The radio is in the way of something of yours. `true`: a window of your own fills the screen, so the radio stays away until `make_room(false)`, and the player's key brings it back all the same. A list of up to 8 `Rect2`: these places on the screen have to stay free, such as a list of goals, and the radio stands beside them until `false` or `[]`. Name them once, with room to grow, not with every change. The music goes on. A mission asks with `hide_widget` instead."
     }
    ]
   },
