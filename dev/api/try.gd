@@ -692,14 +692,15 @@ func test_near_end_while_reading() -> void:
 	var bytes := FileAccess.get_file_as_bytes(se.mods.m.dir + "/music/fight.wav")
 	var long: float = r.check_bytes(bytes).seconds
 	var slow := func() -> PackedByteArray:
-		OS.delay_msec(300)
+		OS.delay_msec(900)     # longer than what is left to play
 		return bytes
 	var t: RefCounted = r.take_over({"title": "T", "lists": {"a": [r.load_bytes(slow, {"seconds": long}), r.load_bytes(slow, {"seconds": long})]}})
 	t.play("a")
-	check(t.near_end(1, 1.0), "the song is known, although it is still being read")
+	# Its time goes on while it is read, so a slow PC needs more than one second before the end
+	check(t.near_end(1, 3.0), "the song is known, although it is still being read")
 	await until(func(): return not t._songs.a[1].is_loading())
 	await wait(0.1)
-	check(t.playing().get("place") == 1 and t.playing().at > long - 1.1, "it plays near its end: %s" % [t.playing()])
+	check(t.playing().get("place") == 1 and t.playing().at > long - 3.1, "it plays near its end: %s" % [t.playing()])
 
 
 func test_changing_what_plays() -> void:

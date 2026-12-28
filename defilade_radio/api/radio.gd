@@ -239,7 +239,7 @@ func rest(on: bool) -> void:
 		var one := _one()
 		if not on:
 			one.rests_refused = false      # the player has gone on with their music: only a new wish counts
-		one.rests = on and not one.rests_refused
+		one.rests = on and not one.rests_refused and not _door.desk.is_enough(_n, "rest")
 		_door.desk.look()
 
 
@@ -252,7 +252,12 @@ func make_room(what: Variant) -> bool:
 		what = what.filter(func(r: Variant) -> bool: return r is Rect2 and r.is_finite() and r.has_area()).slice(0, MOST_PLACES) if what.size() <= MOST_PLACES * 10 else []
 	elif not what is bool:
 		return _wrong("make_room: it needs true, false or an Array of Rect2.", false)
-	_one().room = what
+	var one := _one()
+	if is_same(what, true):
+		what = not one.room_refused and not _door.desk.is_enough(_n, "hide")
+	else:
+		one.room_refused = false       # your window was closed, so the next one is a new wish
+	one.room = what
 	_door.desk.look()
 	return true
 

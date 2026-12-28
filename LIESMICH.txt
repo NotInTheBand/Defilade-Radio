@@ -40,10 +40,11 @@ INSTALLIEREN VON HAND
 
 DEIN ERSTER ABEND
 
-Das Radio steht auf AUTO, ganz links, und spielt Ambience. AUTO
-folgt dem Gefecht in vier Teilen: Hauptmenü, vor den ersten
-Schüssen, im Gefecht, nach dem Gefecht. Jeder andere Sender läuft
-einfach weiter, bis du ihn wechselst.
+Das Radio steht auf AUTO, ganz links auf der Skala, und spielt
+Ambience. AUTO ist der einzige Sender, der die Musik von selbst
+wechselt. Er hat einen Teil für das Hauptmenü, einen bis zu deinem
+ersten Schuss, einen für das Gefecht und einen für danach. Jeder
+andere Sender läuft einfach weiter, bis du ihn wechselst.
 
   J                       Radio wegstellen oder zurückholen
   J halten, links/rechts  voriger Sender, nächster Sender
@@ -88,7 +89,9 @@ Hat eine Mission eigene Musik, fragt sie dich vorher:
   "Meine Musik behalten"   deine läuft weiter. Stimmen und Geräusche
                            der Mission hörst du trotzdem
 
-"Zurücknehmen" gibt dir das Radio jederzeit zurück.
+Solange eine Mission steuert, steht der Zeiger auf dem Platz der
+Mission. "Zurücknehmen" gibt dir das Radio jederzeit zurück, und der
+Zeiger geht wieder auf deinen Sender.
 
 
 WENN DU NICHTS HÖRST

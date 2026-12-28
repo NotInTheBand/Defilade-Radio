@@ -34,10 +34,11 @@ INSTALL BY HAND
 
 YOUR FIRST EVENING
 
-The radio stands on AUTO, all the way left, and plays Ambience.
-AUTO follows the match in four parts: main menu, before the first
-shots, in the battle, after the battle. Every other station just
-plays on until you change it.
+The radio stands on AUTO, all the way left on the dial, and plays
+Ambience. AUTO is the one station that changes its music by itself.
+It has one part for the main menu, one before your first shot, one
+for the battle and one for after it. Every other station just plays
+on until you change it.
 
   J                     put the radio away, or bring it back
   hold J, left/right    station before, next station
@@ -79,7 +80,9 @@ mod. If a mission has music of its own, it asks you first:
   "Keep my music"    yours plays on. You still hear the mission's
                      voices and sounds
 
-"Take back" gives you the radio back at any time.
+While a mission steers, the needle stands at the mission's place on
+the dial. "Take back" gives you the radio back at any time, and the
+needle returns to your station.
 
 
 IF YOU HEAR NOTHING
