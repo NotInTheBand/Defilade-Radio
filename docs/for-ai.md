@@ -401,7 +401,7 @@ From `take_over`. **Call everything at once, without asking for the answer first
 - `by_setting()` → bool: Whether the answer is the player's setting for every mission, so nobody was asked this time. An editor can then say why its maker hears nothing.
 - `is_heard()` → bool: Whether your music can be heard now.
 - `hides_widget()` → bool: Whether the radio is hidden for you now.
-- `reply(yes)` → bool: Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself.
+- `reply(yes)` → bool: Only after `own_question`: what the player pressed in your window. Counts once, while `answer()` is `"asking"`. Never call it by yourself. Where the player has just taken the radio back for the third time or more, a yes counts for nothing for a minute. The same goes for `rest` and for hiding the radio, each by itself.
 - `play(list, options = {})` → bool: Plays one of your `lists` in place of what played before.
   - `fade` (a number, 0 to 60; usual 2): Seconds for the change.
   - `after` (true or false; usual false): Only at the end of the song that plays.
