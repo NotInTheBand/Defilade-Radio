@@ -8,7 +8,7 @@ HOME="$T" "$G" --headless --no-header --path "$T/dev" --script tones.gd -- "$T/h
 export RADIO_HOME="$T/home"
 names="$*"; [ -n "$names" ] || names=$(grep -oE '^func test_\w+' "$here/try.gd" | cut -c6-)
 for n in $names; do
-  ( mkdir "$T/$n"; HOME="$T/$n" timeout 60 "$G" --headless --no-header --path "$T/dev" --script try.gd -- "$n" >"$T/$n.txt" 2>&1; echo "exit $?" >>"$T/$n.txt" ) &
+  ( mkdir "$T/$n"; HOME="$T/$n" XDG_DATA_HOME="$T/$n" timeout 60 "$G" --headless --no-header --path "$T/dev" --script try.gd -- "$n" >"$T/$n.txt" 2>&1; echo "exit $?" >>"$T/$n.txt" ) &
   while [ "$(jobs -r | wc -l)" -ge 6 ]; do sleep 0.05; done
 done; wait; bad=0
 for n in $names; do
