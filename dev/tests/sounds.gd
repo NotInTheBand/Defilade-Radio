@@ -48,6 +48,9 @@ func _channels() -> void:
 		var name_: String = channels.NAMES[what]
 		var i := AudioServer.get_bus_index(name_)
 		var last := AudioServer.get_bus_effect_count(i) - 1
+		if AudioServer.get_bus_effect(i, last) is AudioEffectAmplify:     # the player's volume, which only makes it softer
+			check(AudioServer.get_bus_effect(i, last).volume_linear <= 1.0, "%s: nothing gets louder behind the limiter" % name_)
+			last -= 1
 		check(i > 0 and last >= 0 and AudioServer.get_bus_effect(i, last) is AudioEffectHardLimiter, "%s ends with a limiter" % name_)
 	if channels is Node:
 		channels.free()
