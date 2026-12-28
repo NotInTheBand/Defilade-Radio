@@ -7,9 +7,9 @@ const CHAT := "res://scripts/ui/chat_box.gd"
 const LOG := "res://scripts/core/play_log.gd"
 const NEEDS := ["cfg", "match_over", "winner", "player_team", "soldiers", "vehicles", "music", "owns", "arena", "sim_time"]     # of the game's main object
 const LOOKS := 100                   # men in one look
+const VOICES := {"RadioSpk": -7.0, "HqVoice": -12.0}     # channel -> dB that the music steps back. Soldiers talk every few seconds, so only a little for them
 const LATE := 120.0                  # seconds a battle has run before we came: too long for "before the first shots"
 const FINDS_OUT := [1.0, 15.0]       # seconds after our coming in which that is asked
-const VOICES := ["RadioSpk", "HqVoice"]
 
 var _music: GDScript
 var _levels: GDScript

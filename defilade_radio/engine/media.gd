@@ -4,7 +4,7 @@ extends RefCounted
 ## through here first, and only one that is made as usual goes on. Nothing is loaded through the engine's own `load`.
 
 const PICTURE := 512                    # a face is shown much smaller than this
-const MOST_KEPT := 64 * 1024 * 1024     # sounds that stay in memory, all together
+const MOST_KEPT := 128 * 1024 * 1024    # sounds that stay in memory, all together: a queue of twenty songs. One that is read again as it begins holds up the battle for a moment
 const MOST_HEAD := 512 * 1024           # what stands before the sound itself: title, maker, how it is packed
 const MOST_SETUP := 64 * 1024           # the tables for unpacking. The usual programs stay below 10 KB
 const MOST_PARTS := 600000              # the pieces a sound is cut into. An hour has about 300,000
@@ -22,6 +22,7 @@ static var _table := PackedInt64Array()
 static var _good_heads := {}            # fingerprints of tables that were read before: a program writes the same ones each time
 
 var _sounds := {}                       # [folder, file] -> {"stream", "bytes"}
+var _made := {}                         # [folder, file] -> [AudioStream or null, bytes], only while `prepare` runs
 var _lengths := {}                      # [folder, file] -> seconds, also of those that are no longer in `_sounds`
 var _pictures := {}                     # [folder, file] -> Texture2D or null
 
@@ -45,15 +46,19 @@ func sound(reader: RefCounted, file: Variant) -> AudioStream:
 		return null
 	var key := [reader.folder, file]
 	if not _sounds.has(key):
-		var bytes: PackedByteArray = reader.bytes(file)
-		var made := sound_from(bytes)
+		var ready: Array = _made.get(key, [])
+		if ready.is_empty():
+			var bytes: PackedByteArray = reader.bytes(file)
+			ready = [sound_from(bytes), bytes.size()]
+		_made.erase(key)
+		var made: AudioStream = ready[0]
 		if made != null:
 			# sound.gd reads these.
 			var clip: Dictionary = reader.clip(file)
 			for part in ["gain", "from", "to"]:
 				if clip.has(part):
 					made.set_meta(part, clip[part])
-		var all := bytes.size()
+		var all: int = ready[1]
 		for other in _sounds.keys():
 			all += _sounds[other].bytes
 		# The oldest go first. What is playing holds on to its own.
@@ -61,9 +66,32 @@ func sound(reader: RefCounted, file: Variant) -> AudioStream:
 			if all > MOST_KEPT:
 				all -= _sounds[other].bytes
 				_sounds.erase(other)
-		_sounds[key] = {"stream": made, "bytes": bytes.size()}
+		_sounds[key] = {"stream": made, "bytes": ready[1]}
 		_lengths[key] = maxf(minf(made.get_meta("to", INF), made.get_length()) - made.get_meta("from", 0.0), 0.0) if made != null else 0.0
 	return _sounds[key].stream
+
+
+## Makes all of these ready at once, on several cores, and waits for them. A song of five minutes takes about 50 ms, a queue
+## of eight one after the other 0.4 seconds.
+func prepare(reader: RefCounted, files: Array) -> void:
+	if reader == null:
+		return
+	var some := []
+	for file in files:
+		if file is String and not file in some and file.get_extension() in reader.SOUNDS and reader.files.has(file) and not _sounds.has([reader.folder, file]):
+			some.append(file)
+	if some.size() > 1:
+		var made := []
+		made.resize(some.size())
+		var id := WorkerThreadPool.add_group_task(func(i: int) -> void:
+			var bytes: PackedByteArray = reader.bytes(some[i])
+			made[i] = [sound_from(bytes), bytes.size()], some.size(), -1, true)
+		WorkerThreadPool.wait_for_group_task_completion(id)
+		for i in some.size():
+			_made[[reader.folder, some[i]]] = made[i]
+	for file in some:
+		sound(reader, file)
+	_made.clear()
 
 
 ## How long it is heard, 0 if it can't be. That is known also of one that no longer stays in memory: a queue asks for all of its
@@ -513,6 +541,29 @@ static func loudness_over_time(stream: AudioStream, step := 0.01, about := {}) -
 	about["peak"] = loudest
 	about["peaks"] = peaks
 	return out
+
+
+## Whether a sound is much louder than an ordinary one can be. Listens to all of it, so not in a picture: about a tenth of a second for
+## each minute.
+static func is_far_too_loud(stream: AudioStream) -> bool:
+	const FAR := 100.0
+	const STEP := 32.0                   # not each sample: nothing is that loud for a moment only
+	var player := stream.instantiate_playback() if stream != null else null
+	if player == null:
+		return true
+	player.start(0.0)
+	var left := ceili(minf(stream.get_length(), 3600.0) * AudioServer.get_mix_rate() / STEP)
+	while left > 0:
+		var some := player.mix_audio(STEP, mini(left, 4096))
+		if some.is_empty():
+			break
+		for one in some:
+			if not (absf(one.x) < FAR and absf(one.y) < FAR):      # so written, a number that isn't any counts, too
+				player.stop()
+				return true
+		left -= some.size()
+	player.stop()
+	return false
 
 
 # --- Is this an ordinary Ogg Vorbis sound? ---------------------------------------------------------

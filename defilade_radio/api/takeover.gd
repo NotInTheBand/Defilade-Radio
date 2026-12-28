@@ -43,13 +43,10 @@ func hides_widget() -> bool:
 	return _hidden_too and _widget == "hidden" and _state != "over"
 
 
-## The player's answer to the question in your own window, never your own idea: only call it from a button they have pressed.
-## `for_all`: they want the same for every mission. Then Radio changes its setting and doesn't ask again. False if there is nothing to
-## answer, such as with the setting "Keep mine". The player can take the radio back afterwards as always.
-func reply(yes: bool, for_all := false) -> bool:
-	if _open("reply") == null:
-		return false
-	return _door.desk.reply(self, yes, for_all)
+## Only after `own_question`: what the player pressed in your own window. Once for each takeover, while `answer()` is "asking". Never your own
+## idea: whoever has said no has said no. False if there is nothing to answer.
+func reply(yes: bool) -> bool:
+	return _open("reply") != null and _door.desk.reply(self, yes)
 
 
 ## Plays one of your `lists` in place of what played before.
@@ -107,16 +104,16 @@ func widget(how: String) -> bool:
 
 
 ## Puts another list in the place of one, or adds one. If it plays, it goes on where it is, for an editor.
-func change_list(name_: String, list: Variant) -> bool:
+func change_list(list_name: String, list: Variant) -> bool:
 	var radio := _open("change_list")
 	if radio == null:
 		return false
-	var entry := _entry_of(radio, name_, list)
+	var entry := _entry_of(radio, list_name, list)
 	if entry.is_empty():
 		return false
 	var one := _one()
-	one.music.queue.all[name_] = entry
-	if one.music.queue.now.get("name", "") == name_:
+	one.music.queue.all[list_name] = entry
+	if one.music.queue.now.get("name", "") == list_name:
 		one.music.queue._known.clear()
 		one.music.changed(entry)
 	return true
@@ -225,12 +222,17 @@ func _send(message: Dictionary, gone: float) -> bool:
 	return true
 
 
+func _is_read(message: Dictionary) -> bool:
+	return not _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading())
+
+
 # In every picture. In the order in which they were asked, so whatever comes behind a list that is still being read waits, too.
 func _tick() -> void:
 	var one := _one()
 	while not _later.is_empty() and not one.is_empty() and _state != "over":
 		var message: Dictionary = _later[0][0]
-		if _songs.get(message.get("music", ""), []).any(func(s: RefCounted) -> bool: return s.is_loading()):
+		# What somebody hears who comes later belongs together: gone through one by one, each would begin from nothing.
+		if not _is_read(message) or message.has("gone") and not _later.all(func(l: Array) -> bool: return not l[0].has("gone") or _is_read(l[0])):
 			break
 		if message.has("gone"):
 			message.gone += (Time.get_ticks_msec() - _later[0][1]) / 1000.0

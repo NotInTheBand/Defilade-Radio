@@ -1,18 +1,18 @@
 extends Node
-## Reads sounds beside the game, one after the other, and has media.gd look through each before the engine gets it. Keeps what was
+## Reads sounds beside the game, for each mod one after the other, so that a slow one holds up only itself, and has media.gd look through each before the engine gets it. Keeps what was
 ## used last in memory.
 
-const MOST_KEPT := 96 * 1024 * 1024      # of sounds in memory, all mods together. What plays holds on to its own
+const MOST_KEPT := 128 * 1024 * 1024     # of sounds in memory, all mods together. What plays holds on to its own
 const LARGEST := 100 * 1024 * 1024       # one file
+const WAITS := 2000                  # ms for a mod's function that still reads while its mod goes
 const KINDS := ["ogg", "mp3", "wav", "qoa"]
 
 var media: GDScript                  # engine/media.gd
 var door: Node
 var _kept := {}                      # key -> {"stream", "bytes"}, what was used last stands at the end
-var _wait := []                      # sounds to read
-var _job := -1
-var _now: RefCounted
-var _done := {}
+var _wait := {}                      # number of a mod -> sounds to read
+var _jobs := {}                      # number of a mod -> [task, sound, result]
+var _hangs := []                     # jobs of mods that are gone
 
 
 func _ready() -> void:
@@ -28,8 +28,8 @@ static func why_no_path(file: String) -> String:
 
 
 func want(sound: RefCounted) -> void:
-	if not sound in _wait and sound != _now:
-		_wait.append(sound)
+	if not is_coming(sound):
+		_wait.get_or_add(sound._n, []).append(sound)
 
 
 ## The prepared sound, or null if it isn't in memory. Then it is read again, unless it can't be.
@@ -47,12 +47,13 @@ func stream_of(sound: RefCounted) -> AudioStream:
 
 ## Whether it is on its way.
 func is_coming(sound: RefCounted) -> bool:
-	return sound == _now or sound in _wait
+	return _jobs.has(sound._n) and _jobs[sound._n][1] == sound or sound in _wait.get(sound._n, [])
 
 
 ## Now, in this picture. For a short sound that has to be there at once.
 func read_now(sound: RefCounted) -> void:
-	_wait.erase(sound)
+	if _wait.has(sound._n):
+		_wait[sound._n].erase(sound)
 	var out := {}
 	_read(sound._file, sound._bytes, sound._reader, media, out)
 	_take(sound, out)
@@ -63,36 +64,50 @@ func keep(sound: RefCounted, stream: AudioStream, bytes: int) -> void:
 	_take(sound, {"stream": stream, "bytes": bytes, "kind": "wav", "why": ""})
 
 
+## The mod is gone: afterwards none of its functions runs any more, unless it hangs.
 func forget(n: int) -> void:
-	_wait = _wait.filter(func(s: RefCounted) -> bool: return s._n != n)
+	_wait.erase(n)
+	if not _jobs.has(n):
+		return
+	var job: Array = _jobs[n]
+	_jobs.erase(n)
+	var end := Time.get_ticks_msec() + WAITS
+	while not WorkerThreadPool.is_task_completed(job[0]):
+		if Time.get_ticks_msec() > end:
+			door.api.log_warn("A function that a mod gave to load_bytes doesn't come to an end.")
+			_hangs.append(job)
+			return
+		OS.delay_msec(2)
+	WorkerThreadPool.wait_for_task_completion(job[0])
 
 
 func let_go() -> void:
+	for n in _jobs.keys():
+		forget(n)
 	_wait.clear()
-	if _job >= 0:
-		WorkerThreadPool.wait_for_task_completion(_job)
-	_job = -1
-	_now = null
 	_kept.clear()
 
 
 func _process(_seconds: float) -> void:
-	if _job >= 0:
-		if not WorkerThreadPool.is_task_completed(_job):
-			return
-		WorkerThreadPool.wait_for_task_completion(_job)
-		_job = -1
-		var sound := _now
-		_now = null
-		_take(sound, _done)
-	# Whoever is dropped by their mod has nobody left but us.
-	while _job < 0 and not _wait.is_empty():
-		_now = _wait.pop_front()
-		if _now.get_reference_count() <= 1:
-			_now = null
-			continue
-		_done = {}
-		_job = WorkerThreadPool.add_task(_read.bind(_now._file, _now._bytes, _now._reader, media, _done))
+	for n in _jobs.keys():
+		var job: Array = _jobs[n]
+		if WorkerThreadPool.is_task_completed(job[0]):
+			WorkerThreadPool.wait_for_task_completion(job[0])
+			_jobs.erase(n)
+			_take(job[1], job[2])
+	for job in _hangs.duplicate():
+		if WorkerThreadPool.is_task_completed(job[0]):
+			WorkerThreadPool.wait_for_task_completion(job[0])
+			_hangs.erase(job)
+	for n in _wait.keys():
+		while not _jobs.has(n) and not _wait[n].is_empty():
+			var sound: RefCounted = _wait[n].pop_front()
+			# Whoever is dropped by their mod has nobody left but us.
+			if sound.get_reference_count() > 1:
+				var out := {}
+				_jobs[n] = [WorkerThreadPool.add_task(_read.bind(sound._file, sound._bytes, sound._reader, media, out), true), sound, out]
+		if _wait[n].is_empty():
+			_wait.erase(n)
 
 
 # Runs beside the game: touches nothing but what it is given.
@@ -123,6 +138,9 @@ static func _read(file: String, bytes: PackedByteArray, reader: Callable, how: G
 	out.stream = how.sound_from(bytes)
 	if out.stream == null:
 		out.why = "damaged" if out.kind != "" else "wrong_kind"
+	elif how.is_far_too_loud(out.stream):
+		out.stream = null
+		out.why = "damaged"
 
 
 func _take(sound: RefCounted, out: Dictionary) -> void:

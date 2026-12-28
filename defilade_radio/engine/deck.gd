@@ -59,7 +59,7 @@ func say_line(stream: AudioStream, by := "near", from := 0.0, with_battle := tru
 	if from >= _voice_end - 0.05:
 		return false
 	channels.open()
-	_voice = _player(stream, channels.NAMES.radio if by == "radio" else channels.NAMES.voices)
+	_voice = _player(not_for_music(stream), channels.NAMES.radio if by == "radio" else channels.NAMES.voices)
 	_with_battle = with_battle
 	_since_step = 0.0
 	_held = false
@@ -148,7 +148,7 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := fal
 		music_turns(turns)
 		_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade)
 		return
-	_music = _player(stream.duplicate(), channels.own(own_channel))       # its own, so that nobody else's begins to turn
+	_music = _player(_for_music(stream), channels.own(own_channel))
 	_set_own()
 	music_turns(turns)
 	var mine := _music
@@ -162,6 +162,24 @@ func play_music(stream: AudioStream, file := "", loudness := 100.0, turns := fal
 	_music.volume_linear = SILENT
 	_music.play(_part.x + from)
 	_fade(_music, clampf(loudness, 1.0, 100.0) / 100.0 * gain_of(stream), fade)
+
+
+# Music may begin to turn while it plays, and nobody else's sound may. So a sound that is also heard as something else, or that still
+# fades out, gets a copy. All others play as they are: copying a song of five minutes holds up a picture for about 15 ms.
+func _for_music(stream: AudioStream) -> AudioStream:
+	if stream.has_meta("elsewhere") or get_children().any(func(n: Node) -> bool: return n is AudioStreamPlayer and n.stream == stream):
+		return stream.duplicate()
+	stream.set_meta("in_music", true)
+	return stream
+
+
+## For whoever plays a sound as anything but music, see `_for_music`.
+static func not_for_music(stream: AudioStream) -> AudioStream:
+	if stream.has_meta("in_music"):
+		stream = stream.duplicate()
+		stream.remove_meta("in_music")
+	stream.set_meta("elsewhere", true)
+	return stream
 
 
 ## Whether what plays begins again by itself. Also while it plays.
