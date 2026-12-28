@@ -595,6 +595,16 @@ func _can_give() -> bool:
 	return view.mission.get("state") in ["no", "given"]
 
 
+## How many stations the card shows at once.
+func rows_shown() -> int:
+	return mini(rows().size(), MOST_ROWS - (1 if _can_give() else 0))
+
+
+# How to add songs of one's own, for whoever has no manager. Only where all stations fit above it, or it would look as if there were no more.
+func _has_hint() -> bool:
+	return not view.has_manager and rows().size() + (1 if _can_give() else 0) <= 3
+
+
 # Where everything on the paper is. The drawing below goes by it, and so does the mouse.
 func _lay_paper() -> void:
 	var x: float = look.spots.paper[0]
@@ -612,12 +622,9 @@ func _lay_paper() -> void:
 		"list":
 			var all := rows()
 			var above := 1 if _can_give() else 0      # stays there while the stations move
-			var shown := mini(all.size(), MOST_ROWS - above)
-			var extra := 0.0
-			if not view.has_manager:
-				extra = _high(text, say.call("list.own"), 10.8, inner) + 9.0
-				shown = mini(shown, 3 - above)
-			first_row = clampi(first_row, 0, all.size() - shown)      # once, or the last ones slip below the edge
+			var shown := rows_shown()
+			first_row = clampi(first_row, 0, all.size() - shown)
+			var extra := _high(text, say.call("list.own"), 10.8, inner) + 9.0 if _has_hint() else 0.0
 			var top := bottom - 8.0 - (shown + above) * ROW - extra
 			_paper_rect = Rect2(x, top, wide, bottom - top)
 			if above > 0:
@@ -684,8 +691,9 @@ func _draw_paper(c: Control) -> void:
 				# How far one has come. The wheel moves on.
 				var high := shown * ROW
 				var share := float(shown) / rows().size()
-				c.draw_rect(Rect2(Vector2(r.end.x - 3.5, r.position.y + 4.0 + above * ROW + high * first_row / rows().size()) * k, Vector2(2.0, high * share) * k), Color("8d8469"))
-			if not view.has_manager:
+				c.draw_rect(Rect2(Vector2(r.end.x - 5.0, r.position.y + 4.0 + above * ROW) * k, Vector2(5.0, high) * k), LINE)      # also seen beside the blue row
+				c.draw_rect(Rect2(Vector2(r.end.x - 5.0, r.position.y + 4.0 + above * ROW + high * first_row / rows().size()) * k, Vector2(4.0, high * share) * k), Color("6d6653"))
+			if _has_hint():
 				var y := r.position.y + 4.0 + _paper_parts.size() * ROW + 5.0
 				_lines(c, "text", say.call("list.own"), Vector2(x, y), 10.8, SOFT, inner)
 		"ask":
