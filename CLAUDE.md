@@ -27,11 +27,12 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `songs.gd` | reads songs and stations from the disk and makes a song ready, always on another core |
 | `player.gd` | plays, on a channel of its own: fades, static, softer while somebody speaks |
 | `game.gd` | the only file that touches the game |
-| `missions.gd` | what a mission may do with the radio, and the player's answer |
+| `api/` | the part for other mods. `door.gd` answers them, `desk.gd` holds what they want from the radio and the player's answer |
 | `hands.gd`, `knob.gd` | the key J, the wheel, the tuning knob |
 | `window.gd` | a plain window until the real one is there |
+| `words.gd` | the texts, by language |
 | `jobs.gd` | work beside the picture, one job after another |
-| `media.gd` | looks through a sound before the engine gets it. The same file as in The Scenario Box, byte for byte |
+| `engine/` | plays what missions and other mods hand over. `engine/media.gd` looks through every sound before the engine gets it, the player's songs too |
 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
 
@@ -43,7 +44,7 @@ The player's own songs and stations lie in `user://mod_music/defilade_radio/`, w
 - Every name of the game goes into `NEEDS` in `game.gd`, because the released game skips a missing one and says nothing.
 - A value read from the game may have been deleted: `is_instance_valid(v)` comes before `is`, `as` and any call.
 - No `class_name` and no `preload`: DefiladeSE loads the scripts from text.
-- Everything in a file or a message from another mod can be wrong or hostile. A sound goes through `media.gd` before the engine gets it. Never `load()` what somebody else names.
+- Everything in a file or a message from another mod can be wrong or hostile. A sound goes through `engine/media.gd` before the engine gets it. Never `load()` what somebody else names.
 - Reading a file, checking a sound and writing go through `jobs.gd`, never into a picture. An .mp3 is cut where it goes on (`_rest_of`), because looking for a place in one makes the picture stand still.
 - The game's own music is held back in every picture and given back in `_mod_unload`, at once. Channels of ours stand behind all of the game's.
 - Use our own dice (`_dice`), never the game's shared random numbers.

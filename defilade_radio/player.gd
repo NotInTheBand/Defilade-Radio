@@ -3,7 +3,7 @@ extends Node
 
 signal over                          # the song has reached its end, or is about to: the next one may begin
 
-const CHANNEL := "ModRadio"
+const CHANNEL := "DefiladeRadioPlayer"
 const SILENT := 0.0001
 const STEPS_ASIDE := 0.25            # how loud the music stays while somebody speaks
 const HEARD := -45.0                 # dB on a channel of voices that count as speaking
@@ -11,7 +11,7 @@ const RESTS := 2                     # songs that wait in memory to go on
 
 var volume := 0.7                    # the player's, 0 to 1
 var voices: Array = []               # names of the channels whose voices we make room for
-var others_speak := false            # somebody says so (The Scenario Box)
+var others_speak := false            # another mod lets somebody speak through the radio
 var fade := 2.5
 var field := false                   # sounds like an old field radio
 
@@ -188,6 +188,8 @@ func _process(seconds: float) -> void:
 	_aside = move_toward(_aside, 1.0 if _since_said < 1.2 else 0.0, seconds * (4.0 if _since_said < 1.2 else 1.0))
 	_tune_in(seconds)
 	_mute = move_toward(_mute, mute_to, seconds)
+	if _now != null and _now.stream_paused != (_held or _mute >= 1.0):
+		_now.stream_paused = _held or _mute >= 1.0       # it goes on where it was
 	_volume()
 
 
@@ -225,6 +227,8 @@ func _channel() -> void:
 		cut.cutoff_hz = minf(300.0 if cut is AudioEffectHighPassFilter else 3800.0, AudioServer.get_mix_rate() * 0.45)
 		AudioServer.add_bus_effect(i, cut)
 		AudioServer.set_bus_effect_enabled(i, AudioServer.get_bus_effect_count(i) - 1, false)
+	# Effects come before the channel's volume, so that one always counts.
+	AudioServer.add_bus_effect(i, AudioEffectHardLimiter.new())
 	_volume()
 
 

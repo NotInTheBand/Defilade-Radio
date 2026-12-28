@@ -4,7 +4,6 @@ extends RefCounted
 
 const MOST_LINES := 300              # stations, and the four lines of Auto
 const MOST_LEFT := 300               # a longer list is mixed anew after a restart, or the file would grow to megabytes
-const MOST_MISSIONS := 1000
 const LONGEST := 200                 # letters of a name
 
 var tuned := "auto"
@@ -12,7 +11,6 @@ var dial := 29.0
 var heard := 0                       # the last wish from the manager's page that was done
 var lines := {}                      # line -> {"song", "at"}
 var left := {}                       # line -> songs still to come
-var missions := {}                   # mission -> bool
 ## The radio is open or put away, for the menu and for battles apart: open at first in the menu, and out of the way in a battle.
 var open := {"menu": true, "battle": false}
 
@@ -33,9 +31,6 @@ func read(got: Variant) -> void:
 	for id in _some(got.get("left"), MOST_LINES):
 		if got.left[id] is Array:
 			left[id] = _once(got.left[id].slice(0, MOST_LEFT))
-	for id in _some(got.get("missions"), MOST_MISSIONS):
-		if got.missions[id] is bool:
-			missions[id] = got.missions[id]
 	if got.get("open") is Dictionary:
 		for where in open:
 			if got.open.get(where) is bool:
@@ -44,8 +39,7 @@ func read(got: Variant) -> void:
 
 ## A copy that another core may write.
 func to_write() -> Dictionary:
-	return {"format": 1, "tuned": tuned, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true),
-		"missions": missions.duplicate(), "open": open.duplicate()}
+	return {"format": 1, "tuned": tuned, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
 
 
 static func _some(from: Variant, most: int) -> Array:

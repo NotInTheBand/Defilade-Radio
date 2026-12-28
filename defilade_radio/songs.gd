@@ -14,6 +14,7 @@ var ambience := ""                   # the mod's own
 var media: GDScript
 var _seen := {}                      # path -> [time, size, when it was read]
 var _kept := {}                      # path -> what was in it
+var _heard := {}                     # path -> [time, size, too loud]: listening through a song once is enough
 
 
 ## What is there now, or null if nothing has changed: {"songs": {id: song}, "stations": {id: station}, "moments": {}, "problems": []}
@@ -147,6 +148,11 @@ func prepare(song: Dictionary, from := 0.0) -> Dictionary:
 	var x: Dictionary = media.look_through(bytes)
 	if x.why != "":
 		return {"why": "damaged", "more": x.why}
+	var mark := [FileAccess.get_modified_time(song.path), bytes.size()]
+	if _heard.get(song.path, []).slice(0, 2) != mark:
+		_heard[song.path] = mark + [media.is_far_too_loud(media.sound_from(bytes))]
+	if _heard[song.path][2]:
+		return {"why": "damaged"}
 	from = from if from < x.seconds - 5.0 else 0.0
 	if x.kind == "mp3" and from > 0.0:
 		bytes = _rest_of(x.data, from)

@@ -49,12 +49,19 @@ func place() -> void:
 	box.position = box.get_viewport_rect().size - box.size - Vector2(24, 24)
 
 
+## `view`: see `view` in main.gd.
 func show_(view: Dictionary) -> void:
-	station.text = view.station
-	title.text = view.title
-	question.text = view.question
+	var on := ""
+	for place_ in view.places:
+		if place_.id == view.on:
+			on = place_.name
+	station.text = "AUTO, " + on if view.tuned == "auto" else "%.1f %s" % [view.at, on]
+	title.text = view.song.get("title", "")
+	var state: String = view.mission.get("state", "")
+	question.text = {"asks": "%s has its own music.", "steers": "Steered by %s"}.get(state, "%s") % view.mission.title if state in ["asks", "steers"] else ""
+	var can: Array = {"asks": ["back", "forward", "next", "pause", "let it", "keep my music"], "steers": ["next", "take back"], "no": ["back", "forward", "next", "pause", "let it"]}.get(state, ["back", "forward", "next", "pause"])
 	for what in buttons:
-		buttons[what].visible = what in view.buttons
+		buttons[what].visible = what in can
 
 
 func rect() -> Rect2:
