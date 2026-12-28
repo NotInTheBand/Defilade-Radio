@@ -599,6 +599,65 @@ func test_steering() -> void:
 	same([t.play("two"), r.last_problem(), t.answer()], [false, "over", "over"], "after its end")
 
 
+func test_long_lists_begin_at_once() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var slow := func(file: String) -> Callable: return func() -> PackedByteArray:
+		OS.delay_msec(400)
+		return FileAccess.get_file_as_bytes(file)
+	var home_of: String = r._folder()
+	var songs := []
+	for i in 6:
+		songs.append(r.load_bytes(slow.call(home_of + "/music/fight.wav"), {"seconds": 2.0 if i < 5 else 3.0}))
+	var t: RefCounted = r.take_over({"title": "Long", "lists": {"long": songs}})
+	same(songs[5].seconds(), 3.0, "what the mod said counts until it is read")
+	t.play("long", {"fade": 0.0})
+	check(await until(func(): return songs[0].is_ready()), "the first is there")
+	await wait(0.1)
+	check(songs[5].is_loading() and t.playing().get("song", -1) == 0 and t.playing().at < 0.5, "and plays from its beginning, the others aren't read yet: %s" % [t.playing()])
+
+
+func test_joining_late_goes_through_all() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var home_of: String = r._folder()
+	var slow: RefCounted = r.load_bytes(func() -> PackedByteArray:
+		OS.delay_msec(500)
+		return FileAccess.get_file_as_bytes(home_of + "/music/fight.wav"))
+	var t: RefCounted = r.take_over({"title": "Late", "lists": {"a": ["music/quiet_1.wav", "music/quiet_2.wav"], "b": [slow]}})
+	t.play("a", {"gone": 1.0, "seed": 1})
+	t.play("b", {"gone": 0.5, "back": true})
+	await wait(0.2)
+	same(t.playing(), {}, "it waits for both")
+	check(await until(func(): return t.playing().get("list", "") == "b"), "the second one plays")
+	check(await until(func(): return t.playing().get("list", "") == "a", 8.0), "and then what it was put in front of")
+
+
+func test_lending() -> void:
+	start_radio()
+	var r := plain("m")
+	desk().rule = "always"
+	var t: RefCounted = r.take_over({"title": "L", "lists": {"two": {"songs": ["music/quiet_1.wav", "music/quiet_2.wav"], "pause": 1.0}, "one": ["music/fight.wav"]}})
+	check(t.by_setting(), "the setting said yes")
+	t.play("two")
+	check(await until(func(): return t.playing().get("song", -1) == 0), "the first")
+	t.lend(true, {"after": true})
+	check(t.is_heard(), "not before the end of the song")
+	check(await until(func(): return not t.is_heard(), 6.0), "then the player's radio")
+	var now: Dictionary = t.playing(true)
+	check(t.playing().is_empty() and now.rests > 0.0 and now.place == 1, "a pause isn't the end: %s" % [now])
+	t.play("one", {"back": true})
+	check(await until(func(): return t.is_heard()), "one piece is heard")
+	check(await until(func(): return not t.is_heard(), 6.0), "and then the player's radio again")
+	same(t.playing(true).get("list", ""), "two", "while the list goes on unheard")
+	t.play("one", {"back": true})
+	await until(func(): return t.is_heard())
+	t.lend(false)
+	check(await until(func(): return t.playing(true).get("list", "") == "two", 6.0) and t.is_heard(), "whoever comes back in between stays")
+
+
 func test_changing_what_plays() -> void:
 	start_radio()
 	var r := plain("m")
@@ -763,7 +822,7 @@ func test_make_room() -> void:
 	same([r.make_room([Rect2(10, 10, 50, 20), Rect2(), 3]), desk().room(), desk().hides()], [true, [Rect2(10, 10, 50, 20)], false], "only some places")
 	same([r.make_room("all"), r.last_problem()], [false, "wrong_value"], "nonsense")
 	r.make_room(true)
-	same(desk().room(), true, "all of it")
+	same([desk().room(), desk().kept_free()], [true, []], "all of it")
 	r.close()
 	same(desk().room(), [], "over")
 	check(not desk().hides(), "and nobody forgets it")
@@ -814,7 +873,7 @@ func test_list_of_names() -> void:
 		same(said, there, "the calls of " + object.name)
 		same(object.signals.map(func(s): return s[0]), script.get_script_signal_list().map(func(s): return s.name), "its signals")
 	var options := {"load_sound": radio.CLIP, "load_bytes": radio.CLIP, "say": radio.SAY, "play": radio.PLAY, "noises": radio.NOISES, "prepare_noises": radio.NOISES, "take_over": radio.TAKE, "add_station": radio.STATION}
-	var of_takeover := {"play": takeover.PLAY, "next": takeover.HOW, "stop": takeover.HOW, "set_loudness": takeover.HOW}
+	var of_takeover := {"play": takeover.PLAY, "next": takeover.HOW, "stop": takeover.HOW, "set_loudness": takeover.HOW, "lend": takeover.LEND}
 	for object in list.objects:
 		var known: Dictionary = options if object.name == "radio" else (of_takeover if object.name == "takeover" else {})
 		for c in object.calls:
@@ -850,7 +909,7 @@ func test_code_in_the_guides() -> void:
 	var whole := 0
 	var parts := 0
 	for file in ["quick-start.md", "for-ai.md", "api.md"]:
-		var text := FileAccess.get_file_as_string(home + "/docs/" + file)
+		var text := FileAccess.get_file_as_string(home + "/docs/" + file).replace("\r", "")     # Git on Windows writes other line ends
 		for found in RegEx.create_from_string("(?s)```(gdscript|json)\\n(.*?)\\n```").search_all(text):
 			var code := found.get_string(2)
 			if found.get_string(1) == "json":
