@@ -35,6 +35,22 @@ func begin() -> void:
 	await until(func() -> bool: return radio.player.song != "")
 
 
+func test_first_menu() -> void:
+	await begin()
+	await wait(1.0)
+	same(moment(), "menu", "the first main menu, before any battle: the part for the menu")
+	var at: Vector2 = radio.window.tin.position
+	await load_battle()
+	check(await goes_to("before"), "the first battle")
+	game.arena = null
+	await wait(1.0)
+	same(moment(), "before", "without a ground for a moment it is still a battle")
+	game.begin(false)
+	check(await goes_to("menu"), "back at the menu")
+	await wait(1.0)
+	same(radio.window.tin.position, at, "and the tin stands there as at the first one")
+
+
 func test_rematch() -> void:
 	await begin()
 	await load_battle()

@@ -17,6 +17,7 @@ var _held := false                   # we hold the game's music back
 var _typing := []
 var _at := -1
 var _place := []                     # the battle that is there: its settings and its ground
+var _had_ground := false             # since we came there was a ground to fight on
 var _was_over := false
 var _ran := 0.0                      # how long it had run at the last look
 var _is_again := false
@@ -108,9 +109,14 @@ func was_under_way(game: Object) -> bool:
 	return ran is float and ran - seen >= LATE
 
 
-static func in_battle(game: Object) -> bool:
+## The settings alone don't tell: at the first main menu, before any battle, they look like those of one. So it takes a ground, too.
+## Once there was one, the settings do: between two battles it is gone for a moment.
+func in_battle(game: Object) -> bool:
 	var cfg: Variant = game.get("cfg")
-	return is_instance_valid(cfg) and not cfg.get("backdrop") == true
+	if not is_instance_valid(cfg) or cfg.get("backdrop") == true:
+		return false
+	_had_ground = _had_ground or is_instance_valid(game.get("arena"))
+	return _had_ground
 
 
 ## In every picture while ours has something to play: the player can move the game's own slider, and that would let its music in again.

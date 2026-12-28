@@ -62,7 +62,7 @@ func test_full_radio() -> void:
 	check(await plays("brass") and s.at == 56.0, "switched on again: the same place, and it plays again")
 	# In a part of Auto
 	radio._do("station", "auto")
-	game.cfg = Game.Settings.new()
+	game.cfg = Game.Settings.new(); game.arena = RefCounted.new()
 	await wait(0.5)
 	game.soldiers.append(Game.Man.new()); game.soldiers[0].team = 0; game.soldiers[0].dead = true
 	check(await plays("rock"), "in the battle Auto plays the mod's station (%s)" % title())

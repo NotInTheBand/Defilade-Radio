@@ -38,7 +38,7 @@ func another_mod(id: String) -> RefCounted:
 
 func battle() -> void:
 	game.match_over = false
-	game.cfg = Game.Settings.new()
+	game.cfg = Game.Settings.new(); game.arena = RefCounted.new()
 
 
 func menu() -> void:
