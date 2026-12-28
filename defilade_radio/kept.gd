@@ -7,6 +7,7 @@ const MOST_LEFT := 300               # a longer list is mixed anew after a resta
 const LONGEST := 200                 # letters of a name
 
 var tuned := "auto"
+var chosen := "auto"                 # the station that the player tuned in by hand. Without Auto the needle may stand on another one by itself
 var dial := 29.0
 var heard := 0                       # the last wish from the manager's page that was done
 var lines := {}                      # line -> {"song", "at"}
@@ -20,6 +21,7 @@ func read(got: Variant) -> void:
 		return
 	if got.get("tuned") is String and got.tuned.length() <= LONGEST:
 		tuned = got.tuned
+		chosen = got.chosen if got.get("chosen") is String and got.chosen.length() <= LONGEST else tuned
 	if _is_number(got.get("dial")):
 		dial = got.dial
 	if _is_number(got.get("heard")):
@@ -39,7 +41,7 @@ func read(got: Variant) -> void:
 
 ## A copy that another core may write.
 func to_write() -> Dictionary:
-	return {"format": 1, "tuned": tuned, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
+	return {"format": 1, "tuned": tuned, "chosen": chosen, "dial": dial, "heard": heard, "lines": lines.duplicate(true), "left": left.duplicate(true), "open": open.duplicate()}
 
 
 static func _some(from: Variant, most: int) -> Array:
