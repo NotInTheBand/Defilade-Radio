@@ -39,6 +39,7 @@ func same(is_: Variant, should: Variant, what: String) -> void:
 # --- Hands ---------------------------------------------------------------------------------------------
 
 var _at := Vector2(5, 5)
+var _is_down := false
 
 
 func _frames(n := 1) -> void:
@@ -55,6 +56,7 @@ func _move(to: Vector2) -> void:
 	e.position = to
 	e.global_position = to
 	e.relative = to - _at
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if _is_down else 0 as MouseButtonMask
 	_at = to
 	m.get_viewport().push_input(e, true)
 
@@ -66,6 +68,8 @@ func _button(which: MouseButton, down: bool, at: Vector2, shift := false) -> voi
 	e.position = at
 	e.global_position = at
 	e.shift_pressed = shift
+	if which == MOUSE_BUTTON_LEFT:
+		_is_down = down
 	m.get_viewport().push_input(e, true)
 
 
@@ -220,14 +224,87 @@ func test_list() -> void:
 	_click(_on("stations"))
 	same(m.window.tin.paper, "list", "the card opens")
 	same(m.window.tin.rows().map(func(r: Dictionary) -> String: return r.id), ["auto", "ambience", "winter", "waiting", "trench"], "with every station")
-	_click(_on("row trench"))
-	same([m.heard, m.window.tin.paper], [[["station", "trench"]], ""], "a press on a row tunes it in and closes the card")
+	await _wait(0.6)
+	_click(_on("row ambience"))
+	same([m.heard, m.window.tin.paper], [[["station", "ambience"]], ""], "a press on a row tunes it in and closes the card")
+	await _wait(0.6)
 	_click(_on("stations"))
 	same(m.window.close_paper(), true, "Esc closes it")
 	same(m.window.close_paper(), false, "and the next Esc is the game's")
 	_click(_on("stations"))
 	_click(_on("tag"))
 	same([m.window.is_open, m.window.tin.paper], [false, ""], "put away, the card goes too")
+
+
+# A paper that has just come takes no press that was meant for what lay there before, and a hasty second press means what the first did.
+func test_hasty_presses() -> void:
+	for wait in [0.0, 0.1, 0.3]:
+		var strip := _on("stations")
+		_click(strip)
+		await _wait(wait)
+		_click(strip)
+		same([m.heard, m.window.tin.paper], [[], ""], "\"stations\" twice closes the card again (%s s)" % wait)
+		await _wait(0.6)
+	var mission := {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}
+	var knob := _on("volume")
+	_move(knob)
+	m.show_({"mission": mission.duplicate()})
+	_click(knob)
+	same([m.heard, m.window.tin.paper, m.window.tin.every, _reached()], [[], "ask", false, 0], "a press on the knob just as the question comes answers nothing")
+	await _wait(0.6)
+	var yes := _on("let it") + Vector2(0, 8)
+	_click(yes)
+	await _frames(2)
+	_click(yes)
+	same([_said(), m.window.tin.paper], [["let it"], "steers"], "\"Let it\" twice is one answer")
+	await _wait(0.6)
+	m.heard.clear()
+	var back := _on("take back")
+	_click(back)
+	await _frames(2)
+	_click(back)
+	same([_said(), m.window.tin.paper], [["take back"], "given"], "\"Take back\" twice, too")
+	m.heard.clear()
+	for i in 3:
+		_click(_on("forward"))
+	same(_said(), ["forward", "forward", "forward"], "the keys aren't slowed down")
+
+
+func test_volume_below_a_paper() -> void:
+	var knob := _on("volume")
+	for state in ["asks", "steers"]:
+		m.show_({"mission": {"state": state, "title": "The Last Truck", "locked": false, "hides": false}})
+		m.heard.clear()
+		_roll(knob, 1)
+		same(_said(), ["volume"], "the wheel over the knob while a mission %s" % state)
+
+
+func test_card_leaves_the_keys_free() -> void:
+	_click(_on("stations"))
+	await _wait(0.6)
+	for part in ["back", "pause", "forward"]:
+		m.heard.clear()
+		_click(_on(part) + Vector2(0, 11) * m.window.tin.k)
+		same(_said(), [part], "the lower edge of %s below the open card" % part)
+
+
+func test_marks_at_the_rim() -> void:
+	m.show_({"tuned": "winter", "at": 49.5})
+	await _frames(2)
+	for one in m.window.tin.rows():
+		m.heard.clear()
+		_click(_dial(m.window.dial.angle(one.dial), 70.0))
+		same([_said(), m.player.tuned], [["station"], one.id], "a press on the mark of %s" % one.name)
+		m.show_({"tuned": "winter", "at": 49.5})
+		await _frames(2)
+
+
+func test_button_that_was_never_let_go() -> void:
+	_move(_dial(-60.0, 40.0))
+	_button(MOUSE_BUTTON_LEFT, true, _at)
+	_is_down = false                         # nobody told us
+	_move(_dial(-20.0, 40.0))
+	same([_said(), m.window._held], [[], ""], "a mouse without a button turns nothing")
 
 
 func test_long_list() -> void:
@@ -245,7 +322,7 @@ func test_long_list() -> void:
 	same(m.window.tin.first_row, 0, "not past the beginning")
 	for i in 40:
 		_roll(m.window.tin.position + m.window.tin._paper_rect.get_center() * m.window.tin.k, -1)
-	same(m.window.tin.first_row, 11, "nor past the end")
+	same(m.window.tin.first_row, 12, "nor past the end")
 	same(_reached(), 0, "none of it zooms the battle")
 
 
@@ -290,6 +367,12 @@ func test_slip() -> void:
 	await _frames(2)
 	_click(m.window.tin.position + Vector2(-60, 0) + Vector2(0, _on("tag").y - m.window.tin.position.y))
 	same(_reached(), 2, "a click goes through the slip")
+	m.window.tin.slip = ""
+	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
+	m.show_({"song": {"title": "Low sun", "at": 0.0, "seconds": 100.0}})
+	same(m.window.tin.slip, "", "no new song's name over a question")
+	m.show_({"mission": {}})
+	m.show_({"song": {"title": "The Chapel", "at": 0.0, "seconds": 100.0}})
 	await _wait(4.2)
 	same(m.window.tin.slip, "", "for four seconds")
 	m.window.has_slips = false
@@ -310,6 +393,7 @@ func test_mission() -> void:
 	m.window.note("Something", "else")
 	same(m.window.close_paper(), false, "Esc isn't an answer")
 	m.window.tin.every = false
+	await _wait(0.6)
 	_click(_on("every"))
 	same(m.window.tin.every, true, "the tick")
 	m.heard.clear()
@@ -318,10 +402,11 @@ func test_mission() -> void:
 	await _frames(3)
 	same([m.window.is_open, m.window.tin._paper_is_there()], [false, false], "then the paper goes")
 	m.window.toggle()
-	await _frames(3)
+	await _wait(0.6)
 	m.heard.clear()
 	_click(_on("take back"))
 	same([_said(), m.window.tin.paper], [["take back"], "given"], "Take back")
+	await _wait(0.6)
 	_click(_on("let it again"))
 	same(_said(), ["take back", "let it"], "and once more")
 
@@ -354,11 +439,24 @@ func test_notes() -> void:
 	m.window.note("Two", "second")
 	await _frames(3)
 	same([m.window.tin.paper, m.window.tin.note.head], ["note", "One"], "a note")
+	await _wait(0.6)
 	_click(_on("note"))
 	await _frames(3)
 	same(m.window.tin.note.head, "Two", "a press closes it, and the next one comes")
 	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
 	same(m.window.tin.paper, "ask", "a question goes before it")
+
+
+func test_station_that_is_gone() -> void:
+	m.show_({"tuned": "auto", "at": 29.0, "on": "ambience", "missing": "Gravel Rock"})
+	await _wait(1.0)
+	same(m.window.tin.paper, "", "at first nothing is said, its mod may still be loading")
+	m.window._missing_for = 7.9
+	await _wait(0.3)
+	same([m.window.tin.paper, m.window.tin.note], ["note", {"head": "Gravel Rock isn't there", "body": "Auto plays Ambience instead."}], "then once")
+	m.window._missing_for = 7.9
+	await _wait(0.3)
+	same(m.window._notes, [], "and not again")
 
 
 func test_needle_by_key() -> void:
@@ -467,7 +565,7 @@ func test_at_the_left_edge() -> void:
 	m.show_({"mission": {"state": "asks", "title": "The Last Truck", "locked": false, "hides": false}})
 	m.window.place()
 	m.window.set_open(false)
-	await _wait(0.4)
+	await _wait(0.7)
 	var yes := _on("let it")
 	same(yes.x > m.window.tin.position.x + 300.0 * m.window.tin.k, true, "with no room on the left, the question stands on the right")
 	m.heard.clear()
