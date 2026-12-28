@@ -206,9 +206,9 @@ A station of your own on the player's dial. It asks for nothing, because nobody 
 
 The player's own music waits, for a film or while somebody listens to something in your window. Say `rest(false)` afterwards. The player can go on with their music at any time.
 
-### `make_room(what)`
+### `make_room(what)` → bool
 
-The radio is in the way of something of yours. `true`: a window of your own fills the screen, so the radio stays away until `make_room(false)`, and the player's key brings it back all the same. A list of up to 8 `Rect2`: these places on the screen have to stay free, such as a list of goals, and the radio stands beside them until `false` or `[]`. Name them once, with room to grow, not with every change. The music goes on. A mission asks with `hide_widget` instead.
+The radio is in the way of your own window. `true`: your window fills the screen, and the radio stays away until `make_room(false)`. Or an Array of up to 8 `Rect2`, in pixels of the screen, that have to stay free: the radio then stands somewhere else. The music goes on, and the player's key J brings a hidden radio back. A mission that wants it hidden asks with `hide_widget` instead.
 
 ## A sound
 

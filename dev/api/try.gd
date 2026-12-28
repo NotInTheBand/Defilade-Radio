@@ -819,17 +819,13 @@ func test_make_room() -> void:
 	check(desk().hides() and not desk().has_music(), "out of the way, and nothing else")
 	desk().show_again()
 	check(not desk().hides(), "the player brings it back")
-	r.make_room([Rect2(10, 10, 20, 20), Rect2(50, 10, 20, 20)])
-	check(not desk().hides() and desk().kept_free().size() == 2, "two places to keep free: the radio stays")
-	r.make_room([Rect2(NAN, 0, 1, 1), "no", Rect2(0, 0, 5, 5)])
-	check(desk().kept_free() == [Rect2(0, 0, 5, 5)] and r.last_problem() != "", "what makes no sense is left out and named")
-	for bad in [[], null, 7, false]:
-		r.make_room(bad)
-		check(not desk().hides() and desk().kept_free().is_empty(), "nothing to keep free: %s" % [bad])
-	r.make_room([Rect2(0, 0, 5, 5)])
+	same([r.make_room([Rect2(10, 10, 50, 20), Rect2(), 3]), desk().room(), desk().hides()], [true, [Rect2(10, 10, 50, 20)], false], "only some places")
+	same([r.make_room("all"), r.last_problem()], [false, "wrong_value"], "nonsense")
 	r.make_room(true)
+	same([desk().room(), desk().kept_free()], [true, []], "all of it")
 	r.close()
-	check(not desk().hides() and desk().kept_free().is_empty(), "and nobody forgets it")
+	same(desk().room(), [], "over")
+	check(not desk().hides(), "and nobody forgets it")
 
 
 func test_slow_reader() -> void:
