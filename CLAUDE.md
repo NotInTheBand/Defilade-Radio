@@ -20,7 +20,9 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | File | Does |
 | --- | --- |
 | `main.gd` | puts the parts together, looks at game and files, puts everything back at the end |
-| `stations.gd` | the dial: which station is on, which song comes next. Knows no file, no sound, no game |
+| `stations.gd` | the dial: which station is on, which song comes next, also with a mission's or another mod's station on it. Knows no file, no sound, no game |
+| `tuner.gd` | whoever turns, presses or starts a match says it here. It decides which song is fetched and played |
+| `kept.gd` | what is still known after a restart: `kept.json`, written only by the mod and trusted by nobody |
 | `moments.gd` | the four lines of Auto: `menu`, `before`, `battle`, `end`, each once in a match, only forward |
 | `songs.gd` | reads songs and stations from the disk and makes a song ready, always on another core |
 | `player.gd` | plays, on a channel of its own: fades, static, softer while somebody speaks |
@@ -32,6 +34,18 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 | `media.gd` | looks through a sound before the engine gets it. The same file as in The Scenario Box, byte for byte |
 
 The player's own songs and stations lie in `user://mod_music/defilade_radio/`, which our mod manager writes. Both sides change them in small steps (`change` in `songs.gd`): read anew, change, write beside, rename.
+
+## Checks
+
+`python3 dev/check.py` runs all of them in under a minute, `--only radio` those with that in their name, and `--released` also runs them in the kind of Godot that players have. Run it before pushing. GitHub runs it for every pull request, on Windows too.
+
+- `dev/tests/*.gd`: a file begins with `extends "res://help.gd"`, and each function `test_...` in it runs in a program of its own, with a folder of its own for the player's files. `help.gd` says what a test can do: start Radio, write what the manager writes, press keys, wait. A file with `extends SceneTree` brings everything itself.
+- `dev/stand_in/`: the made-up game and a made-up DefiladeSE. When a part starts to use something new of the game, add the name there with our own simple behaviour.
+- `dev/tones/`: test tones. In a check they stand where the songs of Ambience and the static will be.
+- `examples/`: small mods that use Radio's API. The checks copy them beside Radio: `se.start(mods.path_join("<folder>"))`.
+- `pack.py` makes the download in `build/`, with `--songs <folder>` the one with Ambience.
+
+What passes there worked in a made-up game. Say so, and never that it works in Defilade.
 
 ## Rules
 
@@ -49,3 +63,7 @@ The player's own songs and stations lie in `user://mod_music/defilade_radio/`, w
 - Texts say only what was tried, and where. Plain words, no long dashes.
 - Version: 0.1.0 until it is published, then the smallest step each time.
 - Licence: GPL 3.0 only. `defilade_radio/LICENSE` is a copy of `LICENSE`.
+
+## Checks
+
+`godot --headless --script dev/tests/stations.gd` tries the dial, Auto, the order of songs and what is remembered, in about a second, with Godot 4.7.1. Every line has to say `ok`. Run it after a change to `stations.gd`, `tuner.gd` or `kept.gd`. It knows no sound and no game.
