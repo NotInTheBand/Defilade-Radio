@@ -104,8 +104,9 @@ Hat eine Mission eigene Musik, fragt sie dich vorher:
                            der Mission hörst du trotzdem
 
 Solange eine Mission steuert, steht der Zeiger auf dem Platz der
-Mission. "Zurücknehmen" gibt dir das Radio jederzeit zurück, und der
-Zeiger geht wieder auf deinen Sender.
+Mission, und ein Bleistiftstrich merkt sich deinen. "Zurücknehmen"
+gibt dir das Radio jederzeit zurück, und der Zeiger geht wieder auf
+deinen Sender.
 
 
 WENN DU NICHTS HÖRST

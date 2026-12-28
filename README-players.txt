@@ -94,8 +94,8 @@ mod. If a mission has music of its own, it asks you first:
                      voices and sounds
 
 While a mission steers, the needle stands at the mission's place on
-the dial. "Take back" gives you the radio back at any time, and the
-needle returns to your station.
+the dial, and a pencil mark keeps yours. "Take back" gives you the
+radio back at any time, and the needle returns to your station.
 
 
 IF YOU HEAR NOTHING
