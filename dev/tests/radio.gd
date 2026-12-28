@@ -551,6 +551,52 @@ func test_rests() -> void:
 	same(songs_there(), 3, "six songs one after the other: one plays, two wait")
 
 
+## A drive that slept, or another program that held the files: the songs are there again, and the player presses something.
+func test_another_try() -> void:
+	add_song("mine.mp3")
+	write("library.json", {"songs": [{"id": "a1", "file": "mine.mp3", "title": "Mine"}]})
+	write("playlists/11111111.json", {"place": 1, "dial": 49.5, "name": "Winter road", "songs": ["a1"]})
+	begin()
+	await until(func() -> bool: return radio.stations.dial().has("11111111") and radio.player.song != "")
+	var songs := folder.path_join("songs")
+	for way in ["next song", "the station again"]:
+		DirAccess.rename_absolute(songs, songs + "_away")
+		radio.tuner.tune("ambience")
+		await until(func() -> bool: return title() != "Mine" and radio.player.song != "")
+		radio.player.forget_resting()
+		radio.tuner.tune("11111111")
+		check(await until(func() -> bool: return radio.player.song == "" and radio.tuner.bad.has("a1")), "its only song can't be read")
+		DirAccess.rename_absolute(songs + "_away", songs)
+		await wait(0.3)
+		same(radio.player.song, "", "by itself it doesn't try for ever")
+		if way == "next song":
+			radio.tuner.next_song()
+		else:
+			radio.tuner.tune("11111111")
+		check(await until(func() -> bool: return title() == "Mine"), "%s: it plays" % way)
+		same(radio.tuner.bad, {}, "and is no problem any more")
+
+
+func test_one_song_on_two_stations() -> void:
+	add_song("mine.mp3")
+	write("library.json", {"songs": [{"id": "a1", "file": "mine.mp3", "title": "Mine"}]})
+	for i in 2:
+		write("playlists/%d1111111.json" % (i + 1), {"place": i + 1, "dial": 49.5 + 5.0 * i, "name": "Road %d" % i, "songs": ["a1"]})
+	begin()
+	await until(func() -> bool: return radio.stations.dial().size() == 4 and radio.player.song != "")
+	radio.tuner.tune("11111111")
+	await until(func() -> bool: return title() == "Mine")
+	await wait(0.6)
+	radio.tuner.tune("21111111")
+	await wait(3.5)
+	radio.tuner.tune("ambience")
+	await wait(0.6)
+	radio.tuner.tune("11111111")
+	await until(func() -> bool: return title() == "Mine")
+	await wait(0.2)
+	check(radio.player.at() < 2.0, "the first goes on where it was itself, not the second: %.1f s" % radio.player.at())
+
+
 ## Whoever hears nothing, or something else than expected, reads why. Once, and never at a normal start.
 func test_told_why() -> void:
 	var heads := func() -> Array:
