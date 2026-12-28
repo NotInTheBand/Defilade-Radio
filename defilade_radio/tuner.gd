@@ -247,7 +247,7 @@ func _settle(may_play := true) -> void:
 		return
 	var was: Dictionary = stations.kept.get(line, {})
 	if stations.fits(was.get("song", "")):
-		_play(was.song, was.at, true)
+		_play(was.song, was.at, true, true)
 	else:
 		_play(stations.next(player.song, true), 0.0, true)
 
@@ -315,14 +315,15 @@ func _stop() -> void:
 	player.stop(_takes)
 
 
-func _play(id: String, from := 0.0, keep := false) -> void:
+# `keep`: the one that plays now waits in memory. `goes_on`: this one goes on where it waits, or else it begins anew.
+func _play(id: String, from := 0.0, keep := false, goes_on := false) -> void:
 	if id == "":
 		_stop()
 		changed.emit()
 		return
 	_asked += 1
 	_fetching = ""
-	if keep and player.go_on(id, true, _takes):
+	if goes_on and player.go_on(id, keep, _takes):
 		_song_line = _line
 		changed.emit()
 		return
