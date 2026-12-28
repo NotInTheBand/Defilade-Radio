@@ -139,6 +139,7 @@ func use(what: Dictionary) -> void:
 	if not _is_known:
 		remember(null)
 	bad.clear()
+	_next = {}                           # the file may be another one now
 	_keep()
 	stations.use(what)
 	if not _is_ready:
@@ -251,7 +252,9 @@ func _song_soon() -> void:
 		return
 	var song: Dictionary = stations.songs[what[0]]
 	if song.get("stream") is Callable:
-		return                           # a guest's: the API reads it, and we ask when it is its turn
+		if song.stream.is_valid():
+			song.stream.call()           # a guest's: the API begins to read it
+		return
 	var one := {"id": what[0], "got": null, "is_wanted": false, "asked": 0}
 	_next = one
 	jobs.run(prepare.bind(song, 0.0), func(got: Variant) -> void:
@@ -319,12 +322,16 @@ func _ask_the_guest(seconds: float) -> void:
 		return
 	var one := _waiting
 	var stream: Variant = one.song.stream.call() if one.song.stream.is_valid() else null
+	var why: String = one.song.why.call() if one.song.get("why") is Callable and one.song.why.is_valid() else ""
 	one["for"] += seconds
 	if stream is AudioStream:
 		_waiting = {}
 		# A place in an .mp3 can't be found without the picture standing still, so such a song begins anew.
 		var from: float = one.from if not stream is AudioStreamMP3 and one.from < stream.get_length() - 5.0 else 0.0
 		_got({"stream": stream, "from": from, "cut": false, "length": stream.get_length()}, one.asked, one.song, one.keep)
+	elif why != "":
+		_waiting = {}
+		_got({"why": why}, one.asked, one.song, one.keep)
 	elif one["for"] > PATIENCE or not one.song.stream.is_valid():
 		_waiting = {}
 		_got({"why": "missing"}, one.asked, one.song, one.keep)

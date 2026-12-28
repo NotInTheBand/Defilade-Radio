@@ -89,7 +89,7 @@ func _mod_init(the_api: Object) -> void:
 	hands = _add("hands")
 	hands.is_ours = beside.is_ours
 	hands.is_asked = func() -> bool: return missions.asks()
-	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", null))
+	hands.answered.connect(func(yes: bool) -> void: _do("let it" if yes else "keep my music", false))
 	hands.is_typing = func() -> bool: return game.is_typing(get_viewport())
 	hands.tapped.connect(func() -> void: window.toggle())
 	hands.next_song.connect(func() -> void: _do("next", null))
@@ -135,10 +135,11 @@ func _add(name_: String) -> Node:
 
 func _do(what: String, value: Variant) -> void:
 	match what:
-		"turn_to", "forward", "back", "next", "station":
+		"tune", "turn_to", "forward", "back", "next", "station":
 			if missions.has_music() and missions.is_locked:
 				return
 			match what:
+				"tune": tuner.turn(value)
 				"turn_to": tuner.turn_to(value)
 				"forward": tuner.seek(1)
 				"back": tuner.seek(-1)

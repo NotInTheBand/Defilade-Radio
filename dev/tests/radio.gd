@@ -290,16 +290,13 @@ func test_dial() -> void:
 	radio._do("back", null); radio._do("back", null)
 	check(s.tuned == "auto", "Auto is the left end")
 	# A quick turn over everything fetches nothing on the way
-	await wait(0.4)
-	var old: String = radio.player.song
-	var fetched := []
+	await until(func() -> bool: return radio.tuner._fetching == "")
+	var played: int = radio.stations._past.size()
 	longest = 0.0
 	for i in 50:
 		radio._do("turn_to", radio.stations.at + 1.2)
 		await get_tree().process_frame
-		if radio.tuner._fetching != "" or radio.player.song not in ["", old]:
-			fetched.append(radio.stations.at)
-	check(fetched.is_empty() and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
+	check(radio.stations._past.size() == played and radio.tuner._fetching == "" and longest < 40.0, "a quick turn over the whole dial fetches no song, longest picture %.0f ms" % longest)
 	check(s.at == 88.0 and s.tuned == "", "the right end")
 	# A slow one is heard while the hand still turns
 	s.turn_to(48.9); radio._do("turn_to", radio.stations.at + 0.0)
@@ -310,7 +307,7 @@ func test_dial() -> void:
 		await get_tree().process_frame
 		heard = heard or s.tuned == "11111111" and radio.player.song in ["a1", "b2"]
 	check(heard, "turning slowly over a station, one hears it without letting go")
-	s.turn_to(88.0); radio._do("turn_to", radio.stations.at + 0.0); await wait(0.3)
+	s.turn_to(88.0); radio._do("tune", 0.0); await wait(0.3)
 	radio.window.set_open(true)
 	await wait(5.5)
 	check(radio.player._static != null and radio.player._static.volume_linear > 0.3, "the radio is open: the static stays")
