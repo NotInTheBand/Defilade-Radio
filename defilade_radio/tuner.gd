@@ -150,9 +150,20 @@ func use(what: Dictionary) -> void:
 
 
 func bring(station: Dictionary, songs: Dictionary, is_mission := false) -> bool:
-	var could: bool = stations.bring(station, songs, is_mission)
-	_look_again()
-	return could
+	return bring_all([[station, songs, is_mission]]) == 1
+
+
+## Several in one go: [[station, songs, is_mission], ...]. How many of them there was room for, from the first on.
+func bring_all(all: Array) -> int:
+	var n := 0
+	for one in all:
+		if not stations.bring(one[0], one[1], one[2], true):
+			break
+		n += 1
+	if n > 0:
+		stations.all_brought()
+		_look_again()
+	return n
 
 
 func send_away(id: String) -> void:

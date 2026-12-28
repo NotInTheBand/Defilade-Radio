@@ -49,7 +49,12 @@ Ask the person for the names of their sound files if you don't know them, and ne
 
 ## Example 1: a voice at a key
 
-`mod.json` of both examples has `"requires": ["defilade_radio"]` and `"entry": "main.gd"`.
+`mod.json` of every example with code, with an `id` and a folder name of your own:
+
+```json
+{ "id": "my_mod", "name": "My mod", "version": "0.1.0", "author": "you",
+  "description": "What it does.", "entry": "main.gd", "requires": ["defilade_radio"] }
+```
 
 ```gdscript
 <<hello>>
@@ -102,7 +107,9 @@ func open_briefing(row: Control, let_it: Button, keep_mine: Button) -> void:
 		return
 	music.play("quiet")                          # not heard before a yes
 	row.visible = music.answer() == "asking"     # the player may have decided for every mission already
-	music.changed.connect(func() -> void: row.visible = music.answer() == "asking")
+	music.changed.connect(func() -> void:
+		if is_instance_valid(row):               # the briefing may be closed by then
+			row.visible = music.answer() == "asking")
 	let_it.pressed.connect(func() -> void: music.reply(true))
 	keep_mine.pressed.connect(func() -> void: music.reply(false))
 
