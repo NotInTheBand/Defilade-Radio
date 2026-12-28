@@ -66,8 +66,8 @@ func open() -> void:
 				cut.db = AudioEffectFilter.FILTER_12DB
 				AudioServer.add_bus_effect(i, cut)
 			AudioServer.set_bus_volume_db(i, 3.0)       # about what a voice loses by that
-	# Nothing is louder than the player's volume.
-	for name_ in NAMES.values():
+	# Nothing is louder than the player's volume. Noises and signals are made here and stay as they are.
+	for name_ in [NAMES.music, NAMES.voices, NAMES.radio, NAMES.sounds]:
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(name_), AudioEffectHardLimiter.new())
 	AudioServer.unlock()
 	_set_volumes()

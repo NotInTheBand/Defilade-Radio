@@ -1,6 +1,6 @@
 extends SceneTree
 ## Tries the API and all examples without the game and without loudspeakers.
-##   dev/api/run.sh [name of a test]
+##   python3 dev/check.py --only api
 
 var se: Node
 var radio_mod: Node
@@ -15,7 +15,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var only: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else ""
-	for m in get_method_list().map(func(x): return x.name).filter(func(n): return n.begins_with("test_") and (only == "" or n.contains(only))):
+	for m in get_method_list().map(func(x): return x.name).filter(func(n): return n.begins_with("test_") and (only == "" or n == only)):
 		var before := failed
 		DirAccess.remove_absolute("user://mod_music/defilade_radio/missions.json")
 		se = load("res://se.gd").new()
@@ -187,6 +187,9 @@ func test_wrong_options() -> void:
 	check(p != null and p.is_playing(), "it plays all the same")
 	for text in ["no option \"loudnes\"", "\"loudness\" goes from", "\"at\" has to be a Vector3", "\"repeat\" has to be", "\"fade\" has to be"]:
 		check(text in "\n".join(se.log), "the log says: " + text)
+	var before: int = se.log.size()
+	r.play(s, {"seed": -1, "starts": -1.0, "repeat": 1})
+	same(se.log.size(), before, "the usual values may be given")
 	r.play(s, 5)
 	check("have to be a Dictionary" in "\n".join(se.log), "options that are none")
 	for i in 200:
@@ -656,3 +659,40 @@ func _same_options(said: Array, known: Dictionary, where: String) -> void:
 			check(o.name in ["lists", "songs"], "%s has no option %s" % [where, o.name])
 	for name_ in known:
 		check(said.any(func(o): return o.name == name_), "%s: %s isn't in the list" % [where, name_])
+
+
+# Whatever stands in the guides as code has to be code.
+func test_code_in_the_guides() -> void:
+	start_radio()
+	var whole := 0
+	var parts := 0
+	for file in ["quick-start.md", "for-ai.md", "api.md"]:
+		var text := FileAccess.get_file_as_string(home + "/docs/" + file)
+		for found in RegEx.create_from_string("(?s)```(gdscript|json)\\n(.*?)\\n```").search_all(text):
+			var code := found.get_string(2)
+			if found.get_string(1) == "json":
+				check(JSON.parse_string(code) is Dictionary, "%s: %s" % [file, code.left(60)])
+				continue
+			var script := GDScript.new()
+			script.source_code = code if code.begins_with("extends") else "extends Node\nvar radio\nvar siren\nfunc x():\n\t" + code.replace("\n", "\n\t")
+			check(script.reload() == OK, "%s: %s" % [file, code.left(60)])
+			if code.begins_with("extends"):
+				whole += 1
+				var id := "made_%d" % whole
+				var mod: Node = script.new()
+				se.mods[id] = {"dir": home + "/examples/radio_hello", "instance": mod, "manifest": {}, "status": "loaded", "api": se.api_of(id)}
+				se.add_child(mod)
+				mod._mod_init(se.mods[id].api)
+				check(mod.radio != null, "%s: the mod finds Radio" % file)
+				mod._mod_unload()
+				check(mod.radio.is_open() == false, "and lets go of it")
+			else:
+				parts += 1
+				var holder: Node = script.new()
+				holder.radio = plain("m")
+				holder.siren = holder.radio.load_sound("music/orders.wav")
+				holder.x()
+				holder.free()
+	check(whole >= 4 and parts >= 3, "%d whole mods and %d parts were found" % [whole, parts])
+	for line in se.log:
+		check(not "option" in line and not "has to be" in line and not "needs a" in line, line)
