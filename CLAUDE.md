@@ -2,7 +2,7 @@
 
 A mod for the Steam game Defilade: a radio on the game's screen in place of the game's music. Every playlist is a station with a frequency. It also plays the sound of The Scenario Box's missions.
 
-**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** It was only tried in a made-up game, with test tones, and nobody has listened to it.
+**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** It was only tried in a made-up game, with test tones. Only the static and a recording of turning the knob were listened to.
 
 **This repository is public.** Never commit any of these, or put them in an issue or pull request:
 
@@ -45,7 +45,8 @@ The player's own songs and stations lie in `user://mod_music/defilade_radio/`, w
 - `dev/stand_in/`: the made-up game and a made-up DefiladeSE. When a part starts to use something new of the game, add the name there with our own simple behaviour.
 - `defilade_radio/api/`, `defilade_radio/engine/`: what other mods use, and the players behind it. `api/door.gd` lets them in, `api/desk.gd` is for our own window. Every public name, option and code stands in `docs/api.json`: change it there together with the code, then run `python3 dev/api/guide.py`, which makes `docs/api.md` and `docs/for-ai.md` (its text is in `dev/api/text/`). Within version 1 nothing changes its meaning or goes away. A new call raises `MINOR` and gets its `since`. No guide goes into `defilade_radio/`: mod managers read code in it as a script.
 - `dev/api/`: tries of the API with a small stand-in of its own, `python3 dev/check.py --only api`. They also run the examples and the code in the guides.
-- `dev/tones/`: test tones. In a check they stand where the songs of Ambience and the static will be.
+- `dev/tones/`: test tones. In a check they stand where the songs of Ambience will be.
+- `dev/static.py` made `defilade_radio/sounds/static.ogg`, the noise between stations. It is plain noise of our own.
 - `examples/`: small mods that use Radio's API. The checks copy them beside Radio: `se.start(mods.path_join("<folder>"))`.
 - `pack.py` makes the download in `build/`, with `--songs <folder>` the one with Ambience.
 - `dev/ambience.py <folder with songs> <new folder>` makes that folder: equally loud, without silence at the ends, as .ogg, with `library.json`. Its four numbers for loudness are the manager's, so change them only together.

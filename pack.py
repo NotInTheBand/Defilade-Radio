@@ -25,7 +25,7 @@ def the_mod(songs):
         name = path.relative_to(MOD).as_posix()
         if path.is_symlink():
             wrong.append(f"{name} is a link. Links don't belong into the mod.")
-        elif path.is_file() and path.suffix not in (".uid", ".import") and name != "ambience/README.md":
+        elif path.is_file() and path.suffix not in (".uid", ".import") and path.name != "README.md":
             if path.suffix not in KINDS and name != "LICENSE":
                 wrong.append(f"{name} doesn't belong into the mod.")
             files[name] = path.read_bytes()
