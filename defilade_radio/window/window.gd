@@ -91,6 +91,7 @@ func show_(view: Dictionary) -> void:
 	if not _is_ready:
 		return
 	var first := _view.is_empty()
+	view.merge({"has_auto": true})           # whoever says nothing about it has Auto
 	var before: Dictionary = _view.get("mission", {})
 	if not first and not is_open and _now_playing(view) != _now_playing(_view):
 		_show_slip(_now_playing(view))
