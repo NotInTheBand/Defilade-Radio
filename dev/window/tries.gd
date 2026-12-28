@@ -438,3 +438,11 @@ func test_rough() -> void:
 func test_mission_music_without_a_name() -> void:
 	m.show_({"mission": {"state": "steers", "title": "The Last Truck"}, "song": {}})
 	same(m.window.tin._glass_text().big, m.words.say("mission.music"), "a mission's music without a name isn't called a station without songs")
+
+
+func test_few_stations_all_have_names() -> void:
+	var places := [m._place("a", "Ambience", 45.0), m._place("b", "Winter road", 49.5), m._place("c", "Old brass", 55.5)]
+	for on in ["auto", "a", "b", "c"]:
+		m.show_({"places": places, "tuned": on, "on": "a"})
+		await _frames()
+		same(m.window.tin._names.size(), 4, "with %s on, Auto and three stations all stand on the dial" % on)

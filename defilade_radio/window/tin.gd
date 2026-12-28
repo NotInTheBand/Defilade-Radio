@@ -243,7 +243,7 @@ func _find_names() -> void:
 	_names_for = now.duplicate(true)
 	dial.use(view.places)
 	_names = dial.names(view.places.map(func(one: Dictionary) -> Dictionary: return one.merged({"name": _cut("hand", one.name, 12.8, LONGEST)}, true)), view.tuned, say.call("auto"), func(name_: String) -> float:
-		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 9.0)     # as wide as it is drawn, and a little air
+		return rad_to_deg(_wide("hand", name_, 13.2) / 56.0) + 7.0)     # as wide as it is drawn, and a little air
 
 
 func _draw_body(c: Control) -> void:
